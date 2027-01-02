@@ -1,0 +1,2 @@
+- A slide deck's number font now shows, on KPI values, tables and chart axes, on the page and in its PowerPoint file. It was fetched and never used. Upgrade step: none.
+- Chat uses a custom font when you ask for one in a custom app or component. Its own instructions still said fonts from the web weren't allowed. The [custom code guide](../docs/guide/custom-code-sdk.md#custom-fonts) says how. Upgrade step: none.

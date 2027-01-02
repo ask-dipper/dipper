@@ -276,7 +276,7 @@ function kpiCardXml(
       bold: true,
       italic: false,
       colorHex: pal.ink,
-      font: pal.titleFont,
+      font: pal.valueFont,
       align: "l",
       spcAft: 250,
     }),

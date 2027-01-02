@@ -6,6 +6,7 @@ import type {
   ShapeElement,
   Slide,
   SlideComponent,
+  SlideTheme,
 } from "@dipper/contracts";
 import { buildSlidesPptx, type DeckReads } from "./deck.ts";
 
@@ -136,4 +137,21 @@ it("writes a text in the font of its own", () => {
   const words = { id: "say", kind: "text", at, content: "Hello" } as const;
   expect(fileOf([{ ...words, font: "Georgia" }])).toContain('<a:latin typeface="Georgia"/>');
   expect(fileOf([words])).not.toContain("Georgia");
+});
+
+it("writes a KPI's value, a table and an axis in the deck's number font, when it names one", () => {
+  const kpi: SlideComponent = { type: "kpi", dataset: "orders", field: "orders.count" };
+  const table: SlideComponent = { type: "table", dataset: "orders" };
+  const bars: SlideComponent = { ...BY_STATUS, type: "bar", y: ["orders.count"] };
+  for (const component of [kpi, table, bars]) {
+    const slides = [
+      { id: "s1", elements: [{ id: "c", kind: "component" as const, at, component }] },
+    ];
+    const write = (theme: SlideTheme): string =>
+      Buffer.from(
+        buildSlidesPptx({ version: 1, theme, slides }, { results: { orders: RESULT } }),
+      ).toString("utf8");
+    expect(write({ numberFont: "JetBrains Mono:wght@400" })).toContain('typeface="JetBrains Mono"');
+    expect(write({})).not.toContain("JetBrains Mono");
+  }
 });

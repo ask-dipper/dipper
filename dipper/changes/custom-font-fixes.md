@@ -1,0 +1,2 @@
+- Slides show fonts with a number in their name, such as Source Sans 3, and fonts given as a Google Fonts stylesheet URL. A custom app or component whose font couldn't be fetched once gets it on a later open. Upgrade step: none.
+- When a separate load worker refuses a request, such as before it is switched on, Dipper says why. Upgrade step: rebuild the load worker's image, if you run one.

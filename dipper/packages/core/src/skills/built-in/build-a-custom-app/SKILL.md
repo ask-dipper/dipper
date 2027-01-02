@@ -108,8 +108,8 @@ file in any layout, headings included. Match a format they already use from a fi
 Never use a link, a Blob or a data address, which the frame blocks.
 
 Import `{ dipper }` from `"@dipper/sdk"` and `@dipper/kit` or
-approved packages from `custom-code-packages`. No unapproved packages, no external
-webfonts/CSS `@import`/`url()`, no `fetch`/`WebSocket`/`EventSource`, no `localStorage`,
+approved packages from `custom-code-packages`. No unapproved packages, no font or file
+loaded from the web in code (CSS `@import`/`url()`; see `fonts` below), no `fetch`/`WebSocket`/`EventSource`, no `localStorage`,
 `document.cookie`, `window.parent`, or `eval`.
 
 ## Visual design tokens and states
@@ -123,7 +123,10 @@ webfonts/CSS `@import`/`url()`, no `fetch`/`WebSocket`/`EventSource`, no `localS
   `--theme-prior`, `--theme-chart-grid`), radii/shadows, and `--theme-font` /
   `--theme-size-*` (`display`, `headline`, `title`, `lead`, `body`, `label`, `caption`, `badge`).
 - **Custom themes:** if requested, override `--theme-*` in `src/theme.css` with complete
-  `:root` and `.dark` blocks, using system font stacks (no external fonts).
+  `:root` and `.dark` blocks.
+- **Custom fonts:** list them in `fonts` on `app.create` or `app.custom.edit`, then name the
+  family in CSS with a system fallback. A font that can't be fetched falls back without an
+  error, so look at the screenshot. See "Custom fonts" in `custom-code-sdk`.
 - **Layout & data honesty:** title/controls → KPIs → primary view → breakdowns. No nested
   cards, at most one filled `--theme-primary` button per view, `tabular-nums` and
   right-aligned numbers, `—` for missing values (never fake `0`), units + period +

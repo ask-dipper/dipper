@@ -58,7 +58,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
 
-- **Supplied packages.** The server compiles `src/` against the [packages Dipper supplies](custom-code.md): React, Tailwind, and a broad list of chart, table, map, icon, form, and motion packages. No runtime package installs and no arbitrary remote CDN fetches.
+- **Supplied packages.** The server compiles `src/` against the [packages Dipper supplies](custom-code.md): React, Tailwind, and a broad list of chart, table, map, icon, form, and motion packages. No runtime package installs and no arbitrary remote CDN fetches. A [custom font](custom-code.md#fonts) is fetched by the server, never by the frame.
 - **Iframe isolation.** Rendered in a sandboxed iframe with no access to Dipper's DOM, cookies, local storage, or session token, and with external network requests blocked by Content Security Policy (`default-src 'none'; connect-src 'none'`).
 - **One command gate.** The SDK is a convenience wrapper, never a second authorization system. Every call crosses to Dipper's server command registry ([commands](commands.md)), which validates arguments and grants only the intersection of:
   1. Dipper's platform allowlist for custom apps,

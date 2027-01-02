@@ -221,4 +221,25 @@ describe("createCustomBundler's refusals", () => {
     expect(b.css).toContain("@font-face { font-family: 'Space Grotesk'; }");
     expect(a.hash).not.toBe(b.hash);
   });
+
+  it("compiles again once a font that couldn't be fetched can be", async () => {
+    const face = "@font-face { font-family: 'Inter'; }";
+    const answers = ["", "", face, face];
+    const fonts = { loadCss: async () => Promise.resolve(answers.shift() ?? face) };
+    const compiled: string[] = [];
+    const bundler = createCustomBundler(
+      async (_input, fontCss) => {
+        compiled.push(fontCss);
+        return Promise.resolve({ code: "app", css: fontCss, hash: fontCss });
+      },
+      { fonts },
+    );
+    const app = async () =>
+      bundler({ kind: "app", id: "a", entry: "view.tsx", files: {}, fonts: ["Inter"] });
+    await app();
+    expect((await app()).css).toBe("");
+    expect((await app()).css).toBe(face);
+    await app();
+    expect(compiled).toEqual(["", face]);
+  });
 });

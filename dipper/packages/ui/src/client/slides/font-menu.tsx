@@ -2,6 +2,7 @@
 import { primaryFontFamily, SLIDE_FONTS } from "@dipper/core/browser";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
+import { cssFontFamily } from "./use-slide-fonts.ts";
 import { BrandFontNames } from "./brand-fonts.ts";
 import { ToolbarMenu } from "./toolbar-menu.tsx";
 
@@ -63,7 +64,7 @@ function FontChoice({
       onClick={() => {
         onPick(font);
       }}
-      style={{ fontFamily: family }}
+      style={{ fontFamily: font === undefined ? undefined : cssFontFamily(font) }}
       className={ROW}
     >
       {family ?? unset}
@@ -99,7 +100,10 @@ export function FontMenu({
       className="max-h-80 w-56 overflow-y-auto p-1.5"
       button={
         <>
-          <span className="max-w-28 truncate" style={{ fontFamily: shown }}>
+          <span
+            className="max-w-28 truncate"
+            style={{ fontFamily: value === undefined ? undefined : cssFontFamily(value) }}
+          >
             {shown ?? unset}
           </span>
           <ChevronDownIcon className="size-3.5 text-muted-foreground" />

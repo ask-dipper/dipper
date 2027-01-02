@@ -3,7 +3,6 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   CUSTOM_CALCULATION,
-  primaryFontFamily,
   resolveMetricSegments,
   slideComponent,
   type ComponentElement,
@@ -14,6 +13,7 @@ import {
   type SlideTheme,
   type TextElement,
 } from "@dipper/core/browser";
+import { cssFontFamily } from "./use-slide-fonts.ts";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { TextArea } from "../components/text-area.tsx";
 import { loadedValue } from "../components/dataset.ts";
@@ -110,7 +110,7 @@ function fontFamilyValue(spec: string | undefined): string | undefined {
   if (spec === undefined || spec.trim() === "") {
     return undefined;
   }
-  return primaryFontFamily(spec);
+  return cssFontFamily(spec);
 }
 
 /** The font the text is drawn in: its own, or its theme's. */
@@ -123,6 +123,14 @@ function textFontFamilyOf(
   }
   const isHeading = role === "title" || role === "heading" || role === "callout";
   return fontFamilyValue(isHeading ? theme?.titleFont : theme?.bodyFont);
+}
+
+/** A card's words take the deck's body font, and its numbers the deck's number font. */
+function cardFonts(theme: SlideTheme | undefined): CSSProperties {
+  const numbers = fontFamilyValue(theme?.numberFont);
+  const vars: Record<`--${string}`, string> =
+    numbers === undefined ? {} : { "--theme-font-numbers": numbers };
+  return { ...vars, fontFamily: fontFamilyValue(theme?.bodyFont) };
 }
 
 function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
@@ -308,7 +316,7 @@ function ComponentCard({
     <div
       className={`h-full w-full overflow-hidden rounded-card border border-border bg-card text-card-foreground ${still ? "pointer-events-none" : ""}`}
       data-slide-theme=""
-      style={{ ...componentVars(theme), fontFamily: fontFamilyValue(theme?.bodyFont) }}
+      style={{ ...componentVars(theme), ...cardFonts(theme) }}
     >
       <div
         className="flex origin-top-left flex-col gap-2 p-4"

@@ -42,6 +42,10 @@ export interface PptxPalette {
   readonly other: string;
   readonly titleFont: string;
   readonly bodyFont: string;
+  /** For tables and axes: the deck's number font, or its body font. */
+  readonly numberFont: string;
+  /** For a KPI's value: the deck's number font, or its title font. */
+  readonly valueFont: string;
 }
 
 /** Every character but those XML can hold, such as the vertical tab text pasted from Word has. */
@@ -95,13 +99,20 @@ const TONES = {
   dark: { good: "34D399", bad: "F87171" },
 } as const;
 
+function fontsOf({ titleFont = FONT, bodyFont = FONT, numberFont }: SlideTheme) {
+  return {
+    titleFont: primaryFontFamily(titleFont),
+    bodyFont: primaryFontFamily(bodyFont),
+    numberFont: primaryFontFamily(numberFont ?? bodyFont),
+    valueFont: primaryFontFamily(numberFont ?? titleFont),
+  };
+}
+
 export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALETTE): PptxPalette {
   const bg = hexOf(theme.background, "FFFFFF");
   const isDark = isDarkHex(bg);
   const mode = isDark ? "dark" : "light";
   const defs = isDark ? DARK_DEFAULTS : LIGHT_DEFAULTS;
-  const titleFont = theme.titleFont === undefined ? FONT : primaryFontFamily(theme.titleFont);
-  const bodyFont = theme.bodyFont === undefined ? FONT : primaryFontFamily(theme.bodyFont);
   const surface = hexOf(theme.surface, defs.surface);
   const ink = hexOf(theme.ink, defs.ink);
   const muted = hexOf(theme.muted, defs.muted);
@@ -120,8 +131,7 @@ export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALE
     good: hexOf(theme.good, TONES[mode].good),
     bad: hexOf(theme.bad, TONES[mode].bad),
     other: OTHER[mode].slice(1).toUpperCase(),
-    titleFont,
-    bodyFont,
+    ...fontsOf(theme),
   };
 }
 

@@ -69,6 +69,33 @@ it("accepts a worker run once and reads it back through the same assignment", as
   expect(requests).toEqual(['{"op":"start"}', '{"op":"get","id":"test-1"}']);
 });
 
+it("passes on why the worker refused, and nothing of any other failure", async () => {
+  const { ports, path } = fixture();
+  const replies: object[] = [
+    { error: "This worker isn't switched on yet.", refused: true },
+    { error: "The load worker failed" },
+  ];
+  const server = createServer((socket) => {
+    socket.once("data", () => {
+      socket.end(`${JSON.stringify(replies.shift())}\n`);
+    });
+  });
+  onTestFinished(() => {
+    server.close();
+  });
+  server.listen(path);
+  await once(server, "listening");
+  const start = async () =>
+    ports.loads
+      .start({ load: "test_load", settings: {}, tags: {} })
+      .catch((error: unknown) => error);
+  expect(await start()).toMatchObject({
+    code: "conflict",
+    message: "This worker isn't switched on yet.",
+  });
+  expect(await start()).toMatchObject({ code: "upstream" });
+});
+
 /** A stack whose Dagster still shows 06:34 and whose worker reads the time from client.yaml. */
 async function scheduled({ refused }: { refused?: string } = {}) {
   const { ports, path, base } = fixture();
