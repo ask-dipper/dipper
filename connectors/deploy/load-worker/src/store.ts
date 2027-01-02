@@ -14,6 +14,9 @@ pool.on("error", () => undefined);
 
 export type State = "queued" | "running" | "succeeded" | "failed" | "canceled";
 
+/** What a running run does: waits for its turn, loads, or has its build going. */
+export type Stage = "waiting" | "loading" | "building";
+
 export interface Run {
   readonly id: string;
   readonly source: string;
@@ -39,6 +42,11 @@ export interface Run {
   readonly committed: boolean;
   /** Its days are in the warehouse and in the load record. */
   readonly recorded: boolean;
+}
+
+/** A run with every stage it has been in, oldest first. */
+export interface StagedRun extends Run {
+  readonly stages: readonly { readonly stage: Stage; readonly at: string; readonly why: string | null }[];
 }
 
 export interface Settings {
@@ -90,6 +98,10 @@ export async function setup(): Promise<void> {
     alter table load_worker.loads add column if not exists budget text;
     alter table load_worker.loads alter column first drop not null;
     create index if not exists logs_run on load_worker.logs(run, seq desc);
+    create table if not exists load_worker.progress(
+      seq bigserial primary key, run text not null, at timestamptz not null,
+      stage text not null, why text);
+    create index if not exists progress_run on load_worker.progress(run, seq);
     create table if not exists load_worker.stages(
       name text primary key, source text not null, run text not null);`);
 }
@@ -131,6 +143,36 @@ export function note(run: string, message: string, level: "INFO" | "ERROR" = "IN
       level,
     ])
     .catch(() => undefined);
+}
+
+let marking: Promise<unknown> = Promise.resolve();
+
+/** Says what a run does from now on. In order, and like a log line never fails the work. */
+export function mark(run: string, stage: Stage, why: string | null = null): void {
+  const at = new Date();
+  marking = marking
+    .then(async () =>
+      pool.query(
+        `insert into load_worker.progress(run,at,stage,why)
+         select $1::text,$2::timestamptz,$3::text,$4::text
+         where not exists (
+           select 1 from (select stage,why from load_worker.progress
+             where run=$1 order by seq desc limit 1) now
+           where now.stage=$3 and now.why is not distinct from $4)`,
+        [run, at, stage, why],
+      ),
+    )
+    .catch(() => console.error(`${run} couldn't record that it is ${stage}`));
+}
+
+/** Runs that match, each with its stages. `rest` starts at `where` and calls the runs `r`. */
+export async function staged(rest: string, args: unknown[]): Promise<StagedRun[]> {
+  return rows<StagedRun>(
+    `select r.*, coalesce((select json_agg(json_build_object('stage',stage,'at',at,'why',why)
+       order by seq) from load_worker.progress p where p.run=r.id), '[]') stages
+     from load_worker.runs r ${rest}`,
+    args,
+  );
 }
 
 export async function getRun(id: string): Promise<Run | undefined> {

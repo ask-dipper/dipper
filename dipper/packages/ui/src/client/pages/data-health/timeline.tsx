@@ -57,7 +57,8 @@ const LEGEND: readonly (readonly [string, string])[] = [
   ["Failed", "bg-bad"],
   ["Running", "bg-info"],
   ["Canceled", "bg-neutral"],
-  ["Waiting in the queue", "border border-dashed border-line-strong bg-neutral-bg"],
+  ["Building models", "border border-fg-3 bg-fg-3/30"],
+  ["Waiting its turn", "border border-dashed border-line-strong bg-neutral-bg"],
   ["Next scheduled run", "w-1.5 border-[1.5px] border-dashed border-fg-3"],
 ];
 

@@ -22,6 +22,7 @@ import {
   ACME_RUNS,
   FIVE_MINUTE_RUNS,
   MANY_HISTORY_BATCHES,
+  STAGED_RUNS,
   START_ONLY_RUNS,
 } from "../../../../stories/sample-runs.ts";
 import { DraftChat } from "../../../../stories/draft-chat.tsx";
@@ -162,6 +163,11 @@ export const ManyHistoryBatches: Story = {
   args: {
     api: sampleApi({ runHistory: async () => Promise.resolve(MANY_HISTORY_BATCHES) }),
   },
+};
+
+/** Three running loads: one waits for another's API limit, one reads, one's models build. */
+export const WaitingPartway: Story = {
+  args: { api: sampleApi({ runHistory: async () => Promise.resolve(STAGED_RUNS) }) },
 };
 
 /** A stack with no Dagster: one quiet line for loads. */

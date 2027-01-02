@@ -150,6 +150,28 @@ const tests: [string, (source: string) => Promise<void>][] = [
       assert.equal(run.startedBy, "a@example.com");
       assert.ok(builds.has(id) && run.about.includes("dbt_build b"));
       assert.ok((await lines(source, id)).includes("Read contacts: 15"));
+      const stages = run.stages.map((s: Answer) => s.stage);
+      assert.equal(stages[0], "loading");
+      assert.equal(stages.at(-1), "building");
+    },
+  ],
+  [
+    "a cancel between two parts keeps the first and stops the second",
+    async (source) => {
+      put("mode", "parts");
+      const id = await begin(source);
+      await until("the first part", async () => (await lines(source, id)).includes("Published and recorded"));
+      await until("the second read", () => pages().length > 1);
+      assert.notEqual((await say(source, { op: "get", id })).cancelable, false);
+      assert.deepEqual(await say(source, { op: "cancel", id }), { canceled: true });
+      assert.equal((await ended(source, id)).status, "canceled");
+      const stopped = pages().length;
+      await sleep(500);
+      assert.ok(pages().length <= stopped + 1 && !builds.has(id));
+      rmSync(`${FAKE}/mode`);
+      put("go");
+      const next = await begin(source);
+      assert.equal((await ended(source, next)).status, "succeeded");
     },
   ],
   [
@@ -471,6 +493,8 @@ const together: [string, () => Promise<void>][] = [
       await until("a second read", () => reads().length === 2);
       const west = await begin("veracore_west2");
       await waits("veracore_west2", west, "other loads");
+      const last = (await say("veracore_west2", { op: "get", id: west })).stages.at(-1);
+      assert.ok(last.stage === "waiting" && last.why.includes("other loads"), JSON.stringify(last));
       assert.deepEqual(reads(), ["start shopify_orders", "start veracore_east"]);
 
       // A cancel frees its place in the line at once.

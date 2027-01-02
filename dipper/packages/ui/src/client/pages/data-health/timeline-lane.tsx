@@ -24,9 +24,20 @@ const LOOK: Readonly<Record<Bar["kind"], string>> = {
   waiting: "border border-dashed border-line-strong bg-neutral-bg",
 };
 
+/** The same colors, outlined: the data has loaded, and the run's models build on it. */
+const BUILDING: Readonly<Partial<Record<Bar["kind"], string>>> = {
+  succeeded: "border border-good bg-good/30",
+  failed: cn(LOOK.failed, "border border-bad bg-bad/30"),
+  running: "border border-info bg-info/30",
+  canceled: "border border-neutral bg-neutral/30",
+};
+
+const lookOf = ({ kind, building }: Bar) => (building && BUILDING[kind]) ?? LOOK[kind];
+
 /** A bar as a screen reader hears it: "Shopify orders, Failed, 1:50 PM, 1 min 48 sec". */
 function nameOf(bar: Bar, title: string, clock: Clock): string {
-  const word = bar.kind === "waiting" ? "Waiting in the queue" : STATUS[bar.kind].word;
+  const how = bar.kind === "waiting" ? "Waiting its turn" : STATUS[bar.kind].word;
+  const word = bar.building === true ? `${how}, building models` : how;
   const at = formatAsOf(new Date(bar.from).toISOString(), clock.timezone, clock.now);
   return `${title}, ${word}, ${at}, ${durationInWords(bar.to - bar.from)}`;
 }
@@ -92,7 +103,7 @@ export function LaneRow({ lane, window, ticks, clock, selected, select }: LaneRo
                 "absolute top-1/2 h-5 min-w-[5px] -translate-y-1/2 rounded-mark outline-offset-2",
                 "hover:outline-2 hover:outline-line-strong",
                 "aria-pressed:outline-2 aria-pressed:outline-foreground",
-                LOOK[bar.kind],
+                lookOf(bar),
               )}
               style={{
                 left: `${String(left)}%`,

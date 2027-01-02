@@ -130,6 +130,49 @@ export const FIVE_MINUTE_RUNS: RunHistory = {
   runs: [BUILD, SESSIONS, ...Array.from({ length: 288 }, (_, at) => quickRun(at))],
 };
 
+const DAY = "2026-11-18T";
+
+/** Three loads on a separate worker: one waits for another's API limit, one's models build. */
+export const STAGED_RUNS: RunHistory = {
+  truncated: false,
+  runs: [
+    {
+      id: "staged-waiting",
+      job: "shopify_products_dlt_load",
+      status: "running",
+      queuedAt: `${DAY}13:20:00.000Z`,
+      startedAt: `${DAY}13:20:00.000Z`,
+      stages: [
+        {
+          stage: "waiting",
+          at: `${DAY}13:20:01.000Z`,
+          why: "Waiting for shopify_orders, which shares its API limit.",
+        },
+      ],
+    },
+    {
+      id: "staged-loading",
+      job: "shopify_orders_dlt_load",
+      status: "running",
+      queuedAt: `${DAY}13:20:00.000Z`,
+      startedAt: `${DAY}13:20:00.000Z`,
+      stages: [{ stage: "loading", at: `${DAY}13:20:00.000Z` }],
+    },
+    {
+      id: "staged-building",
+      job: "shopify_sessions_dlt_load",
+      status: "running",
+      queuedAt: `${DAY}12:40:00.000Z`,
+      startedAt: `${DAY}12:40:00.000Z`,
+      stages: [
+        { stage: "loading", at: `${DAY}12:40:00.000Z` },
+        { stage: "waiting", at: `${DAY}13:00:00.000Z`, why: "Another build is going." },
+        { stage: "building", at: `${DAY}13:25:00.000Z` },
+      ],
+    },
+  ],
+};
+
 /** The same runs on a Dagster that lets Dipper cancel none of them. */
 export const START_ONLY_RUNS: RunHistory = {
   ...ACME_RUNS,
