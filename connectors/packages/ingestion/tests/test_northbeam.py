@@ -272,7 +272,7 @@ def test_a_name_keeps_its_line_breaks(tmp_path: Path, fake: Fake) -> None:
 def test_a_file_with_windows_line_ends_reads_every_row(
     tmp_path: Path, fake: Fake
 ) -> None:
-    # Enough rows that some line ends fall across two chunks of the download.
+    # Enough rows that iter_lines, reading 512 bytes at a time, parts some line ends.
     expected = 1500
     sales = [
         sale("2026-11-01", f"a{n}", ad_name="x" * (n % 7)) for n in range(expected)
