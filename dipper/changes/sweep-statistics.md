@@ -11,3 +11,7 @@
   function's table with no rows keeps each column's type. Upgrade step: none.
 - A code run that a cancelled task or another non-standard exception stops now reports the error.
   Before, it looked like it had finished. Upgrade step: none.
+- `trend` stops with a clear message when `season_length` is below 1. Before, 0 found the length, as
+  leaving it out still does. Upgrade step: leave `season_length` out instead of giving 0.
+- `anomaly` works without a period on a table with a column named like one it adds, such as `group`.
+  Upgrade step: none.
