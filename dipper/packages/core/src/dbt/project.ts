@@ -98,7 +98,7 @@ function macroProblems(text: string): string[] {
   }
   // Quoted text in a tag can become SQL.
   const inTags = (plain.match(TAGS) ?? []).some((tag) => ENDS_STATEMENT.test(tag));
-  const rendered = plain.replace(TAGS, (tag) => (tag.startsWith("{%") ? BRANCH : "value"));
+  const rendered = plain.replace(TAGS, (tag) => (tag.startsWith("{%") ? BRANCH : `value${BRANCH}`));
   if (inTags || statementsOf(rendered).includes(";")) {
     problems.push("The SQL must have no semicolon.");
   }

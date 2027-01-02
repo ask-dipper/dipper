@@ -66,8 +66,14 @@ function afterTag(sql: string, close: number): number {
 /** Each {{ ... }} and {% ... %} of a text with no Jinja comments. */
 export const TAGS = /\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/gu;
 
-/** Stands for a template tag that leaves out or repeats the SQL beside it. */
+/** Marks a template tag that can leave out, repeat or write SQL this check can't see, such as a quote. */
 export const BRANCH = "\uE000";
+
+/** A tag that names a table, which can hold no quote of its own. */
+const NAMES_RELATION = /^\s*(?:this\s*$|(?:ref|source)\s*\()/u;
+/** Stands for what a call writes. A macro's can hold a quote or a comment. */
+const relationIn = (expr: string): string =>
+  NAMES_RELATION.test(expr) ? "relation" : `relation${BRANCH}`;
 
 /** What a warehouse skips, read left to right, so a quote in a comment or a comment in quotes is only text. */
 const SKIPPED =
@@ -112,7 +118,7 @@ function shapeProblems(statements: string): string[] {
   }
   if (statements.includes(";")) {
     problems.push(
-      "The SQL must be one statement, with no semicolon. One in quotes or a comment counts too after \\', $$ or //, or after a dbt block that starts inside quotes or a comment.",
+      "The SQL must be one statement, with no semicolon. One in quotes or a comment counts too after \\', $$ or //, or after a dbt block or macro inside quotes or a comment.",
     );
   }
   if (/\/\*|\*\//.test(statements)) {
@@ -145,7 +151,7 @@ export function readSql(sql: string): { reads: Reads } | { problems: string[] } 
         return /^set\b/u.test(tag) ? "" : BRANCH;
       }
       if (blocks.displays(inner.trim())) {
-        return "value";
+        return `value${BRANCH}`;
       }
       const read = readExpression(inner.trim(), blocks);
       if ("problem" in read) {
@@ -158,7 +164,7 @@ export function readSql(sql: string): { reads: Reads } | { problems: string[] } 
       for (const source of read.sources) {
         sources.add(source);
       }
-      return read.kind === "config" ? "" : "relation";
+      return read.kind === "config" ? "" : relationIn(inner);
     },
   );
   if (blocks.unclosed !== undefined) {
@@ -171,8 +177,7 @@ export function readSql(sql: string): { reads: Reads } | { problems: string[] } 
     problems.push("The SQL has a {{ without its }}.");
   }
   // Branches can open and close comments or quoted strings differently.
-  // Skip only leading, complete
-  // comment lines before the first SQL token or control-flow marker.
+  // Skip only leading, complete comment lines before the first SQL token or control-flow marker.
   const body = plain.trimStart().replace(/^(?:--[^\r\n]*\r?\n[ \t\r\n]*)+/, "");
   if (blocks.hasControlFlow && body.includes(";")) {
     problems.push("Leave semicolons out of SQL with template loops or target conditions.");

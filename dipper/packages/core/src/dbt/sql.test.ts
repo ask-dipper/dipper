@@ -28,6 +28,8 @@ test("A second statement can't hide in what the warehouse doesn't read as quoted
     "select 1 --\n{%- set a = 1 -%}\n '\n ; drop table x; select $$'$$",
     "select 1 {% if is_incremental() %}--{% endif %}; drop table x",
     "select 1 {% if is_incremental() %}'{% endif %} ; drop table x; select $$'$$",
+    `select '{{ quote() }}; drop table x; select ''`,
+    `select '{{ quote("'") }}; drop table x; select '`,
     // Snowflake reads \' as a quote in the text, $$ as a quote, and // as a comment.
     String.raw`select '\'' ; drop table x; select $$'$$`,
     String.raw`select '\' , ' ; drop table x; select $$'$$`,
@@ -46,6 +48,7 @@ test("A semicolon in quoted text or a comment ends no statement.", () => {
     "select 'it''s -- here; not a comment' as a /* one; two */",
     String.raw`select regexp_replace(url, '\\', ';') as a, 'https://x.com/;' as b`,
     `select "a;b" from {{ ref('orders') }} {% if is_incremental() %}where a > 1{% endif %} -- new; only`,
+    "select '{{ ref('orders') }}; {{ this }}' as a, ';' as b from {{ quote('a') }}",
     "select total // 2 as half from {{ ref('orders') }}",
   ].filter((sql) => "problems" in readSql(sql));
   expect(refused).toEqual([]);

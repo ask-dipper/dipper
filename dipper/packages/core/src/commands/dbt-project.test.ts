@@ -148,6 +148,8 @@ test("A file that could reach past a check's scratch build is refused, with the 
     [macro("select 1; select 2"), "no semicolon"],
     [macro("select '--' as a; drop table x"), "no semicolon"],
     [macro("{% if a %}--{% endif %} ; drop table x"), "no semicolon"],
+    [macro(`select '{{ "'" }}; drop table x; select '`), "no semicolon"],
+    [macro("select '{{ quote }}; drop table x; select ''"), "no semicolon"],
     [
       {
         file: "transform/macros/schema.sql",

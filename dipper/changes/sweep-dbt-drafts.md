@@ -1,5 +1,5 @@
 - Dipper now refuses a drafted dbt model or macro that hides a second SQL statement behind quotes,
-  comments or a dbt block, such as `select '--' as a; drop table x`. Upgrade step: none.
+  comments, a dbt block or a macro, such as `select '--' as a; drop table x`. Upgrade step: none.
 - `dbt.remove` and `dbt.cleanup` now see a model that reads another only through a comment dbt
   follows, such as `-- depends_on: {{ ref('fct_orders') }}`, so neither deletes a table it needs.
   Upgrade step: none.
