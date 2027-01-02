@@ -1,6 +1,6 @@
 // Checks shared by direct writes, run_command batches and the calls a script lists.
 import {
-  asksFirst,
+  chatAsksFirst,
   canonical,
   batchRefusal,
   buildsOn,
@@ -94,7 +94,9 @@ function refusal(
     return `The input for ${name} isn't one it takes. Read its schema with command.describe.`;
   }
   if (!together) {
-    return asksFirst(command, input) ? unreadVersion(name, input) : `${name} needs no permission.`;
+    return chatAsksFirst(command, input)
+      ? unreadVersion(name, input)
+      : `${name} needs no permission.`;
   }
   return batchRefusal(command, input) ?? unreadVersion(name, input);
 }

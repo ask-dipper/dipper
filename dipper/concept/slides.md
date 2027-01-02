@@ -152,7 +152,7 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Drag a rectangle anywhere on the slide to attach a comment to a canvas region `(x, y, w, h)` along with the elements intersecting that box.
 - **Direct comments to Dipper:**
   - Any editor can ask Dipper inside a comment thread (for example, "Tighten this headline to one line", "Break this chart out by channel", or "Balance the spacing in this box").
-  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed, with a link to each element it changed. Resolving the thread is left to the person. The work itself shows in the chat.
+  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed, with a link to each element it changed. It [posts that reply without asking](commands.md), unless it names someone. Resolving the thread is left to the person. The work itself shows in the chat.
   - **Batch address:** an editor can leave comments across multiple slides and ask Dipper to address all open comments in one pass, then review every change together in Review before publishing.
 - **Team threads:**
   - Anyone who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads, unless it is [shared with them by name](access.md#sharing-with-one-person) to view alone.

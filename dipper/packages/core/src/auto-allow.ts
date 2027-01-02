@@ -6,7 +6,7 @@
 // Dipper, or whose question carries a choice or a warning the person hasn't seen. A publish of
 // code, such as a dbt model or a function, may: the judge is told only what it is, not all that
 // changes inside. auto-allow.test.ts says why each of the others asks.
-import { asksFirst } from "./asks.ts";
+import { chatAsksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
 
@@ -115,8 +115,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,
-  // Its writer can delete it. One that names someone also lands in their Inbox, which can't be undone.
-  "app.slides.comments.reply": (fields) => !String(fields.get("text")).includes("@"),
   // Its result holds the ops that undo it.
   "app.workbook.edit": JUDGE,
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
@@ -239,7 +237,7 @@ const mayShare = (command: Command, input: unknown): boolean =>
 /** Why the write can't share a question, if it can't. */
 export function batchRefusal(command: Command, input: unknown): string | undefined {
   const { name } = command;
-  if (!asksFirst(command, input)) {
+  if (!chatAsksFirst(command, input)) {
     return `${name} needs no permission, so run it yourself and leave it out.`;
   }
   const fields = fieldsOf(input);
