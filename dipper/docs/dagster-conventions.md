@@ -113,6 +113,33 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 - **Skip the next start.** Dipper requires more than a minute to activate a skip. If verification finishes at or after the reviewed start, Dipper tries to restore the batch and warns that the run may have started.
 - **Reload reads the file.** Dipper commits `client.yaml`, asks the schedule's code location to read it again and checks the resulting schedule. Dipper Connectors [restarts its code server](#reloading-code-locations). For a location that reloads in place, use `dagster code-server start`.
 
+## Assigning a load to a separate worker
+
+An operator can transfer loads with one daily schedule to the
+[load worker](../../connectors/deploy/load-worker/README.md). Keep each
+Dagster job and schedule in the catalog, with the refresh schedule stopped.
+Fence the old writer before routing requests. Under `DIPPER_DATA_DIR`, the
+worker's control directory is `load-worker/`. Beside it, `load-worker.json`
+lists the loads it owns, each by its job name without `_load`. A connection is
+`<source>_<connection>`:
+
+```json
+{ "loads": ["shopify_orders", "veracore_east"] }
+```
+
+Restart the web process. Check each load's history and next run in Dipper.
+Only an assigned load uses `load-worker/<load>/worker.sock`. The worker owns
+manual starts, history loads, the schedule switches and the time of day, for
+the refresh and for the weekly audit of a load that has one. As in Dagster, an
+audit waits while its refresh is off. A new time still goes in `client.yaml`.
+Dipper asks the worker to read the file again, and restarts the code server
+only if that alone doesn't show the change. Changing cadence or source
+configuration needs a coordinated redeployment. Old run IDs still resolve
+through Dagster. A worker connection failure is an error: check history before
+retrying a start. Never remove an assignment to bypass a failed socket. Drain
+and stop the worker first. Preserve the assignments, worker image and matching
+Dipper code across stack upgrades.
+
 ## Reloading code locations
 
 Dipper checks the running workspace before each change. Older Dipper Connectors releases and external Dagsters without a restart marker keep using `reloadRepositoryLocation`. A bare `dagster api grpc` server keeps its definitions on that call.

@@ -91,7 +91,7 @@ export const LAYERS: readonly Layer[] = [
   {
     name: "loading",
     why: "Brings data in and builds its tables: sources, pipes, loads, Dagster and dbt.",
-    areas: ["dagster/", "dbt/", "loads/", "pipes/", "sources/"],
+    areas: ["dagster/", "dbt/", "load-worker.ts", "loads/", "pipes/", "sources/"],
   },
   {
     name: "client settings",

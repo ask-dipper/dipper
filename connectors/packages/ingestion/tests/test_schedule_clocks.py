@@ -10,7 +10,7 @@ from analytics_client_config.schedules import AuditSlot, schedule
 from dagster._core.storage.tags import SCHEDULE_NAME_TAG
 from dagster._utils.schedules import schedule_execution_time_iterator
 
-from analytics_ingestion.kit.calendar_ticks import audit_schedule_name
+from analytics_ingestion.kit.crons import audit_schedule_name
 from analytics_ingestion.kit.dagster import ScheduleSpec, cadence_tags, refresh_schedule
 from tests.dagster_runs import tick
 

@@ -25,7 +25,7 @@ from analytics_client_config.run_tags import (
     SCHEDULE_ROLE,
     WEEKLY_AUDIT_ROLE,
 )
-from analytics_client_config.schedules import AUDIT_SLOTS, AuditSlot
+from analytics_client_config.schedules import AUDIT_SLOTS
 from dagster._core.storage.tags import (
     BACKFILL_ID_TAG,
     RUN_KEY_TAG,
@@ -33,13 +33,8 @@ from dagster._core.storage.tags import (
     SCHEDULED_EXECUTION_TIME_TAG,
 )
 
+from analytics_ingestion.kit.crons import audit_schedule_name
 from analytics_ingestion.kit.parse import json_object
-
-
-def audit_schedule_name(job: str, slot: AuditSlot) -> str:
-    """``<job without _load>_<slot>_audit_schedule``: the audit of ``job``."""
-    return f"{job.removesuffix('_load')}_{slot}_audit_schedule"
-
 
 _AUDIT_SUFFIXES = tuple(audit_schedule_name("", slot) for slot in AUDIT_SLOTS)
 

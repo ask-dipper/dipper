@@ -1,5 +1,0 @@
-- `load.history.start` no longer starts a second history load of the same load when Dagster can't say whether one is running, and it returns the history load it started even when Dagster can't read it back. `load.history` and its preview report the failure instead of saying the load has no past days or no history loads. Upgrade step: none.
-- `load.history.cancel` says so when it couldn't find the queued and running runs to stop. Upgrade step: none.
-- `run.logs` gives the real last lines of a run with more than 20,000 events, where it gave lines from the middle. It refuses a log of more than 100,000 events. Upgrade step: none.
-- `run.list` says a queued run can't start while Dagster's limit on runs is 0, where it said the run was next. Upgrade step: none.
-- `source.pipe.remove` is refused while a dbt snapshot watches one of the pipe's raw tables, as `source.remove` already is. Upgrade step: none.

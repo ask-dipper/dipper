@@ -1,1 +1,0 @@
-- Your drafts stay yours when an admin changes the case of your email in `access.yaml`. Editing a cube, a Cube view, or a dbt file accepts version 0 to start a draft, as other drafts do, and undoing a change always shows the draft as the undo left it. Upgrade step: none.
