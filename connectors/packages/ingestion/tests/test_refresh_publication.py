@@ -100,3 +100,16 @@ def test_schema_drift_leaves_snapshot_intact(warehouse: Warehouse) -> None:
     with pytest.raises(ValueError, match="Schema mismatch"):
         pub.publish(FIRST, "raw_attempt", TABLES)
     assert db.execute("select count(*) from raw_roster.clicks").fetchall() == [(2,)]
+
+
+def test_saved_receipts_stay_valid(warehouse: Warehouse) -> None:
+    """A changed hash would refuse the replay of an already published refresh."""
+    db, pub = warehouse
+    db.execute("delete from raw_attempt.clicks where id=3")
+    pub.claim(FIRST)
+    tables = [Relation("clicks", "id", True, 1)]
+    scope = ("roster", "UTC", "start", "end")
+    assert pub.publish(FIRST, "raw_attempt", tables, scope=scope) == "published"
+    assert db.execute("select manifest from control.attempts").fetchall() == [
+        ("9559537afc87abc2e84cc9603bd20ae321dddf2064185984336e7d1f857d10b0",)
+    ]

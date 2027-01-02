@@ -16,6 +16,7 @@ from uuid import uuid4
 
 import jobs as j
 import warehouse as wh
+from guard import Guard
 from psycopg.rows import dict_row
 
 LOG = logging.getLogger(__name__)
@@ -178,9 +179,8 @@ def start_history(data: dict) -> dict:
         batch = "history-" + uuid4().hex
         with j.ENGINE.begin() as c:
             for i, (a, b) in enumerate(spans):
-                j.enqueue(
-                    c, "history", data.get("actor"), batch, a, b, i == len(spans) - 1
-                )
+                part = j.HistoryPart(batch, a, b, final=i == len(spans) - 1)
+                j.enqueue(c, "history", data.get("actor"), part)
         result["historyLoad"] = history(batch)
     return result
 
@@ -273,13 +273,13 @@ def change(req: dict) -> object:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         self.connection.settimeout(15)
-        try:
+        response: dict[str, object] = {"error": "Load worker refused the operation"}
+        with Guard() as attempt:
             req = json.loads(self.rfile.readline(8192))
             with j.LOCK:
                 response = {"value": dispatch(req)}
-        except Exception as e:  # noqa: BLE001 - never log client exception bodies
-            LOG.error("request failed: %s", type(e).__name__)
-            response = {"error": "Load worker refused the operation"}
+        if attempt.failure:
+            LOG.error("request failed: %s", attempt.failure)
         self.wfile.write(json.dumps(response).encode() + b"\n")
 
 
@@ -312,26 +312,17 @@ def main() -> None:
                             "where finished<now()-interval '30 minutes' limit 5"
                         ).fetchall()
                     for (name,) in abandoned:
-                        try:
+                        with Guard() as attempt:
                             j.remove(name)
-                        except Exception:  # noqa: BLE001 - never log client exception bodies
+                        if attempt.failure:
                             LOG.warning("cleanup deferred")
             server.shutdown()
             j.DBOS.destroy()
 
 
 if __name__ == "__main__":
-    try:
+    with Guard() as attempt:
         main()
-    except Exception as exc:  # noqa: BLE001 - never log client exception bodies
-        import traceback
-
-        LOG.error(
-            "stopped: %s at %s",
-            type(exc).__name__,
-            [
-                (os.path.basename(f.filename), f.lineno)
-                for f in traceback.extract_tb(exc.__traceback__)[-6:]
-            ],
-        )
+    if attempt.failure:
+        LOG.error("stopped: %s at %s", attempt.failure, attempt.places)
         os._exit(1)

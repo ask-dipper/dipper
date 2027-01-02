@@ -1,5 +1,6 @@
 """The consumer only records a complete, published day window."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -9,7 +10,7 @@ import sqlalchemy as sa
 
 from analytics_ingestion.kit.load_record import LoadRecord, RawTable
 from analytics_ingestion.kit.refresh_publication import Publication
-from analytics_ingestion.kit.staged_refresh import StagedRefresh
+from analytics_ingestion.kit.staged_refresh import Attempt, StagedRefresh
 from analytics_ingestion.roster.source import ROSTER
 
 
@@ -23,27 +24,27 @@ def test_complete_refresh_records_clipped_days_and_snapshot() -> None:
     )
     record.create()
     counts = {t.name: 2 for t in ROSTER.tables}
-    batch = StagedRefresh.complete(ROSTER, start, end, "a" * 32, "raw_attempt", counts)
+    first = Attempt("a" * 32, "raw_attempt", start, end)
+    second = replace(first, token="b" * 32)
+    batch = StagedRefresh.complete(ROSTER, first, counts)
     with duckdb.connect() as db:
         db.execute("create schema control")
         sink = Publication(db, "control", "raw_roster")
         sink.install()
-        assert sink.revoke(batch.token) == "revoked"
+        assert sink.revoke(batch.attempt.token) == "revoked"
         assert batch.publish(sink, record) == "revoked"
         assert not record.tables()
-        batch = StagedRefresh.complete(
-            ROSTER, start, end, "b" * 32, "raw_attempt", counts
-        )
+        batch = StagedRefresh.complete(ROSTER, second, counts)
         for schema in ["raw_roster", "raw_attempt"]:
             db.execute(f"create schema {schema}")
             for t in batch.tables:
                 db.execute(f"create table {schema}.{t.name} ({t.key} bigint)")
                 db.execute(f"insert into {schema}.{t.name} values (1),(2)")
-        assert sink.claim(batch.token) == "claimed"
+        assert sink.claim(batch.attempt.token) == "claimed"
         for _ in range(2):
             assert batch.publish(sink, record) == "published"
         changed = StagedRefresh.complete(
-            ROSTER, start, end + timedelta(hours=1), "b" * 32, "raw_attempt", counts
+            ROSTER, replace(second, end=end + timedelta(hours=1)), counts
         )
         with pytest.raises(ValueError, match="receipt"):
             changed.publish(sink, record)
@@ -55,4 +56,4 @@ def test_complete_refresh_records_clipped_days_and_snapshot() -> None:
     assert snapshot is not None and snapshot.read_through == end
     del counts["delete_events"]
     with pytest.raises(ValueError, match="manifest"):
-        StagedRefresh.complete(ROSTER, start, end, "a" * 32, "raw_attempt", counts)
+        StagedRefresh.complete(ROSTER, first, counts)

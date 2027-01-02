@@ -11,6 +11,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 import snowflake.connector as sf
@@ -22,7 +23,7 @@ from analytics_ingestion.kit.load_record import (
     open_record,
 )
 from analytics_ingestion.kit.refresh_publication import Cursor, Publication
-from analytics_ingestion.kit.staged_refresh import StagedRefresh
+from analytics_ingestion.kit.staged_refresh import Attempt, StagedRefresh
 from analytics_ingestion.kit.warehouses.snowflake import from_env
 from analytics_ingestion.roster.source import ROSTER
 
@@ -30,6 +31,21 @@ CONTROL = "pipelines_roster_dbos"
 RAW = "raw_roster"
 KEYS = {t.name: t.primary_key[0] for t in ROSTER.tables}
 WINDOWED = [t.name for t in ROSTER.tables if t.windowed]
+
+
+class Window(NamedTuple):
+    """What one run reads. A history run reads only the windowed tables."""
+
+    start: datetime
+    end: datetime
+    history: bool
+
+
+class Staged(NamedTuple):
+    """A finished private copy and the rows each of its tables holds."""
+
+    name: str
+    counts: dict[str, int]
 
 
 @contextmanager
@@ -130,9 +146,9 @@ def cleanup(name: str) -> None:
             q.execute(f"drop schema {schema} cascade")
 
 
-def extract(name: str, start: datetime, end: datetime, history: bool) -> dict[str, int]:
+def extract(name: str, window: Window) -> dict[str, int]:
     raw, staging = schemas(name)
-    chosen = WINDOWED if history else list(KEYS)
+    chosen = WINDOWED if window.history else list(KEYS)
     with session() as q:
         for schema in [raw, staging]:
             q.execute(
@@ -148,7 +164,7 @@ def extract(name: str, start: datetime, end: datetime, history: bool) -> dict[st
             or pipe.destination.destination_name != "snowflake"
         ):
             raise RuntimeError("Wrong dataset")
-        facts = windowed.load(reader, env, (start, end), chosen)
+        facts = windowed.load(reader, env, (window.start, window.end), chosen)
     with session() as q:
         names = {
             row[0].lower()
@@ -179,17 +195,11 @@ def extract(name: str, start: datetime, end: datetime, history: bool) -> dict[st
         return counts
 
 
-def publish(
-    token: str,
-    name: str,
-    start: datetime,
-    end: datetime,
-    counts: dict[str, int],
-    history: bool,
-) -> str:
-    tables = tuple(t for t in ROSTER.tables if t.windowed or not history)
+def publish(token: str, window: Window, staged: Staged) -> str:
+    tables = tuple(t for t in ROSTER.tables if t.windowed or not window.history)
+    attempt = Attempt(token, schemas(staged.name)[0], window.start, window.end)
     batch = StagedRefresh.complete(
-        replace(ROSTER, tables=tables), start, end, token, schemas(name)[0], counts
+        replace(ROSTER, tables=tables), attempt, staged.counts
     )
     with session() as q:
         return batch.publish(gate(q), record())

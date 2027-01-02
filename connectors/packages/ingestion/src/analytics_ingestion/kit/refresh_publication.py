@@ -33,6 +33,21 @@ class Relation:
 
 
 @dataclass(frozen=True)
+class _Batch:
+    """The staged tables one attempt publishes, and the read they came from."""
+
+    stage: str = ""
+    tables: Sequence[Relation] = ()
+    scope: Sequence[str] = ()
+
+    def manifest(self, target: str) -> str:
+        """Saved receipts hold this hash, so its input must never change shape."""
+        tables = sorted((t.name, t.key, t.windowed, t.rows) for t in self.tables)
+        identity = json.dumps([target, self.stage, self.scope, tables])
+        return hashlib.sha256(identity.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
 class Publication:
     cursor: Cursor
     control: str
@@ -72,36 +87,27 @@ class Publication:
             raise ValueError("Expected private staging and a nonempty manifest")
         if len({t.name for t in tables}) != len(tables):
             raise ValueError("Duplicate table")
-        return self._attempt(token, "published", stage, tables, scope)
+        return self._attempt(token, "published", _Batch(stage, tables, scope))
 
-    def _attempt(
-        self,
-        token: str,
-        action: str,
-        stage: str = "",
-        tables: Sequence[Relation] = (),
-        scope: Sequence[str] = (),
-    ) -> str:
+    def _next_epoch(self) -> int:
+        # Serialize first: even a cancellation before the claim must leave
+        # a tombstone. Standard Snowflake tables do not enforce unique keys.
+        sql = self.cursor.execute
+        sql(f"update {self.control}.writer set epoch=epoch+1")
+        [(epoch,)] = sql(f"select epoch from {self.control}.writer").fetchall()
+        if not isinstance(epoch, int) or epoch <= 0:
+            raise ValueError("Invalid writer epoch")
+        return epoch
+
+    def _attempt(self, token: str, action: str, batch: _Batch | None = None) -> str:
         if not re.fullmatch("[0-9a-f]{32}", token):
             raise ValueError("Invalid refresh token")
-        identity = json.dumps(
-            [
-                self.target,
-                stage,
-                scope,
-                sorted((t.name, t.key, t.windowed, t.rows) for t in tables),
-            ]
-        )
-        manifest = hashlib.sha256(identity.encode()).hexdigest()
+        batch = batch or _Batch()
+        manifest = batch.manifest(self.target)
         sql = self.cursor.execute
         sql("begin transaction")
         try:
-            # Serialize first: even a cancellation before the claim must leave
-            # a tombstone. Standard Snowflake tables do not enforce unique keys.
-            sql(f"update {self.control}.writer set epoch=epoch+1")
-            [(epoch,)] = sql(f"select epoch from {self.control}.writer").fetchall()
-            if not isinstance(epoch, int) or epoch <= 0:
-                raise ValueError("Invalid writer epoch")
+            epoch = self._next_epoch()
             ledger = f"{self.control}.attempts"
             rows = sql(
                 f"select state,generation,manifest from {ledger} where token='{token}'"
@@ -136,7 +142,7 @@ class Publication:
                         ).fetchall():
                             result = "superseded"
                         else:
-                            self._write(stage, tables)
+                            self._write(batch.stage, batch.tables)
                     sql(
                         f"update {ledger} set state='{result}',manifest='{manifest}' "
                         f"where token='{token}'"

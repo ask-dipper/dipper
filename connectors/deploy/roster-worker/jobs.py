@@ -6,6 +6,7 @@ import os
 import threading
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from typing import NamedTuple
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -15,6 +16,7 @@ import sqlalchemy as sa
 import warehouse as wh
 import yaml
 from dbos import DBOS, DBOSClient
+from guard import Guard
 
 VERSION = os.environ["ROSTER_VERSION"]
 ZONE = ZoneInfo(os.environ["ROSTER_TIMEZONE"])
@@ -121,11 +123,10 @@ def plan(
 
 
 def safe[T](token: str, phase: str, fn: Callable[..., T], *args: object) -> T:
-    try:
+    # DBOS saves what a step raises, so raise a new error outside the guard.
+    with Guard() as attempt:
         return fn(*args)
-    except Exception as error:  # noqa: BLE001 - never log client exception bodies
-        # Don't checkpoint exception bodies from source or warehouse clients.
-        note(token, f"{phase} failed ({type(error).__name__})")
+    note(token, f"{phase} failed ({attempt.failure})")
     raise RuntimeError(f"{phase} failed")
 
 
@@ -153,57 +154,39 @@ def claim(token: str) -> tuple[datetime, datetime] | None:
     return safe(token, "Planning", begin, token)
 
 
-def read(
-    token: str, start: datetime, end: datetime, history: bool
-) -> tuple[str, dict[str, int]]:
+def read(token: str, window: wh.Window) -> wh.Staged:
     name = wh.fresh_name()
     with db() as c:
         c.execute(
             "insert into roster_worker.stages(name,token) values(%s,%s)", (name, token)
         )
-    counts = wh.extract(name, start, end, history)
+    counts = wh.extract(name, window)
     note(token, "Staged " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
-    return name, counts
+    return wh.Staged(name, counts)
 
 
 @DBOS.step()
-def extract(
-    token: str, start: datetime, end: datetime, history: bool
-) -> tuple[str, dict[str, int]]:
-    return safe(token, "Extraction", read, token, start, end, history)
+def extract(token: str, window: wh.Window) -> wh.Staged:
+    return safe(token, "Extraction", read, token, window)
 
 
-def commit(
-    token: str,
-    name: str,
-    start: datetime,
-    end: datetime,
-    counts: dict[str, int],
-    history: bool,
-) -> str:
+def commit(token: str, window: wh.Window, staged: wh.Staged) -> str:
     validate()
-    result = wh.publish(token, name, start, end, counts, history)
+    result = wh.publish(token, window, staged)
     if result == "published":
         with db() as c:
             c.execute(
                 "update roster_worker.runs set committed=true where token=%s", (token,)
             )
         note(token, "Raw tables committed and load record saved")
-        if not history:
-            wh.advance(FIRST, end, ZONE)
+        if not window.history:
+            wh.advance(FIRST, window.end, ZONE)
     return result
 
 
 @DBOS.step()
-def publish(
-    token: str,
-    name: str,
-    start: datetime,
-    end: datetime,
-    counts: dict[str, int],
-    history: bool,
-) -> str:
-    return safe(token, "Publication", commit, token, name, start, end, counts, history)
+def publish(token: str, window: wh.Window, staged: wh.Staged) -> str:
+    return safe(token, "Publication", commit, token, window, staged)
 
 
 def remove(name: str) -> None:
@@ -214,9 +197,9 @@ def remove(name: str) -> None:
 
 @DBOS.step()
 def cleanup(token: str, name: str) -> None:
-    try:
+    with Guard() as attempt:
         remove(name)
-    except Exception:  # noqa: BLE001 - never log client exception bodies
+    if attempt.failure:
         note(token, "Private staging cleanup deferred")
 
 
@@ -245,13 +228,13 @@ def downstream(token: str) -> str:
 
 @DBOS.workflow(name="roster-refresh")
 def refresh(token: str, history: bool, build_after: bool) -> str:
-    window = claim(token)
-    if window is None:
+    claimed = claim(token)
+    if claimed is None:
         return "canceled"
-    start, end = window
-    name, counts = extract(token, start, end, history)
-    result = publish(token, name, start, end, counts, history)
-    cleanup(token, name)
+    window = wh.Window(*claimed, history)
+    staged = extract(token, window)
+    result = publish(token, window, staged)
+    cleanup(token, staged.name)
     if result != "published":
         return "canceled"
     if build_after:
@@ -259,14 +242,20 @@ def refresh(token: str, history: bool, build_after: bool) -> str:
     return "succeeded"
 
 
+class HistoryPart(NamedTuple):
+    """Some days of a history load. Only its final part starts a build."""
+
+    batch: str
+    first: date
+    last: date
+    final: bool
+
+
 def enqueue(
     c: sa.Connection,
     origin: str,
     actor: str | None = None,
-    batch: str | None = None,
-    first: date | None = None,
-    last: date | None = None,
-    build_after: bool = True,
+    part: HistoryPart | None = None,
 ) -> str:
     token = uuid4().hex
     c.execute(
@@ -279,9 +268,9 @@ def enqueue(
             "token": token,
             "origin": origin,
             "actor": actor,
-            "batch": batch,
-            "first": first,
-            "last": last,
+            "batch": part.batch if part else None,
+            "first": part.first if part else None,
+            "last": part.last if part else None,
             "version": VERSION,
         },
     )
@@ -292,11 +281,11 @@ def enqueue(
             "queue_name": QUEUE,
             "workflow_name": "roster-refresh",
             "app_version": VERSION,
-            "priority": 50 if batch else 1,
+            "priority": 50 if part else 1,
         },
         token,
-        bool(batch),
-        build_after,
+        part is not None,
+        part is None or part.final,
     )
     return token
 

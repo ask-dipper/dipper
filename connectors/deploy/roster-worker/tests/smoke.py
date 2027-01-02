@@ -120,14 +120,9 @@ try:
     for r in s.rows("batch is not null"):
         assert wait(j.PREFIX + r["token"]) == "succeeded"
     assert len(builds) == 3
-    print(  # noqa: T201 - test summary
-        "passed",
-        len(s.rows()),
-        "runs",
-        len(builds),
-        "builds",
-        s.history(h["historyLoad"]["id"])["loaded"],
-        "history days",
+    loaded = s.history(h["historyLoad"]["id"])["loaded"]
+    sys.stdout.write(
+        f"passed {len(s.rows())} runs {len(builds)} builds {loaded} history days\n"
     )
 finally:
     trigger.set()

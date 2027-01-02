@@ -21,32 +21,36 @@ from analytics_ingestion.kit.windowed import WindowedSource
 
 
 @dataclass(frozen=True)
-class StagedRefresh:
-    source: str
-    start: datetime
-    end: datetime
+class Attempt:
+    """One read: its token, its private staging schema and its window."""
+
     token: str
     stage: str
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        """Start at reporting midnight."""
+        if (
+            self.start.utcoffset() is None
+            or self.end.utcoffset() is None
+            or self.start >= self.end
+            or self.start.time() != datetime.min.time()
+        ):
+            raise ValueError("Expected an aware window beginning at local midnight")
+
+
+@dataclass(frozen=True)
+class StagedRefresh:
+    source: str
+    attempt: Attempt
     tables: tuple[Relation, ...]
 
     @classmethod
     def complete(
-        cls,
-        source: WindowedSource,
-        start: datetime,
-        end: datetime,
-        token: str,
-        stage: str,
-        counts: Mapping[str, int],
+        cls, source: WindowedSource, attempt: Attempt, counts: Mapping[str, int]
     ) -> "StagedRefresh":
-        """Start at reporting midnight. Counts describe final, deduplicated tables."""
-        if (
-            start.utcoffset() is None
-            or end.utcoffset() is None
-            or start >= end
-            or start.time() != datetime.min.time()
-        ):
-            raise ValueError("Expected an aware window beginning at local midnight")
+        """Counts describe final, deduplicated tables."""
         if not counts or set(counts) != {t.name for t in source.tables}:
             raise ValueError("Incomplete refresh manifest")
         tables: list[Relation] = []
@@ -65,19 +69,19 @@ class StagedRefresh:
             tables.append(
                 Relation(table.name, table.primary_key[0], table.windowed, rows)
             )
-        return cls(source.name, start, end, token, stage, tuple(tables))
+        return cls(source.name, attempt, tuple(tables))
 
     def publish(self, publication: Publication, record: LoadRecord) -> str:
         """A retry repeats the warehouse receipt check before saving missing days."""
         state = publication.publish(
-            self.token,
-            self.stage,
+            self.attempt.token,
+            self.attempt.stage,
             self.tables,
             scope=(
                 self.source,
-                str(self.start.tzinfo),
-                self.start.isoformat(),
-                self.end.isoformat(),
+                str(self.attempt.start.tzinfo),
+                self.attempt.start.isoformat(),
+                self.attempt.end.isoformat(),
             ),
         )
         if state == "published":
@@ -85,16 +89,18 @@ class StagedRefresh:
         return state
 
     def _record(self, record: LoadRecord) -> None:
-        facts = {"window_end": self.end.astimezone(UTC).isoformat()}
-        at = self.start
+        facts = {"window_end": self.attempt.end.astimezone(UTC).isoformat()}
+        at = self.attempt.start
         reads: list[DayRead] = []
-        while at < self.end:
+        while at < self.attempt.end:
             tomorrow = at + timedelta(days=1)
-            reads.append(day_read((at, tomorrow), facts, self.token))
+            reads.append(day_read((at, tomorrow), facts, self.attempt.token))
             at = tomorrow
         for table in self.tables:
             key = RawTable(self.source, table.name)
             if table.windowed:
                 record.save_days(key, reads)
             else:
-                record.save_snapshot(key, SnapshotRead(self.end, self.token))
+                record.save_snapshot(
+                    key, SnapshotRead(self.attempt.end, self.attempt.token)
+                )
