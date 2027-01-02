@@ -1,6 +1,6 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { parse, YAMLParseError } from "yaml";
+import { parse } from "yaml";
 import { describeErrors } from "./schema/describe.ts";
 
 /** Markdown with YAML front matter: captures the header and the remaining body. */
@@ -12,12 +12,15 @@ export type Checked<T> = { readonly value: T } | { readonly problems: readonly s
 /** Whether Git left a merge conflict in the text. */
 export const hasConflictMarkers = (text: string): boolean => /^(?:<{7}|>{7})(?: |$)/mu.test(text);
 
-/** Parses YAML text, returning the problem instead of throwing. An empty file's value is null. */
+/**
+ * Parses YAML text, returning the problem instead of throwing. An empty file's value is null. The
+ * yaml library throws plain errors for some bad files, such as one whose alias has no anchor.
+ */
 export function readYaml(text: string): Checked<unknown> {
   try {
     return { value: parse(text) };
   } catch (error) {
-    if (error instanceof YAMLParseError) {
+    if (error instanceof Error) {
       return { problems: [error.message] };
     }
     throw error;

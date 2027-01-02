@@ -1,8 +1,11 @@
 // app.remove on a custom app that keeps rows in Dipper's database: the rows go with it, or Dipper
 // says they don't.
+import { cp, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { runCommand } from "../registry.ts";
+import { fileAt } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
 
@@ -47,6 +50,19 @@ describe("app.remove on an app with tables", () => {
       ok: true,
       result: { app: "crm", rowsLeft: matching(/The database is away\./u) },
     });
+  });
+
+  it("leaves git every file of an app that was copied in and never committed", async () => {
+    const copied = join(repo.repoDir, "apps/copied");
+    await cp(join(repo.repoDir, "apps/crm"), copied, { recursive: true });
+    const appYaml = (await readFile(join(copied, "app.yaml"), "utf8")).replace("crm", "copied");
+    await writeFile(join(copied, "app.yaml"), appYaml);
+    await writeFile(join(copied, ".DS_Store"), "");
+    await writeFile(join(repo.repoDir, ".git/info/exclude"), ".DS_Store\n");
+    expect(await removed(memoryCustomState(), "copied")).toMatchObject({ ok: true });
+    expect(await fileAt(repo.repoDir, "HEAD~1", "apps/copied/app.yaml")).toBe(appYaml);
+    expect(await fileAt(repo.repoDir, "HEAD~1", "apps/copied/tables/notes.yaml")).toBe(NOTES);
+    expect(await fileAt(repo.repoDir, "HEAD", "apps/copied/app.yaml")).toBeUndefined();
   });
 });
 

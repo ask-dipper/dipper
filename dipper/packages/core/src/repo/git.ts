@@ -212,6 +212,19 @@ async function commitOnce(
   );
 }
 
+/** The files the last commit doesn't hold, such as an app's that was copied in by hand. */
+export async function neverCommitted(
+  repoDir: string,
+  files: readonly string[],
+): Promise<readonly string[]> {
+  if (files.length === 0 || !(await hasCommits(repoDir))) {
+    return files;
+  }
+  const args = ["ls-tree", "-z", "--name-only", "HEAD", "--", ...files];
+  const committed = new Set((await git(repoDir, args)).split("\0"));
+  return files.filter((file) => !committed.has(file));
+}
+
 /** Whether git failed because another git process holds the index, as it does while it works. */
 function indexHeld(error: unknown): boolean {
   return (
