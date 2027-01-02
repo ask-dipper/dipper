@@ -45,21 +45,20 @@ const Workflow = Type.Object({
 /** A reason not to merge, for the person or agent who ran this. */
 class ShipError extends Error {}
 
-/** Runs a command in dipper/. What it prints as errors shows as it runs. */
-function run(command: string, args: readonly string[]): { ok: boolean; stdout: string } {
-  const { status, stdout, error } = spawnSync(command, args, {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+/** Runs gh. It adds hints to its errors on every call, so they show only if the call fails. */
+function gh(args: readonly string[]): { ok: boolean; stdout: string } {
+  const { status, stdout, stderr, error } = spawnSync("gh", args, { cwd: ROOT, encoding: "utf8" });
   if (error !== undefined) {
-    throw new ShipError(`Could not run ${command}: ${error.message}`);
+    throw new ShipError(`Could not run gh: ${error.message}`);
+  }
+  if (status !== 0) {
+    console.error(stderr.trim());
   }
   return { ok: status === 0, stdout };
 }
 
-function must(problem: string, command: string, args: readonly string[]): string {
-  const { ok, stdout } = run(command, args);
+function mustGh(problem: string, args: readonly string[]): string {
+  const { ok, stdout } = gh(args);
   if (!ok) {
     throw new ShipError(problem);
   }
@@ -84,7 +83,7 @@ function readyPull(branch: string): string {
   const fields = "number,state,isDraft,baseRefName";
   const pull = Value.Parse(
     Pull,
-    JSON.parse(must(missing, "gh", ["pr", "view", branch, "--json", fields])),
+    JSON.parse(mustGh(missing, ["pr", "view", branch, "--json", fields])),
   );
   const number = String(pull.number);
   if (pull.state !== "OPEN") {
@@ -133,7 +132,7 @@ function isNeeded(file: string): boolean {
 /** Starts a workflow on the branch and returns the run's ID. */
 function start(file: string, inputs: readonly string[], branch: string): string {
   const args = ["workflow", "run", file, "--ref", branch, ...inputs];
-  const stdout = must(`Could not start ${file}.`, "gh", args);
+  const stdout = mustGh(`Could not start ${file}.`, args);
   const id = /\/actions\/runs\/(\d+)/.exec(stdout)?.[1];
   if (id === undefined) {
     throw new ShipError(`gh started ${file} without naming its run. Update gh, then try again.`);
@@ -171,7 +170,7 @@ async function waitFor(ids: readonly string[], head: string): Promise<void> {
     const fields = "status,conclusion,headSha,jobs";
     const answers = waiting.map((id) => ({
       id,
-      ...run("gh", ["run", "view", id, "--json", fields]),
+      ...gh(["run", "view", id, "--json", fields]),
     }));
     misses = answers.every(({ ok }) => ok) ? 0 : misses + 1;
     if (misses >= MAX_MISSES || Date.now() > deadline) {
@@ -200,7 +199,7 @@ async function ship(): Promise<void> {
   const needed = WORKFLOWS.filter(({ file }) => isNeeded(file));
   const ids = needed.map(({ file, inputs }) => start(file, inputs, branch));
   await waitFor(ids, head);
-  must(`The checks passed, but GitHub did not merge #${pull}.`, "gh", [
+  mustGh(`The checks passed, but GitHub did not merge #${pull}.`, [
     ...["pr", "merge", pull, "--squash", "--match-head-commit", head],
   ]);
   const tested =

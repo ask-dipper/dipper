@@ -23,6 +23,7 @@ let repo: string;
 // Each answer is a file, so a test can change it. A run's number is its workflow's place above.
 const GH = `#!/bin/sh
 echo "$*" >> "$HOME/calls"
+echo "hint: something long" >&2
 case "$1 $2" in
   "pr view") cat "$HOME/pr" ;;
   "workflow run")
@@ -118,7 +119,8 @@ afterEach(() => {
 test("pushes, runs the workflow the change needs, and merges the commit it tested", () => {
   commit(repo, "dipper/a.ts");
   const { status, stderr } = ship();
-  expect({ status, stderr }).toMatchObject({ status: 0 });
+  // gh prints a hint on every call, and a wait makes many calls.
+  expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
   const head = git(repo, "rev-parse", "HEAD");
   expect(git(join(work, "origin.git"), "rev-parse", "feature")).toBe(head);
   expect(calls("workflow run")).toEqual(["workflow run dipper.yml --ref feature -f run=affected"]);
