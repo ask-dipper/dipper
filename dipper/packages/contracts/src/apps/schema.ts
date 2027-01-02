@@ -555,6 +555,10 @@ export const LiveApp = Type.Object(
 );
 export type LiveApp = Static<typeof LiveApp>;
 
+/** The saved deck as an open page shows it, and the revision that says whether it has changed. */
+export const SeenDeck = Type.Object({ revision: Type.String(), app: LiveApp }, strict);
+export type SeenDeck = Static<typeof SeenDeck>;
+
 /** What app.get returns for an archived app: who archived it and when, with no definition. */
 export const ArchivedApp = Type.Object(
   { id: AppId, title: Type.String(), archived: Archived, can: AppCan },

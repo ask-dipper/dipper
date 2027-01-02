@@ -109,7 +109,7 @@ it("pictures one slide of a deck, and says to when the deck is too long for one 
   const draw = async (input: object) =>
     runCommand(
       "view.screenshot",
-      { app: "deck", draft: true, ...input },
+      { app: "deck", ...input },
       {
         ...repo.as(li),
         webUrl: WEB,

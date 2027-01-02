@@ -19,8 +19,9 @@ const restoresHub = (name: string, input: unknown): boolean =>
 /**
  * Whether running the command with this input asks the person first. An external command always
  * does, since what it sends can't be taken back. A write to a draft doesn't: the person reviews
- * the draft before publishing it (concept/agent-runtime.md, "Writes go to drafts"). Publishing and
- * discarding still ask.
+ * the draft before publishing it (concept/agent-runtime.md, "Writes go to drafts"). Nor does making
+ * or editing a slide deck, which is live but can be restored from its history. Publishing and
+ * discarding still ask, and so does sharing, locking, archiving or deleting a deck.
  */
 export function asksFirst(
   command: Pick<Command, "name" | "effects" | "draft" | "unasked">,

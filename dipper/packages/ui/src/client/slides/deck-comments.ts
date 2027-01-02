@@ -9,8 +9,10 @@ import type {
 } from "@dipper/core/browser";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Api } from "../api.ts";
+import { useDraftChanges } from "../data/change-signal.ts";
 import { errorMessage, useLoad } from "../data/load.ts";
 import { useEvery } from "../data/refresh.ts";
+import type { LiveDeck } from "./live-deck.ts";
 
 type Threads = readonly SlideCommentThread[];
 type Saved = Promise<Threads | undefined>;
@@ -65,55 +67,76 @@ const NONE: SlideComments = {
 /** How often an open page says where it is. The server forgets it after three it misses. */
 const HERE_EVERY_MS = 5000;
 
+/** What an open page holds of a deck that saves live, for the same calls to bring it up to date. */
+type HeardDeck = Pick<LiveDeck, "seen" | "reading">;
+
 /** Says where the person is, at once when they move and every few seconds, for what comes back. */
-function useHere(app: string, api: CommentsApi, where: Where, onComments: OnComments) {
+function useHere(
+  app: string,
+  api: CommentsApi,
+  where: Where,
+  onComments: OnComments,
+  live: HeardDeck | undefined,
+) {
   const [visitors, setVisitors] = useState<readonly DeckVisitor[]>([]);
   const { slide, element } = where;
-  const say = useCallback(() => {
+  const [seen, reading] = [live?.seen, live?.reading];
+  const say = useCallback(async (): Promise<void> => {
     const take = onComments();
-    api.hereOnSlide(app, { slide, ...(element === undefined ? {} : { element }) }).then(
-      ({ people, ...comments }) => {
+    const takeDeck = reading?.();
+    const revision = seen?.();
+    const at = {
+      slide,
+      ...(element === undefined ? {} : { element }),
+      ...(revision === undefined ? {} : { seen: revision }),
+    };
+    return api.hereOnSlide(app, at).then(
+      ({ people, deck, ...comments }) => {
         setVisitors(people);
         take(comments);
+        takeDeck?.(deck);
       },
       // The next one tries again, and a page that can't say so still works.
       () => {
         setVisitors([]);
       },
     );
-  }, [api, app, slide, element, onComments]);
-  useEffect(say, [say]);
-  useEvery(say, HERE_EVERY_MS);
-  return visitors;
+  }, [api, app, slide, element, onComments, seen, reading]);
+  const ask = useCallback(() => {
+    void say();
+  }, [say]);
+  // The chat changing the deck, and coming back to the window, ask at once too.
+  const changes = useDraftChanges();
+  useEffect(ask, [ask, changes]);
+  useEffect(() => {
+    window.addEventListener("focus", ask);
+    return () => {
+      window.removeEventListener("focus", ask);
+    };
+  }, [ask]);
+  useEvery(ask, HERE_EVERY_MS);
+  return { visitors, say };
 }
 
 /** Called as a read starts, for what takes its answer. */
 type OnComments = () => (comments: SlideComments) => void;
 
-export function useDeckComments(
-  app: string,
-  api: CommentsApi,
-  where: Where,
-): { readonly comments: DeckComments; readonly visitors: readonly DeckVisitor[] } {
-  const load = useLoad(useCallback(async () => api.listSlideComments(app), [api, app]));
-  const [refused, setRefused] = useState<string>();
-  const { change } = load;
-  // A read that started before a change was saved would take the change back off the page.
-  const changes = useRef(0);
-  const onComments = useCallback<OnComments>(() => {
-    const before = changes.current;
-    return (next) => {
-      if (changes.current === before) {
-        change(() => next);
-      }
-    };
-  }, [change]);
-  const visitors = useHere(app, api, where, onComments);
-  const actions = useMemo(() => {
+interface CommentChanges {
+  readonly app: string;
+  readonly api: CommentsApi;
+  readonly change: (next: () => SlideComments) => void;
+  /** Called as a change starts and ends. */
+  readonly onTurn: () => void;
+  readonly setRefused: (problem: string | undefined) => void;
+}
+
+/** What a person does with the comments, each shown as the server answers with it. */
+function useCommentActions({ app, api, change, onTurn, setRefused }: CommentChanges) {
+  return useMemo(() => {
     const keep = async (answer: Promise<SlideComments>): Promise<Threads> => {
-      changes.current += 1;
+      onTurn();
       const next = await answer;
-      changes.current += 1;
+      onTurn();
       change(() => next);
       return next.threads;
     };
@@ -138,7 +161,38 @@ export function useDeckComments(
       see: (thread) => void keep(api.seeSlideComments(app, thread)).catch(() => undefined),
       people: async () => api.slidePeople(app),
     } satisfies Partial<DeckComments>;
-  }, [api, app, change]);
+  }, [api, app, change, onTurn, setRefused]);
+}
+
+export function useDeckComments(
+  app: string,
+  api: CommentsApi,
+  where: Where,
+  live?: HeardDeck,
+): {
+  readonly comments: DeckComments;
+  readonly visitors: readonly DeckVisitor[];
+  /** Hears what changed now, without waiting for its turn. */
+  readonly refresh: () => Promise<void>;
+} {
+  const load = useLoad(useCallback(async () => api.listSlideComments(app), [api, app]));
+  const [refused, setRefused] = useState<string>();
+  const { change } = load;
+  // A read that started before a change was saved would take the change back off the page.
+  const changes = useRef(0);
+  const onComments = useCallback<OnComments>(() => {
+    const before = changes.current;
+    return (next) => {
+      if (changes.current === before) {
+        change(() => next);
+      }
+    };
+  }, [change]);
+  const onTurn = useCallback(() => {
+    changes.current += 1;
+  }, []);
+  const { visitors, say } = useHere(app, api, where, onComments, live);
+  const actions = useCommentActions({ app, api, change, onTurn, setRefused });
   const comments = useMemo(
     () => ({
       ...(load.state === "loaded" ? load.value : NONE),
@@ -147,5 +201,5 @@ export function useDeckComments(
     }),
     [actions, load, refused],
   );
-  return { comments, visitors };
+  return { comments, visitors, refresh: say };
 }

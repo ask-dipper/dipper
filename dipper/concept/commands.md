@@ -12,7 +12,7 @@ export const appEdit = defineCommand({
 });
 ```
 
-- An app's draft changes through one command, `app.edit`, which takes one operation or a batch.
+- An app's draft changes through one command, `app.edit`, which takes one operation or a batch. On a [slide deck](slides.md#saving) it saves the batch at once, and `draft.*` commands and `draft: true` answer that decks save live.
 - `effects` drives behavior downstream. Read commands are safe to replay after a crash. Write and external commands never replay, go through approval, and carry matching MCP annotations.
 - **A command that starts a run says so.** A command whose result is a run in Dagster, such as `load.start`, `draft.check`, or `source.data.remove`, is marked `starts: "run"`, and so are `function.run`, `function.write` and `function.apply`, which give [a run of Dipper's own](functions.md#where-it-runs) when they take long, and a history load counts as one run that ends when all its days end. A test refuses a command that answers with a run and lacks the mark. In the chat the mark makes the run a [followed run](data-stack.md#runs). In the CLI, `--wait` on such a command waits until the run ends, prints how it ended, and exits with an error unless it succeeded; without it the command answers at once, as before. Claude and ChatGPT keep `run.wait`.
 - Role checks run inside the command layer, so the UI, CLI, Pi tools, and external MCP all get them. Pi's `beforeTool` hooks add only agent-specific steps, such as asking a person to confirm.

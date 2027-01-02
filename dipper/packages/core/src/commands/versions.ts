@@ -49,7 +49,7 @@ const versionList = defineCommand({
 const versionRestore = defineCommand({
   name: "version.restore",
   description:
-    "Brings back an earlier version from version.list. An app's or a metric's goes into its draft, to review and publish like any other change, while who owns, sees or locks it stays as it is now. If the draft already has changes, it is refused unless replace is true, which discards them. A metric's version that no longer fits the model is refused with why, and only the people who may draft a metric can restore one. A hub's brings back a removed hub straight away, and is refused when a hub with that id exists. Any editor who can see the app or the hub's apps can, unless the app is locked.",
+    "Brings back an earlier version from version.list. An app's or a metric's goes into its draft, to review and publish like any other change, while who owns, sees or locks it stays as it is now. A slide deck's is saved over it at once, as a new version, so restoring the one before puts it back. If the draft already has changes, it is refused unless replace is true, which discards them. A metric's version that no longer fits the model is refused with why, and only the people who may draft a metric can restore one. A hub's brings back a removed hub straight away, and is refused when a hub with that id exists. Any editor who can see the app or the hub's apps can, unless the app is locked.",
   guidance:
     "Read version.list first. Ask before restoring a hub, or before replacing a draft's changes.",
   input: Type.Object(

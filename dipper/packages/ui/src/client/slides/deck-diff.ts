@@ -48,27 +48,59 @@ function diffSlide(prev: Slide, next: Slide): PlainOp[] {
 }
 
 function diffDeckGlobals(prev: Slides, next: Slides): PlainOp[] {
-  return sameJson(prev.theme, next.theme)
+  const moved = prev.themeId !== next.themeId;
+  return !moved && sameJson(prev.theme, next.theme)
     ? []
-    : [{ op: "slide.theme.set", theme: next.theme ?? {} }];
+    : [
+        {
+          ...{ op: "slide.theme.set", theme: next.theme ?? {} },
+          ...(moved ? { themeId: next.themeId ?? null } : {}),
+        },
+      ];
+}
+
+/**
+ * Adds each new slide after the one before it in the next deck, and returns the order that leaves.
+ * An add says its place itself, since a reorder is refused once someone else has added a slide.
+ */
+function addSlides(
+  prev: Slides,
+  next: Slides,
+): { readonly adds: PlainOp[]; readonly order: string[] } {
+  const order = prev.slides.map(({ id }) => id);
+  const adds = next.slides.flatMap((slide, index): PlainOp[] => {
+    if (order.includes(slide.id)) {
+      return [];
+    }
+    const at = order.indexOf(next.slides[index - 1]?.id ?? "") + 1;
+    const last = at === order.length;
+    order.splice(at, 0, slide.id);
+    return [{ op: "slide.add", slide, ...(last ? {} : { at }) }];
+  });
+  return { adds, order };
 }
 
 /** The ops that turn one deck into the other, for app.edit. Freezing is an op of its own. */
 export function diffSlidesToOps(prev: Slides, next: Slides): PlainOp[] {
   const prevById = new Map(prev.slides.map((slide) => [slide.id, slide]));
   const order = next.slides.map((slide) => slide.id);
-  const kept = prev.slides.map((slide) => slide.id).filter((id) => order.includes(id));
-  const added = order.filter((id) => !prevById.has(id));
+  const { adds, order: left } = addSlides(prev, next);
   return [
     ...diffDeckGlobals(prev, next),
     ...next.slides.flatMap((slide): PlainOp[] => {
       const before = prevById.get(slide.id);
-      return before === undefined ? [{ op: "slide.add", slide }] : diffSlide(before, slide);
+      return before === undefined ? [] : diffSlide(before, slide);
     }),
+    ...adds,
     // After the adds, since a deck always keeps a slide.
     ...prev.slides
       .filter((slide) => !order.includes(slide.id))
       .map((slide): PlainOp => ({ op: "slide.remove", id: slide.id })),
-    ...(sameJson([...kept, ...added], order) ? [] : [{ op: "slide.reorder", order } as const]),
+    ...(sameJson(
+      left.filter((id) => order.includes(id)),
+      order,
+    )
+      ? []
+      : [{ op: "slide.reorder", order } as const]),
   ];
 }

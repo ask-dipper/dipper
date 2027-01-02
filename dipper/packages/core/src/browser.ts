@@ -151,6 +151,7 @@ export {
   EditedApp,
   Published,
   PublishedVersion,
+  SavedDeck,
 } from "./apps/drafts/schema.ts";
 export { DraftSummary, ListedDraft } from "./drafts/schemas.ts";
 export { CheckTables, type CheckTable } from "./loads/check-tables.ts";

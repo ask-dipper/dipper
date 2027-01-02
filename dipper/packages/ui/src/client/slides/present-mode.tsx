@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronLeftIcon, ChevronRightIcon, Grid2x2Icon, XIcon } from "lucide-react";
 import type { Slide } from "@dipper/core/browser";
 import { isModified } from "../navigation/keys.ts";
+import { useHeldIndex } from "./held-index.ts";
 import { SlideCanvas } from "./slide-canvas.tsx";
 import { SlideThumb } from "./slide-filmstrip.tsx";
 import type { SlideRenderContext } from "./slide-elements.tsx";
@@ -253,6 +254,30 @@ function PresentStage({
   );
 }
 
+/** Which slide is on the screen, and moving between them. */
+function useShownSlide(slides: readonly Slide[], initialIndex: number) {
+  // By id, so a slide someone else adds or takes out doesn't change which one is on the screen.
+  const [shown, setShown] = useState(() => slides[initialIndex]?.id ?? "");
+  const index = useHeldIndex(slides, shown);
+  const move = useCallback(
+    (delta: number) => {
+      setShown((id) => {
+        const at = slides.findIndex((slide) => slide.id === id);
+        const from = at === -1 ? index : at;
+        return slides[Math.max(0, Math.min(slides.length - 1, from + delta))]?.id ?? id;
+      });
+    },
+    [slides, index],
+  );
+  const show = useCallback(
+    (target: number) => {
+      setShown((id) => slides[target]?.id ?? id);
+    },
+    [slides],
+  );
+  return { index, move, show };
+}
+
 export function PresentMode({
   slides,
   initialIndex,
@@ -260,7 +285,7 @@ export function PresentMode({
   onExit,
 }: PresentModeProps): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(Math.max(0, Math.min(slides.length - 1, initialIndex)));
+  const { index, move, show } = useShownSlide(slides, initialIndex);
   const [overview, setOverview] = useState(false);
   const controls = useAutoHideControls();
   const handleExit = useCallback(() => {
@@ -270,14 +295,17 @@ export function PresentMode({
   const step = useCallback(
     (delta: number) => {
       setOverview(false);
-      setIndex((i) => Math.max(0, Math.min(slides.length - 1, i + delta)));
+      move(delta);
     },
-    [slides.length],
+    [move],
   );
-  const jumpTo = useCallback((target: number) => {
-    setOverview(false);
-    setIndex(target);
-  }, []);
+  const jumpTo = useCallback(
+    (target: number) => {
+      setOverview(false);
+      show(target);
+    },
+    [show],
+  );
   const toggleOverview = useCallback(() => {
     setOverview((prev) => !prev);
   }, []);

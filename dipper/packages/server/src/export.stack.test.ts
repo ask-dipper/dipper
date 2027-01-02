@@ -147,7 +147,7 @@ it("draws a custom component at its full size, and refuses to publish one that t
   }
 }, 120_000);
 
-it("gives each slide a page of its own, and pictures a draft deck as the draft has it", async () => {
+it("gives each slide a page of its own, and pictures a deck as it was just saved", async () => {
   await using privateRoot = await mkdtempDisposable(join(tmpdir(), "deck-export-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
   const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
@@ -162,13 +162,12 @@ it("gives each slide a page of its own, and pictures a draft deck as the draft h
     const app = "deck";
     const run = async (name: string, input: object) => runCommand(name, input, context);
     const shot = async () =>
-      resultOf(Screenshot, await run("view.screenshot", { app, draft: true })).base64.length;
+      resultOf(Screenshot, await run("view.screenshot", { app })).base64.length;
     await run("app.create", { app, title: "Deck", kind: "slides" });
     const one = await shot();
     await run("app.edit", { app, ops: [{ op: "slide.add", slide: { id: "s2", elements: [] } }] });
     expect(await shot()).toBeGreaterThan(one);
 
-    await run("draft.publish", { kind: "app", name: app });
     const file = async (input: object) =>
       Buffer.from(
         resultOf(ExportedFile, await run("export.app", { app, ...input })).base64,

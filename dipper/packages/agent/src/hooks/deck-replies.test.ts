@@ -47,7 +47,6 @@ beforeEach(async () => {
     surface: { name: "chat" },
   };
   await run("app.create", { app: DECK, title: "Review", kind: "slides" });
-  await run("draft.publish", { kind: "app", name: DECK, version: 1 });
   const anchor = { kind: "element", slideId: "s1", elementId: "s1_title" };
   const added = await run("app.slides.comments.add", { app: DECK, anchor, text: "Shorter?" });
   thread = /"id":"([^"]+)"/u.exec(added)?.[1] ?? "";

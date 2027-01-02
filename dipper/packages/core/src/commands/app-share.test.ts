@@ -120,10 +120,6 @@ it("lets only people shared with to comment or edit comment on a deck", async ()
     app: "deck",
     ops: [{ op: "slide.add", slide: { id: "s9", elements: [] } }],
   });
-  const { version } = await repo.drafts.get("deck");
-  expect(await repo.run(LI, "draft.publish", { kind: "app", name: "deck", version })).toMatchObject(
-    { ok: true },
-  );
   const box = { x: 10, y: 10, w: 100, h: 100 };
   const comment = async () =>
     repo.run(SAM, "app.slides.comments.add", {

@@ -3,16 +3,19 @@ name: review-a-deck
 description: "Run a full quality review on an existing slide deck: narrative flow, chart-to-claim alignment, typos and copy polish, visual layout QA, and governed number verification. Use before presenting or sharing a deck."
 ---
 
-Run this review on any drafted or published slide deck before it goes to leadership, clients,
-or investors. Check all four dimensions in order and propose concrete edits in the draft.
+Run this review on any slide deck before it goes to leadership, clients, or investors. Check all
+four dimensions in order and propose concrete edits. An edit to a deck is saved at once, and
+everyone who can open it sees it: when the person asked only for a review, list the edits and let
+them choose. Only when `app.get` returns `draft` does the deck still have one from before decks
+saved live: read that with `draft: true`, and publish or discard it only when the person asks.
 
 ## 1. Visual & layout QA (automated + by eye)
 
-- Call `app.check` on the deck first, with `draft: true` when it has a draft, and read `slides`.
+- Call `app.check` on the deck first, and read `slides`.
 - Fix every **error** (out-of-bounds elements, missing datasets, broken `{{dataset.field}}`
   inline metric tokens, missing images) and every **warning** (overflowing text boxes,
   unintended element overlaps, text smaller than 14px, low contrast).
-- Look at each slide with `view.screenshot` and its `slide` id, with `draft: true` for a draft.
+- Look at each slide with `view.screenshot` and its `slide` id.
 - Check whitespace, alignment, and hierarchy across slides: no slide should look cramped or
   inconsistent with the rest of the deck.
 
@@ -28,7 +31,7 @@ or investors. Check all four dimensions in order and propose concrete edits in t
 - Flag any hard-coded numbers in prose that contradict a chart or table on the same slide,
   and replace them with inline metric tokens where appropriate.
 - Ask whether an approved deck should keep today's numbers. If so, tell the person to choose
-  **View → Freeze numbers** on the deck's page before publishing.
+  **View → Freeze numbers** on the deck's page.
 
 ## 3. Narrative & chart-to-claim alignment
 

@@ -80,7 +80,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "home.mirror.refresh": ["Refreshed the numbers on Home", "Refreshing the numbers on Home"],
   "home.set": ["Changed your Home", "Changing your Home"],
   "home.steps.get": ["Read your next steps", "Reading your next steps"],
-  "app.copy": ["Copied an app into a draft", "Copying an app"],
+  "app.copy": ["Copied an app", "Copying an app"],
   "app.create": ["Started a new app", "Starting a new app"],
   "app.custom.edit": DRAFT,
   "app.custom.get": ["Read a custom app's files", "Reading a custom app's files"],
@@ -117,7 +117,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.workbook.read": ["Read spreadsheet cells", "Reading spreadsheet cells"],
   "app.workbook.refresh": ["Checked warehouse refresh", "Refreshing warehouse data"],
   "app.workbook.edit": ["Saved spreadsheet changes", "Saving spreadsheet changes"],
-  "app.edit": DRAFT,
+  // A draft for most apps, and the saved deck for slides.
+  "app.edit": ["Changed an app", "Changing an app"],
   "app.set": ["Changed an app's settings", "Changing an app's settings"],
   "app.folder.rename": ["Renamed a folder", "Renaming a folder"],
   "hub.list": ["Listed the hubs", "Listing the hubs"],

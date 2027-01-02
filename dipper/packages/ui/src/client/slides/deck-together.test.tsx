@@ -61,7 +61,7 @@ function open(comments: SlideComments, people: DeckVisitor[] = []) {
       {...CALENDAR}
       title="Review"
       app={{ id: "review", title: "Review", layout: [], slides: DECK }}
-      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      draft={{ view: undefined, actions: DRAFT_ACTIONS }}
       editable
       api={fakeApi(calls)}
     />,
