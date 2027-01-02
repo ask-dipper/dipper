@@ -37,6 +37,11 @@ Drafts keep preferences and records apart from the live ones, and block actions.
 screenshot (`view.screenshot`, or the one a draft edit returns) only reads work, so a
 picture never writes anything.
 
+A test of a draft can save: `app.custom.interact`, `app.custom.test`, and a draft's screenshot
+with `steps`. There `dipper.tables` and `dipper.preferences` work on a copy of the draft's
+preview data, which is deleted when the run ends. Each run starts from a new copy. A test
+of a published app only reads.
+
 ### Data, in a custom app
 
 A component gets its data from the card's `dataset` and `also` instead.
@@ -489,7 +494,7 @@ screenshot with `app.create` and `app.custom.edit`, and you can re-capture
 anytime with `view.screenshot` (`{ "app": "<id>", "draft": true }`). To picture a
 dialog, menu or tab that isn't there when the app opens, add the `steps` that open it, as
 in `app.custom.interact`: `{ "app": "<id>", "draft": true, "steps": [{ "click": "Open card" }] }`.
-Steps save nothing, and if one fails there is no picture. Use
+Nothing the steps save is kept, and if one fails there is no picture. Use
 `patches` in `app.custom.edit` for targeted search-and-replace edits instead of
 resending large files inline, and pass `paths` to `app.custom.get` to read only
 selected files.

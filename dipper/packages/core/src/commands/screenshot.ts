@@ -10,6 +10,7 @@ import { InteractionSteps } from "../apps/custom/interaction.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { offers } from "../surface.ts";
+import { scratchTarget } from "./app-custom-scratch.ts";
 import { draftQuery } from "./draft-query.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
@@ -76,7 +77,7 @@ function stepsBefore(
 export const viewScreenshot = defineCommand({
   name: "view.screenshot",
   description:
-    "Takes a picture of a published app, an app's draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. For a custom app, steps first click, fill and select, as in app.custom.interact, to picture a dialog, menu or tab that isn't there when the app opens. Like it, steps save nothing, and if one fails there is no picture. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
+    "Takes a picture of a published app, an app's draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. For a custom app, steps first click, fill, select and drag, as in app.custom.interact, to picture a dialog, menu or tab that isn't there when the app opens. Nothing they save is kept, and if one fails there is no picture. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
   input: Type.Object(
     {
       app: AppId,
@@ -119,7 +120,7 @@ export const viewScreenshot = defineCommand({
           );
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
-      ...target,
+      ...(draft && input.steps !== undefined ? scratchTarget(target, context, app.id) : target),
       format: "jpeg",
       component,
       ...steps,

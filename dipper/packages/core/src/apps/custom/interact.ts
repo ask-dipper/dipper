@@ -1,6 +1,6 @@
 // The driver takes labelled actions only inside the app frame, never a script, URL or selector.
 import { setTimeout as delay } from "node:timers/promises";
-import type { FrameLocator, Page } from "playwright";
+import type { FrameLocator, Locator, Page } from "playwright";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { withRenderedPage, type RenderTarget } from "../render.ts";
@@ -44,8 +44,27 @@ function targetOf(step: InteractionStep): Pick<StepResult, "action" | "target"> 
   if ("fill" in step) {
     return { action: "fill", target: step.fill };
   }
+  if ("drag" in step) {
+    return { action: "drag", target: step.drag };
+  }
   return { action: "select", target: step.select };
 }
+
+/** What a drag starts or ends on: what carries the name, or else the text itself. */
+async function placeNamed(frame: FrameLocator, name: string): Promise<Locator> {
+  for (const named of [
+    frame.getByLabel(name, { exact: true }),
+    frame.getByRole("button", { name, exact: true }),
+  ]) {
+    if ((await named.filter({ visible: true }).count()) > 0) {
+      return named.filter({ visible: true });
+    }
+  }
+  return frame.getByText(name, { exact: true }).filter({ visible: true });
+}
+
+/** Libraries that follow the pointer start a drag only once it has moved, so it goes bit by bit. */
+const DRAG_MOVES = 12;
 
 async function act(frame: FrameLocator, step: InteractionStep): Promise<string | undefined> {
   try {
@@ -53,6 +72,9 @@ async function act(frame: FrameLocator, step: InteractionStep): Promise<string |
       await frame.getByRole("button", { name: step.click, exact: true }).click(ACTION);
     } else if ("fill" in step) {
       await frame.getByLabel(step.fill, { exact: true }).fill(step.value, ACTION);
+    } else if ("drag" in step) {
+      const to = await placeNamed(frame, step.to);
+      await (await placeNamed(frame, step.drag)).dragTo(to, { ...ACTION, steps: DRAG_MOVES });
     } else {
       await frame
         .getByRole("combobox", { name: step.select, exact: true })

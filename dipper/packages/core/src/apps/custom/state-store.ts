@@ -196,9 +196,10 @@ function insertInMemory(tables: Map<string, TableBucket>, input: InsertRecordInp
 }
 
 /** In-memory custom app state store for local runs without Postgres and for unit tests. */
-export function memoryCustomState(): CustomAppStateStore {
-  const prefs = new Map<string, unknown>();
-  const tables = new Map<string, TableBucket>();
+export function memoryCustomState(
+  prefs = new Map<string, unknown>(),
+  tables = new Map<string, TableBucket>(),
+): CustomAppStateStore {
   const matching = ({ filter, ...where }: Omit<RecordQuery, "limit" | "offset">) =>
     [...(tables.get(tableId(where))?.values() ?? [])].filter((record) =>
       matchesFilter(record.data, filter),
@@ -247,6 +248,61 @@ export function memoryCustomState(): CustomAppStateStore {
       deleteByPrefix(prefs, `${appId}\0`);
       deleteByPrefix(tables, `${appId}\0`);
       return Promise.resolve();
+    },
+  };
+}
+
+/**
+ * A throwaway copy of what `saved` holds, for a test run. Each table and preference is copied when
+ * it is first used, and nothing done to the copy reaches `saved`.
+ */
+export function copiedCustomState(saved: CustomAppStateStore): CustomAppStateStore {
+  const prefs = new Map<string, unknown>();
+  const tables = new Map<string, TableBucket>();
+  const copies = new Map<string, Promise<void>>();
+  const once = async (id: string, copy: () => Promise<void>): Promise<void> => {
+    const copying = copies.get(id) ?? copy();
+    copies.set(id, copying);
+    return copying;
+  };
+  const copyPref = async (key: PrefKey) =>
+    once(prefId(key), async () => {
+      prefs.set(prefId(key), await saved.getPreference(key));
+    });
+  const copyTable = async ({ appId, scope, table }: TableScope) =>
+    once(tableId({ appId, scope, table }), async () => {
+      const where = { appId, scope, table };
+      const limit = await saved.countFound(where);
+      const records = await saved.findRecords({ ...where, limit });
+      tables.set(tableId(where), new Map(records.map((record) => [record.id, record])));
+    });
+  const memory = memoryCustomState(prefs, tables);
+  const onPref =
+    <Rest extends unknown[], T>(run: (key: PrefKey, ...rest: Rest) => Promise<T>) =>
+    async (key: PrefKey, ...rest: Rest): Promise<T> => {
+      await copyPref(key);
+      return run(key, ...rest);
+    };
+  const onTable =
+    <Input extends TableScope, T>(run: (input: Input) => Promise<T>) =>
+    async (input: Input): Promise<T> => {
+      await copyTable(input);
+      return run(input);
+    };
+  return {
+    ...memory,
+    getPreference: onPref(memory.getPreference),
+    setPreference: onPref(memory.setPreference),
+    deletePreference: onPref(memory.deletePreference),
+    findRecords: onTable(memory.findRecords),
+    countFound: onTable(memory.countFound),
+    getRecord: onTable(memory.getRecord),
+    insertRecord: onTable(memory.insertRecord),
+    updateRecord: onTable(memory.updateRecord),
+    deleteRecord: onTable(memory.deleteRecord),
+    insertRecords: async (inputs) => {
+      await Promise.all(inputs.map(copyTable));
+      return memory.insertRecords(inputs);
     },
   };
 }

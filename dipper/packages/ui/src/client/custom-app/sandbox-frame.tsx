@@ -37,6 +37,8 @@ export interface SandboxFrameProps {
   /** Escape pressed while the app holds the keyboard, unless the app used it. */
   readonly onEscape?: (() => void) | undefined;
   readonly capture?: boolean;
+  /** In a capture, whether the app may save to a copy that is thrown away. */
+  readonly scratch?: boolean;
   readonly className?: string | undefined;
 }
 
@@ -87,7 +89,10 @@ function useCapture(capture: boolean) {
   };
 }
 
-interface AppHost extends Pick<BridgeDispatch, "appId" | "isDraft" | "api" | "onNavigate"> {
+interface AppHost extends Pick<
+  BridgeDispatch,
+  "appId" | "isDraft" | "api" | "onNavigate" | "scratch"
+> {
   readonly dispatch: typeof dispatchBridgeCall;
   readonly capture: boolean;
   readonly onRuntimeError: (message: string) => void;
@@ -161,6 +166,7 @@ function SandboxFrameInner({
   onEscape,
   className,
   capture = false,
+  scratch = false,
 }: Omit<SandboxFrameProps, "versionKey">): ReactNode {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const runtime = useRuntimeError();
@@ -170,7 +176,7 @@ function SandboxFrameInner({
   );
   const picture = useCapture(capture);
   const onFrameLoad = useFrameLoad(frameRef, picture.onLoad);
-  const host = { appId, isDraft, api, onNavigate, onEscape, capture };
+  const host = { appId, isDraft, api, onNavigate, onEscape, capture, scratch };
   useAppHost(frameRef, {
     ...host,
     dispatch: picture.dispatch,

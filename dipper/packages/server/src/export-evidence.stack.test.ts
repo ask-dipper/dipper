@@ -1,6 +1,6 @@
 // What counts as evidence that a custom app works, on a hosted server. A file of its own, so CI can
 // run it beside export-hosted.stack.test.ts.
-import { runCommand, Screenshot } from "@dipper/core";
+import { memoryStores, runCommand, Screenshot } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -123,5 +123,86 @@ export default function App() {
     expect(opened).toStartWith("/9j/");
     expect(opened).not.toBe(closed);
     expect(await draw({ steps: [{ click: "Missing" }] })).toContain("Couldn't click “Missing”");
+  }, 120_000);
+
+  it("drags and saves on a draft, and keeps nothing for the next run", async () => {
+    const { customState } = memoryStores(() => undefined);
+    const context = { ...(await hosted.context("maya@acme.com", { name: "chat" })), customState };
+    const app = "drag-board";
+    const source = `
+import { useEffect, useState } from "react";
+import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { dipper } from "@dipper/sdk";
+function Card({ id, name }) {
+  const { setNodeRef, listeners, attributes } = useDraggable({ id });
+  return <div ref={setNodeRef} {...listeners} {...attributes} style={{ padding: 8 }}>{name}</div>;
+}
+function Lane({ name, stage, cards, onNative }) {
+  const { setNodeRef } = useDroppable({ id: stage });
+  return <section ref={setNodeRef} aria-label={name} style={{ width: 250, height: 300 }}
+    onDragOver={(event) => event.preventDefault()} onDrop={(event) => onNative(event.dataTransfer.getData("text/plain"), stage)}>
+    <h2>{name}: {cards.length}</h2>
+    {cards.map(({ id, data }) => data.name === "Native"
+      ? <div key={id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", id)}>{data.name}</div>
+      : <Card key={id} id={id} name={data.name} />)}
+  </section>;
+}
+export default function App() {
+  const [cards, setCards] = useState([]);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const load = async () => setCards(await dipper.tables.find("cards"));
+  const add = async (name) => { await dipper.tables.insert("cards", { name, stage: "todo" }); await load(); };
+  const move = async (id, stage) => { await dipper.tables.update("cards", id, { stage }); await load(); };
+  useEffect(() => { void load(); }, []);
+  return <DndContext sensors={sensors} onDragEnd={({ active, over }) => { if (over) void move(active.id, over.id); }}>
+    <button onClick={() => void add("Pointer")}>Add pointer</button>
+    <button onClick={() => void add("Native")}>Add native</button>
+    <div style={{ display: "flex" }}>
+      {[["To do", "todo"], ["Done", "done"]].map(([name, stage]) =>
+        <Lane key={stage} name={name} stage={stage} onNative={move} cards={cards.filter(({ data }) => data.stage === stage)} />)}
+    </div>
+  </DndContext>;
+}`;
+    const schema = `name: cards
+write: editors
+columns:
+  - { name: name, type: text, required: true }
+  - { name: stage, type: text, required: true }
+`;
+    const steps = [
+      { click: "Add pointer", expect: { text: "To do: 1" } },
+      { click: "Add native", expect: { text: "To do: 2" } },
+      { drag: "Pointer", to: "Done", expect: { text: "Done: 1" } },
+      { drag: "Native", to: "Done", expect: { text: "Done: 2" } },
+    ];
+    const test = "tests/drag.interaction.json";
+    expect(
+      await runCommand(
+        "app.create",
+        {
+          kind: "custom",
+          app,
+          title: "Drag board",
+          files: {
+            "src/App.tsx": source,
+            "tables/cards.yaml": schema,
+            [test]: JSON.stringify({ steps }),
+          },
+          capabilities: { tables: ["cards"] },
+        },
+        context,
+      ),
+    ).toMatchObject({ ok: true });
+    // Twice: a run that kept its cards would start the next with two.
+    expect(
+      await runCommand("app.custom.interact", { app, draft: true, steps }, context),
+    ).toMatchObject({ ok: true, result: { status: "passed" } });
+    expect(await runCommand("app.custom.test", { app, version: 1 }, context)).toMatchObject({
+      ok: true,
+      result: { checks: [{ path: test, status: "passed" }] },
+    });
+    expect(
+      await runCommand("app.table.find", { app, table: "cards", draft: true }, context),
+    ).toMatchObject({ ok: true, result: { total: 0 } });
   }, 120_000);
 });

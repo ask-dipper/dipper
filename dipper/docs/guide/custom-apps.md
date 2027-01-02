@@ -60,10 +60,14 @@ chat, for example:
 
 > Try the Count button on the retention workbench and tell me what changed.
 
-Dipper opens the app in a fresh read-only browser as you, takes the steps, and
-reports for each one the text on screen, the data the app read and any error.
-Nothing is saved: the test can't write records, run Python, leave the app or
-approve an action.
+Dipper opens the app in a fresh browser as you, takes the steps, and reports for
+each one the text on screen, what the app read or saved and any error. It can
+click, fill in fields, choose options, and drag a card from one place to another.
+
+Nothing is kept. On a draft, the test works on a copy of the preview data, so it
+can add a record or move a card and check the result. The copy is deleted when
+the test ends. On a published app, a test only reads. No test can run Python,
+leave the app or approve an action.
 
 To keep a test, ask Dipper to save it with the app. Saved checks live in the
 app's files. They replay the steps you tried, or test a calculation with made-up
