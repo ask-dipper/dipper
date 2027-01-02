@@ -5,6 +5,7 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   CUSTOM_CALCULATION,
   isBoldText,
+  markMissingTokens,
   resolveMetricSegments,
   SLIDE_COMPONENT_WORDS,
   slideComponent,
@@ -226,10 +227,7 @@ function RichTextContent({
 }
 
 /** A layout's words, with a mark where each live number goes. */
-const sampleWords = (content: string): string =>
-  resolveMetricSegments(content, {})
-    .map((segment) => (segment.kind === "text" ? segment.text : "…"))
-    .join("");
+const sampleWords = (content: string): string => markMissingTokens(content, []);
 
 function TextView({
   element,
