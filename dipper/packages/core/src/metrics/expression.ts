@@ -82,7 +82,7 @@ export async function readExpression(
     return `${REF_PREFIX}${String(refs.length - 1)}`;
   });
   const columns = new Set<string>();
-  const read = `SELECT ${warehouse === "snowflake" ? withoutPaths(plain) : plain}`;
+  const read = `SELECT ${warehouse === "snowflake" ? fromSnowflake(plain, what, of) : plain}`;
   const named = columnRefs(await parse(read, what, of), what, of);
   for (const { column_names: names } of named.filter((ref) => !isNow(ref, read))) {
     const [name = "", ...rest] = names;
@@ -96,20 +96,43 @@ export async function readExpression(
   return { columns: [...columns], refs: [...new Set(refs)] };
 }
 
+/**
+ * Quoted text or a name, whole, or the // that starts a comment outside them. A name can hold $$,
+ * which starts no text there.
+ */
+const SNOWFLAKE_TOKEN = /'(?:[^'\\]|\\[\s\S])*'|"[^"]*"|[A-Za-z_][\w$]*|\$\$[\s\S]*?\$\$|\/\//g;
+
+/**
+ * Snowflake's SQL as DuckDB's parser reads it. Snowflake ends 'O\'Brien' at its last quote, where
+ * DuckDB would end it at the second, so what each counts as text, not SQL, has to be made to agree.
+ */
+function fromSnowflake(sql: string, what: string, of: Owner): string {
+  const plain = sql.replace(SNOWFLAKE_TOKEN, (found) => {
+    if (found === "//") {
+      throw refusedFor(of, what, "can't hold a comment");
+    }
+    return found.startsWith("'")
+      ? found.replace(/\\([\s\S])/g, (_, next: string) => (next === "'" ? "''" : next))
+      : found;
+  });
+  return withoutPaths(plain);
+}
+
 const NAME = String.raw`(?:[A-Za-z_][A-Za-z0-9_$]*|"[^"]*")`;
 const INDEX = String.raw`\[(?:\d+|'[^']*'|"[^"]*")\]`;
 /**
  * A path into a semi-structured column, such as payload:customer.id or tags[0]:name, after its
  * column. Only an index comes before the first colon, so a table's column, t.col:x, never reads as t.
+ * Quoted text and a name in quotes match whole first, so a path never starts inside one.
  */
-const PATH = new RegExp(
-  String.raw`(?<![.\w$"])([A-Za-z_][A-Za-z0-9_$]*)(?:${INDEX})*(?::(?!:)${NAME}(?:\.${NAME}|${INDEX})*)+`,
+const QUOTED_OR_PATH = new RegExp(
+  String.raw`'[^']*'|"[^"]*"|(?<![\w$])\$\$[\s\S]*?\$\$|(?<![.\w$"])([A-Za-z_][A-Za-z0-9_$]*)(?:${INDEX})*(?::(?!:)${NAME}(?:\.${NAME}|${INDEX})*)+`,
   "g",
 );
 
 /** The expression with each semi-structured path read as the column it starts from, as Snowflake writes it. */
 function withoutPaths(sql: string): string {
-  return sql.replace(PATH, "$1");
+  return sql.replace(QUOTED_OR_PATH, (found, column?: string) => column ?? found);
 }
 
 /** Whether the parser's column is the time, named without quotes, in the statement it read. */

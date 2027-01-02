@@ -10,7 +10,7 @@ import { checkDbtFile } from "./declarations.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { liveFiles, namesUnder, perFile, type LiveFile } from "../repo/live-files.ts";
 import { checkYaml } from "../parse.ts";
-import { modelFeeds, type Feeds } from "./feeds.ts";
+import { modelFeeds, withoutComments, type Feeds } from "./feeds.ts";
 import { layerOf, readLayerFolders, type Layer, type LayerFolders } from "./layer.ts";
 import type { ModelColumn } from "./results.ts";
 import { schemaOf } from "./schema.ts";
@@ -388,17 +388,11 @@ export async function mapModelSql<T>(
 const PASS_THROUGH_SOURCE =
   /^\s*select\s+\*\s+from\s+\{\{-?\s*source\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\)\s*-?\}\}\s*;?\s*$/iu;
 
-function stripLeadingNoise(sql: string): string {
-  return sql
-    .replace(/\{#[\s\S]*?#\}/gu, " ")
-    .replace(/\/\*[\s\S]*?\*\//gu, " ")
-    .replace(/--[^\n]*/gu, " ")
-    .replace(/\{\{-?\s*config\s*\([\s\S]*?\)\s*-?\}\}/giu, " ");
-}
+const CONFIG_CALL = /\{\{-?\s*config\s*\([\s\S]*?\)\s*-?\}\}/giu;
 
 /** The source a model's SQL passes through whole, as source.table, if it does only that. */
 const sourceKeyIn = perFile(({ text }): string | undefined => {
-  const match = PASS_THROUGH_SOURCE.exec(stripLeadingNoise(text));
+  const match = PASS_THROUGH_SOURCE.exec(withoutComments(text).replace(CONFIG_CALL, " "));
   return match?.[1] === undefined || match[2] === undefined ? undefined : `${match[1]}.${match[2]}`;
 });
 

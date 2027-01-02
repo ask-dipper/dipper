@@ -11,7 +11,7 @@ import {
 } from "../cube/join-error.ts";
 import { memberOf } from "../cube/personal.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { Filter, type QueryInput } from "../cube/schema.ts";
+import { Filter, type DateRange, type QueryInput } from "../cube/schema.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import type { JoinReach } from "../cube/view-reach.ts";
 import { Value } from "typebox/value";
@@ -56,8 +56,60 @@ function orderAllowed(input: QueryInput, field: string): boolean {
   });
 }
 
-function hasAllowedGranularity(input: QueryInput, field: string): boolean {
-  return timeDimensionsAllowed(input, field) && orderAllowed(input, field);
+/**
+ * A date with a time of day, or a phrase such as "last 36 hours". Cube reads any other phrase as
+ * whole days, even "from 7 days ago to now".
+ */
+const WITHIN_DAY = /\d{4}-\d{2}-\d{2}[T ]\d|\b(?:second|minute|hour)/iu;
+const DAY_START = /[T ]00:00(?::00(?:\.0+)?)?$/u;
+const DAY_END = /[T ]23:59:59(?:\.9+)?$/u;
+
+/** Whether dates start and end with whole days. calendar.day has no row for part of one. */
+function inWholeDays(dates: DateRange | readonly string[]): boolean {
+  if (typeof dates === "string") {
+    return !WITHIN_DAY.test(dates);
+  }
+  const [start = "", end = "", ...more] = dates;
+  return (
+    (more.length === 0 && DAY_START.test(start) && DAY_END.test(end)) ||
+    dates.every((date) => !WITHIN_DAY.test(date))
+  );
+}
+
+/** Operators that split the rows just before the time they name, so a day's start splits none. */
+const SPLITS_BEFORE = new Set(["beforeDate", "afterOrOnDate"]);
+
+function filterInWholeDays(filter: Filter, field: string): boolean {
+  if ("member" in filter) {
+    const { member, operator, values = [] } = filter;
+    return (
+      member !== field ||
+      inWholeDays(values) ||
+      (SPLITS_BEFORE.has(operator) && values.every((value) => DAY_START.test(value)))
+    );
+  }
+  const children = "or" in filter ? filter.or : filter.and;
+  return children.every((child) => filterInWholeDays(child, field));
+}
+
+function datesAllowed(input: QueryInput, field: string): boolean {
+  const ranges = (input.timeDimensions ?? [])
+    .filter(({ dimension }) => dimension === field)
+    .flatMap(({ dateRange, compareDateRange = [] }) => [
+      ...(dateRange === undefined ? [] : [dateRange]),
+      ...compareDateRange,
+    ]);
+  return (
+    ranges.every(inWholeDays) &&
+    (input.filters ?? []).every((filter) => filterInWholeDays(filter, field))
+  );
+}
+
+/** Whether calendar.day, which has one row for each day, can stand in for the date. */
+function readsWholeDays(input: QueryInput, field: string): boolean {
+  return (
+    timeDimensionsAllowed(input, field) && orderAllowed(input, field) && datesAllowed(input, field)
+  );
 }
 
 function rewriteMember(member: string, replace: ReadonlySet<string>): string {
@@ -170,7 +222,7 @@ function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean
 /**
  * When a multi-fact query groups or filters by a cube's declared primary date that another
  * queried measure cannot join, switches that date to `calendar.day` if every fact joins
- * `calendar`, `calendar.day` is visible, and only day-or-coarser granularities are requested.
+ * `calendar`, `calendar.day` is visible, and the query reads whole days only.
  */
 export async function withCalendarSwitch(input: QueryInput, context: Context): Promise<QueryInput> {
   const fields = candidateFields(input);
@@ -195,7 +247,7 @@ export async function withCalendarSwitch(input: QueryInput, context: Context): P
     cubes.flatMap(({ name, meta }) => (meta?.date === undefined ? [] : [`${name}.${meta.date}`])),
   );
   const replace = new Set(
-    unreachable.filter((field) => primary.has(field) && hasAllowedGranularity(input, field)),
+    unreachable.filter((field) => primary.has(field) && readsWholeDays(input, field)),
   );
   return replace.size === 0 ? input : (applyRewrite(input, replace) ?? input);
 }

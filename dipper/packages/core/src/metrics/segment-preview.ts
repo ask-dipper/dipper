@@ -19,9 +19,11 @@ import type { SegmentPreview } from "../model/segment-preview-result.ts";
 /** How many of the cube's metrics a segment's preview shows. */
 const MOST_METRICS = 2;
 
-/** The cube's count of rows, when it has one with no filter of its own that the model shows. */
+/** The cube's count of rows, when it has one with no SQL or filter of its own. With SQL, Cube skips empty values. */
 const rowCount = (cube: ModelCube): string | undefined =>
-  (cube.measures ?? []).find((measure) => measure.type === "count")?.name;
+  (cube.measures ?? []).find(
+    ({ type, sql, filters = [] }) => type === "count" && sql === undefined && filters.length === 0,
+  )?.name;
 
 /**
  * The cube's metrics a segment is shown by, as full names: its count of rows first, then its

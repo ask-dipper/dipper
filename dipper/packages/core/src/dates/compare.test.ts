@@ -102,6 +102,28 @@ describe("resolveComparison", () => {
     });
   });
 
+  it.each<[string, string, string, string]>([
+    ["the day before a leap day", "2024-02-28", "2024-02-28", "2023-02-28..2023-02-28"],
+    ["a leap day", "2024-02-29", "2024-02-29", "2023-02-28..2023-02-28"],
+    [
+      "a month up to the day before a leap day",
+      "2024-02-01",
+      "2024-02-28",
+      "2023-02-01..2023-02-28",
+    ],
+    [
+      "a whole February, whose last year's was longer",
+      "2025-02-01",
+      "2025-02-28",
+      "2024-02-01..2024-02-29",
+    ],
+  ])("same_period_last_year keeps every day of %s", (_name, start, end, comparison) => {
+    expect(compare({ operator: "between", start, end }, "same_period_last_year")).toEqual({
+      current: `${start}..${end}`,
+      comparison,
+    });
+  });
+
   it("has no comparison on the first day of a period or for a future range", () => {
     const reason = "The range has no full day before today, so there is nothing to compare yet.";
     expect(compare(month, "previous_period", "2026-11-01")).toEqual({ ok: false, reason });

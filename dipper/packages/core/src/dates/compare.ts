@@ -100,7 +100,7 @@ function shift(current: Bounded, compare: Compare, step: Step | null, weekStart:
   const { start, end } = current;
   switch (compare) {
     case "same_period_last_year":
-      return { start: addUnits(start, -1, "year"), end: addUnits(end, -1, "year") };
+      return { start: addUnits(start, -1, "year"), end: yearBefore(end) };
     case "same_weekdays_last_year":
       return { start: addDays(start, -364), end: addDays(end, -364) };
     case "previous_period":
@@ -108,6 +108,16 @@ function shift(current: Bounded, compare: Compare, step: Step | null, weekStart:
         ? { start: addDays(start, -daysBetween(start, end)), end: start }
         : previousCalendar(current, step, weekStart);
   }
+}
+
+/**
+ * The end a year before. A range that ends on February 28 of a leap year ends before the 29th,
+ * which the year before lacks, so its last day moves instead and February 28 stays in.
+ */
+function yearBefore(end: string): string {
+  const byLastDay = addDays(addUnits(addDays(end, -1), -1, "year"), 1);
+  const byEnd = addUnits(end, -1, "year");
+  return byEnd < byLastDay ? byLastDay : byEnd;
 }
 
 /**
