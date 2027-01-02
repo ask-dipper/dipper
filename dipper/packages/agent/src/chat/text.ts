@@ -70,9 +70,16 @@ function finishText(entry: EntryRecord, text: string, streamed: Streamed): Agent
 }
 
 /**
- * Starts from a snapshot: the answer in flight, if any. Without one, the snapshot's last entry may
- * be the answer the client was receiving, which ended while it was behind.
+ * The entry of the answer the client was receiving, which ended while it was behind. What came after
+ * it, such as its tool's result, may be there too. One that failed left no answer that goes on from
+ * what was sent, so an earlier answer never stands in for it.
  */
+function endedAnswer({ entries }: SnapshotEvent, sent: string): EntryRecord | undefined {
+  const answer = entries.findLast(({ model }) => model?.[0]?.role === "assistant");
+  return answerText(answer).startsWith(sent) ? answer : entries.at(-1);
+}
+
+/** Starts from a snapshot: the answer in flight, if any, or else how the last one ended. */
 export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): AgentEvent[] {
   const { generation } = snapshot;
   if (generation?.retry !== undefined) {
@@ -93,7 +100,7 @@ export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): Agent
   if (streamed.sent === "") {
     return [];
   }
-  const ended = snapshot.entries.at(-1);
+  const ended = endedAnswer(snapshot, streamed.sent);
   if (ended === undefined || streamed.saved !== undefined) {
     return [];
   }

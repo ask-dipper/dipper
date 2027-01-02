@@ -6,8 +6,8 @@ import { ownConversation, startTurnIn, type Store } from "../conversations/conve
 import type { RoutingRecord } from "../conversations/docs.ts";
 import { ConversationNotFound } from "../errors.ts";
 import {
-  alreadySent,
   sendMessage,
+  submissionOf,
   type Message,
   type Outgoing,
 } from "../conversations/messages.ts";
@@ -145,7 +145,7 @@ export function chatSender(sender: Sender): Send {
   return shareRetries(async (email, id, message) => {
     const conversation = await ownConversation(store, email, id);
     const { requestId } = message;
-    if (requestId !== undefined && (await alreadySent(conversation, requestId))) {
+    if (requestId !== undefined && (await submissionOf(conversation, requestId)) !== undefined) {
       return;
     }
     const { model, onlyFast } = await modelForMessage(sender, conversation, message);

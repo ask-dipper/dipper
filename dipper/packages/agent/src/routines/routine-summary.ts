@@ -1,5 +1,6 @@
 // Extracts and strips trailing <routine-summary> blocks from recurring routine replies.
 import { VALUE_TAG, withoutTags } from "@dipper/core";
+import { shortened } from "../content/shortened.ts";
 
 const MAX_SUMMARY_CHARS = 500;
 const OPEN_TAG = "<routine-summary";
@@ -13,12 +14,7 @@ function plainSummaryText(text: string): string {
 
 function normalizeSummary(text: string): string | null {
   const collapsed = plainSummaryText(text).replaceAll(/\s+/g, " ").trim();
-  if (collapsed === "") {
-    return null;
-  }
-  return collapsed.length <= MAX_SUMMARY_CHARS
-    ? collapsed
-    : `${collapsed.slice(0, MAX_SUMMARY_CHARS - 1).trimEnd()}…`;
+  return collapsed === "" ? null : shortened(collapsed, MAX_SUMMARY_CHARS);
 }
 
 interface ParsedRoutineReply {

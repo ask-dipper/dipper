@@ -1,8 +1,8 @@
 // Dipper follows the runs the in-app agent started (concept/data-stack.md#runs, "Followed runs"):
 // every 15 seconds it reads each one as its conversation's owner, and once one ends it adds a line
-// to the conversation, marked as Dipper's, and the agent carries on from there. Five turns in a
-// row with no message from the person, that person at a spending limit, or no AI model that can answer,
-// and Dipper adds the line alone. A person access.yaml no longer lists pauses following: the runs
+// to the conversation, marked as Dipper's, and the agent carries on from there. Twenty turns in
+// a row with no message from the person, that person at a spending limit, or no AI model that can
+// answer, and Dipper adds the line alone. A person access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
 import {
   CommandError,
@@ -27,6 +27,7 @@ import {
 } from "../conversations/followed-runs.ts";
 import { FOLLOWED_ENTRY, type FollowedData } from "../conversations/followed-entry-data.ts";
 import { objectOf } from "../conversations/message-entry.ts";
+import { submissionOf } from "../conversations/messages.ts";
 import { analysisOf, followedNote, type Told } from "./followed-entry.ts";
 
 import { markUnrecorded } from "../conversations/usage-marks.ts";
@@ -73,24 +74,23 @@ async function personContext(following: Following, person: string): Promise<Cont
   return following.contextOf(person).catch(ifRefused(undefined, "forbidden"));
 }
 
+interface Telling {
+  readonly kept: FollowedIn;
+  readonly conversation: Conversation;
+  readonly told: Told;
+  readonly requestId: string;
+}
+
 /**
- * Tells the conversation the run ended. The note carries a request ID made from the run, so a
- * process that stops after sending it and before forgetting the run never sends it twice. A
- * conversation deleted since the tick read it no longer follows the run, so it is told nothing.
+ * Adds the note, and starts the agent's turn on it when it carries on. Says whether it does, or
+ * undefined when the conversation was deleted meanwhile.
  */
-async function tell(
-  following: Following,
-  { kept, conversation }: { readonly kept: FollowedIn; readonly conversation: Conversation },
-  told: Told,
-): Promise<boolean> {
-  const { store } = following;
-  if (!(await stillFollowed(store.harness, kept.id, told.run))) {
-    return false;
-  }
-  const { owner } = kept;
-  const capped = await following.capped(owner, conversation);
-  const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
-  const requestId = `followed:${told.run.kind}:${told.run.id}`;
+async function addNote(
+  { store, capped: isCapped, canAnswer, beforeRun }: Following,
+  { kept, conversation, told, requestId }: Telling,
+): Promise<boolean | undefined> {
+  const capped = await isCapped(kept.owner, conversation);
+  const carries = carriesOn(kept.quiet, capped) && (await canAnswer(conversation));
   const note = followedNote(told, carries);
   const instruction = carries ? saidFor(kept, told.run) : undefined;
   const data: FollowedData = {
@@ -100,29 +100,50 @@ async function tell(
     ...(capped ? { capped } : {}),
     ...(instruction === undefined ? {} : { said: instruction }),
   };
-  if (carries) {
-    const entry = { kind: FOLLOWED_ENTRY, data: objectOf(data) };
-    const started = await startTurnIn(store, owner, conversation, async () => {
-      await following.beforeRun(kept.id);
-      await conversation.submit(
-        {
-          type: "input",
-          content: note,
-          whenBusy: await whenBusyIn(conversation),
-          requestId,
-          entry,
-        },
-        context,
-      );
-    });
-    // It was deleted meanwhile.
-    if (!started) {
-      return false;
-    }
-  } else {
+  const entry = { kind: FOLLOWED_ENTRY, data: objectOf(data) };
+  if (!carries) {
     const said = { role: "user" as const, content: note, timestamp: store.now().getTime() };
-    const entry = { kind: FOLLOWED_ENTRY, model: [said], data: objectOf(data) };
-    await conversation.submit({ type: "write", entry, requestId }, context);
+    await conversation.submit(
+      { type: "write", entry: { ...entry, model: [said] }, requestId },
+      context,
+    );
+    return false;
+  }
+  const started = await startTurnIn(store, kept.owner, conversation, async () => {
+    await beforeRun(kept.id);
+    const whenBusy = await whenBusyIn(conversation);
+    await conversation.submit(
+      { type: "input", content: note, whenBusy, requestId, entry },
+      context,
+    );
+  });
+  return started ? true : undefined;
+}
+
+/**
+ * Tells the conversation the run ended. The note carries a request ID made from the run, so a
+ * process that stops after sending it and before forgetting the run never sends it twice: the next
+ * one goes by the note that is there, whatever it would send by now. A conversation deleted since
+ * the tick read it no longer follows the run, so it is told nothing.
+ */
+async function tell(
+  following: Following,
+  { kept, conversation }: Pick<Telling, "kept" | "conversation">,
+  told: Told,
+): Promise<boolean> {
+  const { store } = following;
+  if (!(await stillFollowed(store.harness, kept.id, told.run))) {
+    return false;
+  }
+  const { owner } = kept;
+  const requestId = `followed:${told.run.kind}:${told.run.id}`;
+  const earlier = await submissionOf(conversation, requestId);
+  const carries =
+    earlier === undefined
+      ? await addNote(following, { kept, conversation, told, requestId })
+      : earlier.type === "input";
+  if (carries === undefined) {
+    return false;
   }
   const at = { id: kept.id, owner, at: store.now().toISOString() };
   await store.harness.commit(async (tx) => {
