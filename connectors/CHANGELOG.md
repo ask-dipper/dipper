@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 13.1.0
+
 - A dbt draft that changes only a description, a personal-data mark or other
   YAML of a model, seed or snapshot can pass `dbt_check`. It stopped with "no
   runnable changes", because dbt compares none of them. The check builds and
