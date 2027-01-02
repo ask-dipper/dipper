@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
-import { createSlideFromLayout, SLIDE_LAYOUTS } from "./slides-layouts.ts";
+import { SLIDE_LAYOUTS } from "./slides-layouts.ts";
 import {
   captureSlideAsLayout,
   createSlideFromWorkspaceLayout,
@@ -12,7 +12,7 @@ import { Slide } from "./slides.ts";
 const LONGEST_ID = "a".repeat(48);
 
 const captured = (id: string, title: string) =>
-  captureSlideAsLayout(createSlideFromLayout("s1", "title", title), {
+  captureSlideAsLayout(createSlideFromWorkspaceLayout("s1", "title", undefined, title), {
     id,
     label: title,
     description: "",
@@ -22,7 +22,7 @@ const captured = (id: string, title: string) =>
 describe("createSlideFromWorkspaceLayout", () => {
   it("names elements within an element id's length on a slide with the longest id", () => {
     for (const { name } of SLIDE_LAYOUTS) {
-      expect(Value.Check(Slide, createSlideFromLayout(LONGEST_ID, name))).toBe(true);
+      expect(Value.Check(Slide, createSlideFromWorkspaceLayout(LONGEST_ID, name))).toBe(true);
     }
     const library = { ...EMPTY_SLIDE_LIBRARY, layouts: [captured("cover", "Cover")] };
     const slide = createSlideFromWorkspaceLayout(LONGEST_ID, "title", library);

@@ -1,7 +1,7 @@
 // Headless export view for Playwright PDF (one 1600x900 16:9 page per slide) and single-slide PNG.
 // It marks itself ready once its components have drawn and its numbers and pictures are read, so a
 // file never misses one.
-import type { App, Slide, Slides } from "@dipper/core/browser";
+import type { App, Slide, SlideFont, Slides } from "@dipper/core/browser";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@dipper/core/browser";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
@@ -10,6 +10,7 @@ import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
 import { PageProvider } from "../page.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDark } from "../theme/mode.ts";
+import { useBrandFonts, type ReadBrandFile } from "./brand-fonts.ts";
 import { SlideFooter } from "./slide-canvas.tsx";
 import {
   boxPositionOf,
@@ -22,7 +23,12 @@ import { useSlideImages, type ReadSlideImage } from "./slide-images.ts";
 
 interface SlidesExportViewProps extends Setting {
   readonly app: App & { readonly slides: Slides };
-  readonly api: AppApi & { readonly getSlideImage?: ReadSlideImage | undefined };
+  readonly api: AppApi & {
+    readonly getSlideImage?: ReadSlideImage | undefined;
+    readonly getSlideBrandFile?: ReadBrandFile | undefined;
+  };
+  /** The company's own fonts. */
+  readonly fonts?: readonly SlideFont[] | undefined;
   readonly inputs: Inputs;
   /** The one slide to draw. Every slide that isn't hidden otherwise. */
   readonly slideId?: string | undefined;
@@ -89,6 +95,7 @@ export function SlidesExportView(props: SlidesExportViewProps): ReactNode {
   const ids = useMemo(() => awaitedIds(shown), [shown]);
   const [componentsDrawn, report] = useReady(ids);
   const { images, ready: imagesRead } = useSlideImages(shown.id, deck, api.getSlideImage);
+  const fontsLoaded = useBrandFonts(props.fonts, deck, api.getSlideBrandFile);
   const read = [...page.datasets.values()].every((load) => load.state !== "loading");
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   const context = useMemo<SlideRenderContext>(
@@ -101,7 +108,7 @@ export function SlidesExportView(props: SlidesExportViewProps): ReactNode {
         <div
           data-app=""
           data-slides-export=""
-          data-ready={componentsDrawn && imagesRead && read ? "" : undefined}
+          data-ready={componentsDrawn && imagesRead && fontsLoaded && read ? "" : undefined}
           className="bg-background"
           style={colors}
         >

@@ -99,6 +99,12 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "app.slides.comments.delete": ["Deleted a comment on a deck", "Deleting a comment on a deck"],
   "app.slides.people": ["Read who can open a deck", "Reading who can open a deck"],
   "app.slides.comments.resolve": ["Changed a comment on a deck", "Changing a comment on a deck"],
+  "app.slides.brand.files.add": [
+    "Added a file to the slide brand",
+    "Adding a file to the slide brand",
+  ],
+  "app.slides.brand.fonts.add": ["Added a slide font", "Adding a slide font"],
+  "app.slides.brand.files.get": ["Read a slide brand file", "Reading a slide brand file"],
   "app.slides.images.add": ["Added a picture to a deck", "Adding a picture to a deck"],
   "app.slides.images.fetch": ["Copied a picture into a deck", "Copying a picture into a deck"],
   "app.slides.images.get": ["Read a deck's picture", "Reading a deck's picture"],

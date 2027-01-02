@@ -1,5 +1,5 @@
 // Built-in slide layout presets on the 1600x900 (16:9) canvas (concept/slides.md#layouts-presets-and-brand-styling).
-import type { Slide, SlideElement, SlideLayoutName, Slides } from "./slides.ts";
+import type { SlideElement, SlideLayoutName } from "./slides.ts";
 
 export interface SlideLayoutMeta {
   readonly name: SlideLayoutName;
@@ -404,34 +404,4 @@ export const idPrefix = (slideId: string): string => slideId.slice(0, 24);
 /** Builds starter elements for a named layout preset on the 1600x900 canvas. */
 export function buildLayoutElements(layout: SlideLayoutName, slideId: string): SlideElement[] {
   return BUILDERS[layout](idPrefix(slideId));
-}
-
-/** Creates a new slide from a layout preset. */
-export function createSlideFromLayout(
-  slideId: string,
-  layout: SlideLayoutName,
-  title?: string,
-): Slide {
-  const elements = buildLayoutElements(layout, slideId);
-  if (title !== undefined) {
-    const titleElement = elements.find((item) => item.kind === "text" && item.role === "title");
-    if (titleElement !== undefined && titleElement.kind === "text") {
-      titleElement.content = title;
-    }
-  }
-  return {
-    id: slideId,
-    layout,
-    ...(title === undefined ? {} : { title }),
-    elements,
-  };
-}
-
-/** Default starter deck when creating a new Slides app. */
-export function starterSlides(title: string): Slides {
-  return {
-    version: 1,
-    theme: { showSlideNumbers: true },
-    slides: [createSlideFromLayout("s1", "title", title)],
-  };
 }

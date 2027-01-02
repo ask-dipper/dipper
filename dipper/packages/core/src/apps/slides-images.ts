@@ -2,9 +2,16 @@
 // (concept/slides.md#elements), so the file holds no picture itself.
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
-import { MAX_IMAGE_CHARS, SlideImage, type Slides } from "@dipper/contracts";
+import {
+  deckPictures,
+  isBrandFile,
+  MAX_IMAGE_CHARS,
+  SlideImage,
+  type Slides,
+} from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
+import { readBrandFile } from "./slides-brand-files.ts";
 import { keepDeckValue, readDeckValue } from "./slides-store.ts";
 
 const keyOf = (id: string): string => `image:${id}`;
@@ -72,28 +79,27 @@ export async function fetchSlideImage(
   });
 }
 
-/** The picture, or undefined when the deck keeps none with the id. */
+/** The deck's picture or the company's, or undefined when neither has one with the id. */
 export async function readSlideImage(
   context: Pick<Context, "customState">,
   appId: string,
   id: string,
 ): Promise<SlideImage | undefined> {
-  const image = await readDeckValue(context, appId, keyOf(id));
+  const image = isBrandFile(id)
+    ? await readBrandFile(context, id)
+    : await readDeckValue(context, appId, keyOf(id));
   return Value.Check(SlideImage, image) ? image : undefined;
 }
 
-/** Every picture the deck's slides name, by id. One that is gone is left out. */
+/** Every picture the deck names, its logo among them, by id. One that is gone is left out. */
 export async function slideImages(
   context: Pick<Context, "customState">,
   appId: string,
   deck: Slides,
 ): Promise<Record<string, SlideImage>> {
-  const ids = new Set(
-    deck.slides.flatMap(({ elements }) =>
-      elements.flatMap((each) => (each.kind === "image" ? (each.asset ?? []) : [])),
-    ),
+  const images = await Promise.all(
+    deckPictures(deck).map(async (id) => readSlideImage(context, appId, id)),
   );
-  const images = await Promise.all([...ids].map(async (id) => readSlideImage(context, appId, id)));
   return Object.fromEntries(images.flatMap((image) => (image ? [[image.id, image]] : [])));
 }
 
@@ -105,6 +111,8 @@ export async function copySlideImages(
   deck: Slides,
 ): Promise<void> {
   for (const image of Object.values(await slideImages(context, from, deck))) {
-    await keepDeckValue(context, to, keyOf(image.id), image);
+    if (!isBrandFile(image.id)) {
+      await keepDeckValue(context, to, keyOf(image.id), image);
+    }
   }
 }

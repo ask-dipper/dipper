@@ -399,13 +399,20 @@ export {
   AssetId,
   SlideImage,
   MAX_IMAGE_CHARS,
+  deckPictures,
+  type SlideLogo,
 } from "./apps/slides.ts";
 export {
-  SLIDE_LAYOUTS,
-  buildLayoutElements,
-  createSlideFromLayout,
-  starterSlides,
-} from "./apps/slides-layouts.ts";
+  BRAND_FILE_PREFIX,
+  isBrandFile,
+  LOGO_MARGIN,
+  logoSize,
+  SlideBrandFile,
+  type SlideFont,
+  SlideFontFile,
+  withFontFile,
+} from "./apps/slides-brand-files.ts";
+export { SLIDE_LAYOUTS, buildLayoutElements } from "./apps/slides-layouts.ts";
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
 export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
 export {
@@ -422,6 +429,8 @@ export {
   WorkspaceSlideLibrary,
   type WorkspaceSlideLayout,
   EMPTY_SLIDE_LIBRARY,
+  libraryProblems,
+  starterSlides,
   validateWorkspaceTheme,
   resolveWorkspaceLayouts,
   createSlideFromWorkspaceLayout,

@@ -249,6 +249,34 @@ function TextView({
 /** A dashboard's text is sized for a screen an arm's length away, so a slide draws it larger. */
 const COMPONENT_SCALE = 1.5;
 
+/** The theme's colors under the names charts, tables and KPIs read theirs from. */
+function componentVars(theme: SlideTheme = {}): CSSProperties {
+  const { background, surface, ink, muted, accent, good, bad, series = [] } = theme;
+  const line = (share: number): string | undefined =>
+    background === undefined
+      ? undefined
+      : `color-mix(in srgb, ${muted ?? ink ?? "var(--theme-text-2)"} ${String(share)}%, ${background})`;
+  const vars: Record<string, string | undefined> = {
+    "--theme-card": background,
+    "--theme-popover": background,
+    "--theme-sunken": surface,
+    "--theme-hover": line(12),
+    "--theme-good-bg": background === undefined ? undefined : "transparent",
+    "--theme-bad-bg": background === undefined ? undefined : "transparent",
+    "--theme-text": ink,
+    "--theme-text-2": muted,
+    "--theme-text-3": muted,
+    "--theme-border": line(25),
+    "--theme-border-faint": line(15),
+    "--theme-chart-grid": line(18),
+    "--theme-accent": accent,
+    "--theme-good": good,
+    "--theme-bad": bad,
+    ...Object.fromEntries(series.map((color, index) => [`--chart-${String(index + 1)}`, color])),
+  };
+  return Object.fromEntries(Object.entries(vars).filter(([, value]) => value !== undefined));
+}
+
 function ComponentCard({
   slide,
   element,
@@ -271,7 +299,8 @@ function ComponentCard({
   return (
     <div
       className={`h-full w-full overflow-hidden rounded-card border border-border bg-card text-card-foreground ${still ? "pointer-events-none" : ""}`}
-      style={{ fontFamily: theme?.bodyFont }}
+      data-slide-theme=""
+      style={{ ...componentVars(theme), fontFamily: theme?.bodyFont }}
     >
       <div
         className="flex origin-top-left flex-col gap-2 p-4"

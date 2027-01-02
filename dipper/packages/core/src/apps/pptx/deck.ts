@@ -19,6 +19,7 @@ import {
   type Slide,
   type SlideComponent,
   type SlideImage,
+  type SlideLogo,
   type SlideResults,
   type Slides,
   type TextElement,
@@ -32,7 +33,7 @@ import {
   plotOf,
   type PlacedElement,
 } from "./charts.ts";
-import { buildEmbeddedImage } from "./media.ts";
+import { buildEmbeddedImage, logoElement } from "./media.ts";
 import {
   buildScaffoldEntries,
   EMU_PER_PX,
@@ -200,11 +201,6 @@ function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
   return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", at)}<a:prstGeom prst="${geom}">${av}</a:prstGeom>${fill}${edge}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${label}</p:txBody></p:sp>`;
 }
 
-const TONES = {
-  light: { good: "0C736A", bad: "C62F2B" },
-  dark: { good: "34D399", bad: "F87171" },
-} as const;
-
 const ARROWS = { up: "▲ ", down: "▼ ", none: "" } as const;
 
 /** The value a KPI compares with: its own earlier period's, or that of what its compare names. */
@@ -286,7 +282,7 @@ function kpiCardXml(
             size: 1100,
             bold: true,
             italic: false,
-            colorHex: tone === "neutral" ? pal.muted : TONES[pal.isDark ? "dark" : "light"][tone],
+            colorHex: tone === "neutral" ? pal.muted : pal[tone],
             font: pal.bodyFont,
             align: "l",
           },
@@ -325,10 +321,9 @@ const noteXml = (
 
 function footerShapesXml(
   shapeId: number,
-  slideNum: number,
-  totalSlides: number,
-  deck: Slides,
-  pal: PptxPalette,
+  { slideNum, totalSlides, deck, pal }: SlideBuildState,
+  /** The width a logo in the same corner takes. */
+  taken: { readonly left: number; readonly right: number },
 ): string[] {
   if (slideNum === 1) {
     return [];
@@ -345,7 +340,7 @@ function footerShapesXml(
       align: "l",
     });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: 72, y: footerY, w: 700, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: 72 + taken.left, y: footerY, w: 700, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   if (deck.theme?.showSlideNumbers === true) {
@@ -358,7 +353,7 @@ function footerShapesXml(
       align: "r",
     });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: SLIDE_WIDTH - 192, y: footerY, w: 120, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: SLIDE_WIDTH - 192 - taken.right, y: footerY, w: 120, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   return out;
@@ -478,6 +473,21 @@ function appendElement(
   }
 }
 
+/** What every slide has around its own elements: the logo, the footer and the slide's number. */
+function appendFrame(shapeId: number, ctx: SlideBuildState, acc: SlideAcc): void {
+  const logo = ctx.deck.theme?.logo;
+  if (logo === undefined) {
+    acc.shapes.push(...footerShapesXml(shapeId, ctx, { left: 0, right: 0 }));
+    return;
+  }
+  const mark = logoElement(logo, ctx.reads.images ?? {});
+  appendElement(mark, shapeId, ctx, acc);
+  const beside = (corner: SlideLogo["corner"]): number =>
+    logo.corner === corner ? mark.at.w + 24 : 0;
+  const taken = { left: beside("bottom_left"), right: beside("bottom_right") };
+  acc.shapes.push(...footerShapesXml(shapeId + 1, ctx, taken));
+}
+
 function buildNotesXml(notes: string | undefined, pal: PptxPalette): string | undefined {
   if (notes === undefined || notes.trim() === "") {
     return undefined;
@@ -510,7 +520,7 @@ function buildOneSlide(ctx: SlideBuildState): BuiltSlide {
     appendElement(el, shapeId, ctx, acc);
     shapeId += 1;
   }
-  acc.shapes.push(...footerShapesXml(shapeId, ctx.slideNum, ctx.totalSlides, ctx.deck, ctx.pal));
+  appendFrame(shapeId, ctx, acc);
 
   const notesXml = buildNotesXml(ctx.slide.notes, ctx.pal);
   if (notesXml !== undefined) {

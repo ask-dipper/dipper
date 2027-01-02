@@ -55,6 +55,7 @@ import {
   SkillSummary,
   DeckVisitor,
   SlideComments,
+  SlideBrandFile,
   SlideImage,
   type CommentAnchor,
   SplitDimensionsResult,
@@ -831,6 +832,15 @@ export const api = {
     run("app.slides.brand.get", {}, WorkspaceSlideLibrary),
   saveSlideBrand: async (library: WorkspaceSlideLibrary): Promise<WorkspaceSlideLibrary> =>
     run("app.slides.brand.save", { library }, WorkspaceSlideLibrary),
+  addSlideBrandFile: async (
+    file: Pick<SlideBrandFile, "name" | "dataUrl">,
+  ): Promise<SlideBrandFile> => run("app.slides.brand.files.add", { ...file }, SlideBrandFile),
+  addSlideBrandFont: async (
+    file: Pick<SlideBrandFile, "name" | "dataUrl">,
+  ): Promise<WorkspaceSlideLibrary> =>
+    run("app.slides.brand.fonts.add", { ...file }, WorkspaceSlideLibrary),
+  getSlideBrandFile: async (id: string): Promise<SlideBrandFile> =>
+    run("app.slides.brand.files.get", { id }, SlideBrandFile),
   getSlideImage: async (app: string, id: string): Promise<SlideImage> =>
     run("app.slides.images.get", { app, id }, SlideImage),
   addSlideImage: async (

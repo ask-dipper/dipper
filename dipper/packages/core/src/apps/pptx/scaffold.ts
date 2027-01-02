@@ -29,6 +29,8 @@ export interface PptxPalette {
   readonly grid: string;
   readonly highlight: string;
   readonly isDark: boolean;
+  readonly good: string;
+  readonly bad: string;
   /** The workspace's 8 chart colors, and the gray past them, as six hex digits. */
   readonly series: readonly string[];
   readonly other: string;
@@ -82,6 +84,11 @@ const LIGHT_DEFAULTS = { surface: "F3F6FA", ink: "1F2430", muted: "545B69", acce
 const FONT = "Helvetica Neue";
 const DARK_DEFAULTS = { surface: "1E293B", ink: "F8FAFC", muted: "CBD5E1", accent: "38BDF8" };
 
+const TONES = {
+  light: { good: "0C736A", bad: "C62F2B" },
+  dark: { good: "34D399", bad: "F87171" },
+} as const;
+
 export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALETTE): PptxPalette {
   const bg = hexOf(theme.background, "FFFFFF");
   const isDark = isDarkHex(bg);
@@ -102,7 +109,9 @@ export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALE
     grid: blendHex(bg, muted, isDark ? 0.28 : 0.18),
     highlight: blendHex(bg, accent, isDark ? 0.22 : 0.12),
     isDark,
-    series: charts[mode].map((color) => color.slice(1).toUpperCase()),
+    series: charts[mode].map((color, index) => hexOf(theme.series?.[index] ?? color, color)),
+    good: hexOf(theme.good, TONES[mode].good),
+    bad: hexOf(theme.bad, TONES[mode].bad),
     other: OTHER[mode].slice(1).toUpperCase(),
     titleFont,
     bodyFont,

@@ -24,9 +24,11 @@ quality pass before presenting.
    When a fact isn't in the data or what the person gave you, ask for it, or leave a placeholder
    anyone would notice, such as `[Q4 target: $__M]`. Never make one up. List every placeholder
    and assumption in your reply.
-4. **Use the company's look.** Call `app.slides.brand.get` before the first slide. Apply its theme
-   with `slide.theme.set`, and prefer its layouts from `app.slides.layouts`. With several
-   themes, ask which one.
+4. **Use the company's look.** A new deck starts in the company's default theme. Call
+   `app.slides.brand.get` before the first slide, and prefer the company's layouts from
+   `app.slides.layouts`. When it has themes but no `defaultTheme`, apply its theme with
+   `slide.theme.set`, asking which one when there are several. Keep the theme's logo and
+   fonts, and leave the logo's corner clear.
 5. **Build slides on the 1600×900 canvas.** Start from built-in layouts (`title`,
    `executive_summary`, `big_number`, `chart_takeaway`, `two_column`, `metric_grid`,
    `table_commentary`, `callout`, `section`, `blank`) using `slide.add` or

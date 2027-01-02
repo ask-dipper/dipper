@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
-  createSlideFromLayout,
+  createSlideFromWorkspaceLayout,
   SLIDE_LAYOUTS,
   type DeckVisitor,
   type SlideCommentThread,
@@ -19,6 +19,7 @@ import {
   SAMPLE_IMAGES,
   sampleDeckApp,
 } from "../../../stories/sample-deck.ts";
+import { ACME_BRAND, BRAND_IMAGES, BRANDED_DECK } from "../../../stories/sample-brand.ts";
 import { SamplePage } from "../../../stories/sample-page.tsx";
 import { storyTheme } from "../../../stories/theme.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -112,13 +113,20 @@ const STORY_API: AppApi = fakeApi({
 
 interface StoryDeckProps extends Pick<
   SlidesPageProps,
-  "editable" | "initialSlideId" | "initialCommentsOpen" | "initialBrandOpen" | "initialShowQa"
+  | "editable"
+  | "initialSlideId"
+  | "initialCommentsOpen"
+  | "initialBrandOpen"
+  | "initialShowQa"
+  | "initialBrandLibrary"
+  | "onAddBrandFile"
 > {
   readonly deck: Slides;
   readonly title: string;
   readonly look: ThemeResult;
   readonly threads?: readonly SlideCommentThread[];
   readonly visitors?: readonly DeckVisitor[];
+  readonly images?: SlidesPageProps["images"];
 }
 
 function StoryDeck({
@@ -127,6 +135,7 @@ function StoryDeck({
   look,
   threads = [],
   visitors,
+  images = SAMPLE_IMAGES,
   ...props
 }: StoryDeckProps): ReactNode {
   const comments = useStoryComments(threads);
@@ -141,7 +150,7 @@ function StoryDeck({
         api={STORY_API}
         inputs={inputs}
         onChangeInput={change}
-        images={SAMPLE_IMAGES}
+        images={images}
         theme={look}
         weekStart="monday"
         timezone="America/New_York"
@@ -192,7 +201,10 @@ export const BrandThemesAndLayouts: Story = {
   render: (_args, { globals }) => (
     <StoryDeck
       title={TITLE}
-      deck={ACME_REVIEW_DECK}
+      deck={BRANDED_DECK}
+      images={BRAND_IMAGES}
+      initialBrandLibrary={ACME_BRAND}
+      onAddBrandFile={async (file) => Promise.resolve({ ...file, id: "brand-logo" })}
       look={storyTheme(globals)}
       initialBrandOpen
       editable
@@ -252,7 +264,7 @@ export const LayoutPresets: Story = {
           </div>
           <SamplePage>
             <SlideCanvas
-              slide={createSlideFromLayout(`preset_${String(index)}`, layout.name)}
+              slide={createSlideFromWorkspaceLayout(`preset_${String(index)}`, layout.name)}
               slideIndex={index}
               slideCount={SLIDE_LAYOUTS.length}
               context={{ images: SAMPLE_IMAGES }}

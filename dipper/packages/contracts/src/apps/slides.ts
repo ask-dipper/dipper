@@ -63,6 +63,26 @@ export const SlideLayoutName = Type.Enum(
 );
 export type SlideLayoutName = Static<typeof SlideLayoutName>;
 
+/** Names a picture kept for a deck in Dipper's database (core's apps/slides-store.ts). */
+export const AssetId = Type.String({ pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" });
+
+/** The corner a logo sits in. */
+const LogoCorner = Type.Enum(["top_left", "top_right", "bottom_left", "bottom_right"]);
+
+export const SlideLogo = Type.Object(
+  {
+    asset: {
+      ...AssetId,
+      description:
+        "A picture: a company one by the id app.slides.brand.files.add gave it, or one of this deck's.",
+    },
+    corner: LogoCorner,
+    size: Type.Enum(["small", "medium", "large"]),
+  },
+  { ...strict, description: "The logo every slide shows, in one corner." },
+);
+export type SlideLogo = Static<typeof SlideLogo>;
+
 export const SlideTheme = Type.Object(
   {
     background: Type.Optional(HexColor),
@@ -70,11 +90,22 @@ export const SlideTheme = Type.Object(
     ink: Type.Optional(HexColor),
     muted: Type.Optional(HexColor),
     accent: Type.Optional(HexColor),
+    good: Type.Optional(HexColor),
+    bad: Type.Optional(HexColor),
+    series: Type.Optional(
+      Type.Array(HexColor, {
+        minItems: 1,
+        maxItems: 8,
+        description:
+          "Chart colors, in the order series take them. The workspace's own fill any left of 8.",
+      }),
+    ),
     titleFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     bodyFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     numberFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     footer: Type.Optional(Type.String({ maxLength: 140 })),
     showSlideNumbers: Type.Optional(Type.Boolean()),
+    logo: Type.Optional(SlideLogo),
   },
   {
     ...strict,
@@ -184,9 +215,6 @@ export const ShapeElement = Type.Object(
 );
 export type ShapeElement = Static<typeof ShapeElement>;
 
-/** Names a picture kept for a deck in Dipper's database (core's apps/slides-store.ts). */
-export const AssetId = Type.String({ pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" });
-
 /** The most characters of a picture's data URL, which is about 3 MB of picture. */
 export const MAX_IMAGE_CHARS = 4_000_000;
 
@@ -278,6 +306,16 @@ export const Slides = Type.Object(
   },
 );
 export type Slides = Static<typeof Slides>;
+
+/** The id of each picture the deck names, its logo among them, once. */
+export const deckPictures = ({ slides, theme }: Slides): string[] => [
+  ...new Set([
+    ...(theme?.logo === undefined ? [] : [theme.logo.asset]),
+    ...slides.flatMap(({ elements }) =>
+      elements.flatMap((each) => (each.kind === "image" ? (each.asset ?? []) : [])),
+    ),
+  ]),
+];
 
 const SlideCheckSeverity = Type.Enum(["error", "warning"]);
 type SlideCheckSeverity = Static<typeof SlideCheckSeverity>;

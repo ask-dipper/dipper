@@ -21,7 +21,18 @@ import { SlidesPage } from "./slides-page.tsx";
 
 type LiveSlidesApi = AppApi &
   CommentsApi &
-  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage">>;
+  Partial<
+    Pick<
+      Api,
+      | "getSlideBrand"
+      | "saveSlideBrand"
+      | "getSlideImage"
+      | "addSlideImage"
+      | "addSlideBrandFile"
+      | "addSlideBrandFont"
+      | "getSlideBrandFile"
+    >
+  >;
 
 interface LiveSlidesPageProps extends Setting {
   readonly title: string;
@@ -132,10 +143,15 @@ function editorActions(
   api: LiveSlidesApi,
   app: string,
   draft: DraftOnPage,
-): Pick<Parameters<typeof SlidesPage>[0], "onSaveEdits" | "onAddImage" | "onChangeBrandLibrary"> {
+): Pick<
+  Parameters<typeof SlidesPage>[0],
+  "onSaveEdits" | "onAddImage" | "onAddBrandFile" | "onAddBrandFont" | "onChangeBrandLibrary"
+> {
   const { addSlideImage, getSlideBrand, saveSlideBrand } = api;
   return {
     onSaveEdits: draft.actions.edit,
+    onAddBrandFile: api.addSlideBrandFile,
+    onAddBrandFont: api.addSlideBrandFont,
     ...(addSlideImage === undefined
       ? {}
       : {
@@ -201,6 +217,7 @@ export function LiveSlidesPage({
       inputs={inputs}
       onChangeInput={change}
       images={images}
+      readBrandFile={api.getSlideBrandFile}
       editable={editable}
       {...opened}
       visitors={visitors}

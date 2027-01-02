@@ -90,16 +90,26 @@ function SlidesExportCapture({
   address,
 }: CaptureProps & { readonly address: string }): ReactNode {
   const open = useCallback(async () => {
-    const [{ app, reads }, view] = await Promise.all([
+    const [{ app, reads }, view, fonts] = await Promise.all([
       readCaptured({ id, api, draft, publishedCubes }),
       import("../../slides/slides-export-view.tsx"),
+      // Without the brand, its fonts alone are missing.
+      api.getSlideBrand?.().then(
+        (library) => library.fonts,
+        () => undefined,
+      ),
     ]);
     if (app === null || !("layout" in app) || app.slides === undefined) {
       return undefined;
     }
     return {
       app: { ...app, slides: app.slides },
-      api: { ...reads, getSlideImage: api.getSlideImage },
+      api: {
+        ...reads,
+        getSlideImage: api.getSlideImage,
+        getSlideBrandFile: api.getSlideBrandFile,
+      },
+      fonts,
       SlidesExportView: view.SlidesExportView,
     };
   }, [id, api, draft, publishedCubes]);

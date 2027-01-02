@@ -12,7 +12,7 @@ Not built:
 
 - **Deck templates** on the New app page.
 - **Metric hover cards** on numbers inside a sentence.
-- **Workspace logos.** A picture is added to one deck at a time.
+- **Embedding company fonts in PowerPoint files.** The file names the font, which shows where it is installed.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
 - **Presenter view, and exporting to Google Slides.**
 - **In the working view:** sending an element backward, the `G` key for the grid overview, and reordering slides inside the grid. The thumbnail rail reorders them.
@@ -86,7 +86,9 @@ Layouts and presentation skills are separate. **Layouts** define how a single sl
 
 - **Built-in layouts:** Title, Section divider, Executive summary, Big number (1–3 KPIs), Chart + takeaway, Two-column comparison, Metric grid, Table + commentary, Quote / callout, and Blank canvas.
 - **Presets are starting points, not cages.** Choosing a layout places named slots on the canvas with balanced margins, type scale, and spacing. Both the agent and an editor can move, resize, add, or remove any element afterward without breaking the slide.
-- **Workspace brand themes.** A company can define one or more brand themes in the client repo extending the workspace [theme](themes.md) (palette, series colors, good/bad colors) with presentation tokens: slide background, surface card color, accent color, title/body/number fonts, logo placement, and optional footer with slide numbers. Contrast rules from [themes](themes.md) apply to text and charts on slide backgrounds so decks look like the company's existing slides.
+- **Workspace brand themes.** A company can define one or more brand themes in `slides-brand.yaml` in the client repo, over the workspace [theme](themes.md): slide background, card, text, quiet text, accent, good and bad colors, up to 8 chart colors, title and body fonts, a logo in one corner, and a footer with slide numbers. Charts, tables and KPIs on a slide take them too, on the page and in PowerPoint. Text needs 4.5:1 contrast on the background, and quiet text and chart colors 3:1, or the theme can't be saved. Applying a theme replaces the deck's look, and keeps the deck's own footer when the theme has none.
+- **Default theme.** An admin picks the theme each new deck starts with, whether a person or Dipper makes it. A new deck's first slide uses the company's title layout when there is one. Decks made before keep their look.
+- **Logos and fonts.** A logo (PNG, JPEG or SVG) or font (WOFF2, WOFF, TTF or OTF) of up to 3 MB is kept in Dipper's database under an id that themes, layouts and decks name, since the client repo holds text alone. Anyone signed in can read one. Font files group into families by their names, such as `AcmeSans-Bold.woff2`. Any editor can add a logo to a deck. Only admins add to the company's fonts, themes and layouts. Replacing a logo adds a new file, so a deck already made keeps the one it has until its theme is applied again. Saving a slide as a layout copies its pictures to the brand, so they show in every deck.
 - **Editable company layouts and custom presets.** A workspace can **override and customize any built-in layout preset** (for example, adjusting Title, Executive summary, or Chart + takeaway to match its master slides) and **add its own custom layout presets** in the client repo. Customized and workspace layouts appear in the **Add slide** picker and are used automatically by the agent.
 
 ## Skills and templates
@@ -181,7 +183,8 @@ Everything a person does on the page goes through typed commands, reachable from
 
 - `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
 - `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
-- `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
+- `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes, layouts, fonts and default theme.
+- `app.slides.brand.files.add`, `app.slides.brand.fonts.add`, `app.slides.brand.files.get` — the brand's logos and fonts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
 - `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve`, `app.slides.comments.edit`, `app.slides.comments.delete`, `app.slides.comments.seen` — spatial comments attached to a slide, element, or region.
 - `app.slides.people` — whom a comment can name. `app.slides.here` — says which slide the caller is on, and reads who else has the deck open.
@@ -194,7 +197,7 @@ Role rules match the rest of Dipper:
 | Leave, change, delete and reply to their own comments | Yes | Yes | Yes |
 | Delete anyone's comment | No | The deck's owner | Admin |
 | Draft, edit by hand, ask Dipper via comments, freeze, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
-| Manage workspace deck themes, brand assets, and Google write connector | No | No | Admin |
+| Manage workspace deck themes, layouts and fonts, and Google write connector | No | No | Admin |
 
 ## Rollout order
 

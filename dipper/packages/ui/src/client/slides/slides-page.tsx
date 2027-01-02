@@ -47,6 +47,8 @@ import { SlideFilmstrip, SlideThumb } from "./slide-filmstrip.tsx";
 import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
 import { CommentsPanel } from "./comments-panel.tsx";
+import type { AddBrandFile, NewBrandFile } from "./brand-files.ts";
+import { BrandFontNames, useBrandFonts, type ReadBrandFile } from "./brand-fonts.ts";
 import type { BrandChange } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
@@ -92,6 +94,11 @@ export interface SlidesPageProps extends Setting {
   readonly onSaveEdits?: SaveDeckEdits | undefined;
   /** Keeps a picture for the deck, or rejects with why it can't. */
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
+  /** Keeps a logo or font with the company's brand. */
+  readonly onAddBrandFile?: AddBrandFile | undefined;
+  /** Adds a font to the company's, and returns the library with it. */
+  readonly onAddBrandFont?: ((file: NewBrandFile) => Promise<WorkspaceSlideLibrary>) | undefined;
+  readonly readBrandFile?: ReadBrandFile | undefined;
   /** Makes the change to the newest library and returns it, or rejects with why it can't. */
   readonly onChangeBrandLibrary?:
     ((change: BrandChange) => Promise<WorkspaceSlideLibrary>) | undefined;
@@ -296,7 +303,8 @@ function DeckTitle({
 function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
-}: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary">) {
+  onAddBrandFont,
+}: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary" | "onAddBrandFont">) {
   const [saved, setSaved] = useState<WorkspaceSlideLibrary>();
   const [waiting, setWaiting] = useState<readonly BrandChange[]>([]);
   const [brandProblem, setBrandProblem] = useState<string>();
@@ -322,11 +330,23 @@ function useBrandLibrary({
     },
     [onChangeBrandLibrary],
   );
+  const addBrandFont = useMemo(
+    () =>
+      onAddBrandFont === undefined
+        ? undefined
+        : async (file: NewBrandFile): Promise<void> => {
+            const added = last.current.then(async () => onAddBrandFont(file)).then(setSaved);
+            last.current = added.catch(() => undefined);
+            return added;
+          },
+    [onAddBrandFont],
+  );
   const read = saved ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY;
   return {
     brandLibrary: waiting.reduce((library, change) => change(library), read),
     brandProblem,
     changeBrandLibrary,
+    addBrandFont,
   };
 }
 
@@ -692,6 +712,7 @@ interface SlidesWorkspaceProps {
   readonly context: SlideRenderContext;
   readonly qaIssues: readonly SlideCheckIssue[];
   readonly onAddImage?: ((file: File, slideId: string) => void) | undefined;
+  readonly onAddBrandFile?: AddBrandFile | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
@@ -757,6 +778,9 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
           problem={state.brandProblem}
           activeTheme={state.deck.theme}
           activeSlide={state.activeSlide}
+          images={context.images}
+          onAddFile={props.onAddBrandFile}
+          onAddFont={state.addBrandFont}
           onApplyTheme={(theme) => {
             state.commit((d) => ({ ...d, theme }));
           }}
@@ -1043,6 +1067,18 @@ function PresentModeHost({
   );
 }
 
+/** Loads the company fonts the deck uses, and names them all for the font menus. */
+function useFontNames(
+  {
+    brandLibrary: { fonts },
+    deck,
+  }: Pick<ReturnType<typeof useSlideEditor>, "brandLibrary" | "deck">,
+  read: ReadBrandFile | undefined,
+): readonly string[] {
+  useBrandFonts(fonts, deck, read);
+  return useMemo(() => (fonts ?? []).map(({ family }) => family), [fonts]);
+}
+
 export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { app, inputs, theme } = props;
   const editable = props.editable === true;
@@ -1050,52 +1086,56 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
   const exported = useDeckExport(props.onExport);
   const image = useAddImage(props.onAddImage, state);
+  const fontNames = useFontNames(state, props.readBrandFile);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   return (
     <PageProvider value={page}>
-      <DrawnProvider>
-        <div
-          className="flex h-full min-h-[680px] flex-col bg-background text-foreground"
-          style={colors}
-        >
-          <SlidesHeader
-            title={props.title}
-            count={state.deck.slides.length}
-            heading={props.heading}
-            problem={exported.problem ?? image.problem}
-          />
-          <DeckInputs props={props} page={page} />
-          <SlidesToolbarHost
-            comments={props.comments}
-            app={app}
-            inputs={inputs}
-            editable={editable}
-            frozenLabel={context.frozenLabel}
-            exportStatus={exported.status}
-            onExport={
-              props.onExport === undefined
-                ? undefined
-                : (format) => {
-                    void exported.run(format, state.activeSlide?.id ?? "s1");
-                  }
-            }
-            state={state}
-            qaIssues={qaIssues}
-          />
-          <SlidesWorkspace
-            comments={props.comments}
-            linkedCommentId={props.initialCommentId}
-            state={state}
-            editable={editable}
-            context={context}
-            qaIssues={qaIssues}
-            onAddImage={image.add}
-            onSendToDipper={props.onSendToDipper}
-          />
-          <PresentModeHost state={state} context={context} />
-        </div>
-      </DrawnProvider>
+      <BrandFontNames value={fontNames}>
+        <DrawnProvider>
+          <div
+            className="flex h-full min-h-[680px] flex-col bg-background text-foreground"
+            style={colors}
+          >
+            <SlidesHeader
+              title={props.title}
+              count={state.deck.slides.length}
+              heading={props.heading}
+              problem={exported.problem ?? image.problem}
+            />
+            <DeckInputs props={props} page={page} />
+            <SlidesToolbarHost
+              comments={props.comments}
+              app={app}
+              inputs={inputs}
+              editable={editable}
+              frozenLabel={context.frozenLabel}
+              exportStatus={exported.status}
+              onExport={
+                props.onExport === undefined
+                  ? undefined
+                  : (format) => {
+                      void exported.run(format, state.activeSlide?.id ?? "s1");
+                    }
+              }
+              state={state}
+              qaIssues={qaIssues}
+            />
+            <SlidesWorkspace
+              comments={props.comments}
+              linkedCommentId={props.initialCommentId}
+              state={state}
+              editable={editable}
+              context={context}
+              qaIssues={qaIssues}
+              onAddImage={image.add}
+              onAddBrandFile={props.onAddBrandFile}
+              onSendToDipper={props.onSendToDipper}
+            />
+            <PresentModeHost state={state} context={context} />
+          </div>
+        </DrawnProvider>
+      </BrandFontNames>
     </PageProvider>
   );
 }

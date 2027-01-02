@@ -8,6 +8,8 @@ import {
   createSlideFromWorkspaceLayout,
   resolveWorkspaceLayouts,
   Slide,
+  SlideBrandFile,
+  SlideFontFile,
   SlideId,
   SlideImage,
   SlideLayoutName,
@@ -19,7 +21,8 @@ import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { openAppDraft } from "../apps/drafts/draft.ts";
 import { findApp } from "../apps/files.ts";
-import { changeBrandLibrary, readBrandLibrary } from "../apps/slides-brand.ts";
+import { addBrandFile, readBrandFile, withBrandPictures } from "../apps/slides-brand-files.ts";
+import { addBrandFont, changeBrandLibrary, readBrandLibrary } from "../apps/slides-brand.ts";
 import { notADeck, openDeck } from "../apps/slides-deck.ts";
 import { addSlideImage, fetchSlideImage, readSlideImage } from "../apps/slides-images.ts";
 
@@ -82,7 +85,7 @@ const CAPTURE_LAYOUT = Type.Object(
 export const appSlidesBrandSave = defineCommand({
   name: "app.slides.brand.save",
   description:
-    "Replaces the workspace's slide themes and layouts in slides-brand.yaml, and commits it. With capture, a slide of a published deck becomes one more layout. Refuses a file that has problems. Only admins can.",
+    "Replaces the workspace's slide themes and layouts in slides-brand.yaml, and commits it. defaultTheme names the theme each new deck starts with. With capture, a slide of a published deck becomes one more layout. Refuses a file that has problems. Only admins can.",
   input: Type.Object(
     { library: WorkspaceSlideLibrary, capture: Type.Optional(CAPTURE_LAYOUT) },
     strict,
@@ -114,8 +117,61 @@ async function capturedLayout(
   if (slide === undefined) {
     throw new CommandError("not_found", `Slide "${capture.slide}" not found in "${capture.app}".`);
   }
-  return captureSlideAsLayout(slide, capture);
+  return withBrandPictures(context, captureSlideAsLayout(slide, capture), async (id) =>
+    readSlideImage(context, app.id, id),
+  );
 }
+
+export const appSlidesBrandFilesAdd = defineCommand({
+  name: "app.slides.brand.files.add",
+  description:
+    "Keeps a PNG, JPEG or SVG picture of up to 3 MB, such as a logo, that any deck, theme or layout here can name by the id returned. Nothing shows it until a deck names it or an admin saves it in the brand.",
+  input: Type.Object(
+    { name: SlideImage.properties.name, dataUrl: SlideImage.properties.dataUrl },
+    strict,
+  ),
+  output: SlideBrandFile,
+  effects: "write",
+  mcp: false,
+  // A person picks the file on the page. An agent would have to write out all its bytes.
+  agent: false,
+  role: "editor",
+  run: async (input, context) => ({ result: await addBrandFile(context, input) }),
+});
+
+export const appSlidesBrandFontsAdd = defineCommand({
+  name: "app.slides.brand.fonts.add",
+  description:
+    "Adds a WOFF2, WOFF, TTF or OTF font file of up to 3 MB to the company's slide fonts, and returns the brand. Its file name says its family, weight and slant, as AcmeSans-BoldItalic.woff2 does. Only admins can.",
+  input: Type.Object(
+    { name: SlideFontFile.properties.name, dataUrl: SlideFontFile.properties.dataUrl },
+    strict,
+  ),
+  output: WorkspaceSlideLibrary,
+  effects: "write",
+  mcp: false,
+  agent: false,
+  role: "editor",
+  admin: true,
+  run: async (input, context) => ({ result: await addBrandFont(context, input) }),
+});
+
+export const appSlidesBrandFilesGet = defineCommand({
+  name: "app.slides.brand.files.get",
+  description: "Reads one picture or font of the workspace's slide brand.",
+  input: Type.Object({ id: AssetId }, strict),
+  output: SlideBrandFile,
+  effects: "read",
+  mcp: false,
+  role: "viewer",
+  run: async ({ id }, context) => {
+    const file = await readBrandFile(context, id);
+    if (file === undefined) {
+      throw new CommandError("not_found", `The slide brand has no file ${id}.`);
+    }
+    return { result: file };
+  },
+});
 
 /** Refuses anyone who can't change the deck's draft, and an app that isn't a deck. */
 async function openDeckToChange(context: Context, id: string): Promise<void> {

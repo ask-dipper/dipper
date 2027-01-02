@@ -81,6 +81,9 @@ import {
 import { appCopy, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
+  appSlidesBrandFilesAdd,
+  appSlidesBrandFilesGet,
+  appSlidesBrandFontsAdd,
   appSlidesBrandGet,
   appSlidesLayouts,
   appSlidesBrandSave,
@@ -334,6 +337,9 @@ export const commands: readonly Command[] = [
   appCreate,
   appEdit,
   appCheck,
+  appSlidesBrandFilesAdd,
+  appSlidesBrandFilesGet,
+  appSlidesBrandFontsAdd,
   appSlidesBrandGet,
   appSlidesLayouts,
   appSlidesBrandSave,

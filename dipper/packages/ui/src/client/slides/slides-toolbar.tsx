@@ -1,6 +1,6 @@
 // Minimal top toolbar (View, Add slide, Present, Brand, Comments, Share), floating bottom insert dock,
 // and contextual selected-element formatting bar for Dipper Slides.
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   AlertTriangleIcon,
   AlignCenterIcon,
@@ -40,6 +40,7 @@ import type {
 import type { useCopy } from "../components/copy.ts";
 import type { ElementPatch } from "./deck-ops.ts";
 import { VisitorStack } from "./presence.tsx";
+import { FileButton } from "./file-button.tsx";
 import { FontMenu } from "./font-menu.tsx";
 import { fontSizeOf } from "./slide-elements.tsx";
 import { ToolbarMenu } from "./toolbar-menu.tsx";
@@ -504,37 +505,6 @@ const DOCK_ITEMS = [
 ] as const;
 
 /** Picks a picture from the person's computer. */
-function AddImageButton({ onPick }: { readonly onPick: (file: File) => void }): ReactNode {
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input
-        ref={picker}
-        type="file"
-        hidden
-        accept="image/png,image/jpeg,image/svg+xml"
-        aria-label="Choose a picture"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file !== undefined) {
-            onPick(file);
-          }
-        }}
-      />
-      <button
-        type="button"
-        title="Add image"
-        aria-label="Add image"
-        onClick={() => picker.current?.click()}
-        className={ICON_BTN}
-      >
-        <ImageIcon className="size-4" />
-      </button>
-    </>
-  );
-}
-
 /** What a hand adds to a slide. Dipper adds charts, tables and KPIs, which need a dataset. */
 export function FloatingInsertDock({
   commentMode,
@@ -563,7 +533,16 @@ export function FloatingInsertDock({
           {item.icon}
         </button>
       ))}
-      {onAddImage === undefined ? null : <AddImageButton onPick={onAddImage} />}
+      {onAddImage === undefined ? null : (
+        <FileButton
+          accept="image/png,image/jpeg,image/svg+xml"
+          label="Choose a picture"
+          onPick={onAddImage}
+          className={ICON_BTN}
+        >
+          <ImageIcon aria-label="Add image" className="size-4" />
+        </FileButton>
+      )}
       <div className="mx-1 h-4 w-px bg-border" />
       <button
         type="button"
@@ -627,6 +606,12 @@ function TextFormatButtons({
   const size = fontSizeOf(element);
   return (
     <>
+      <FontMenu
+        value={element.font}
+        onPick={(font) => {
+          onUpdate({ font });
+        }}
+      />
       <FontSizeButtons
         size={size}
         onChange={(fontSize) => {
@@ -693,7 +678,6 @@ export function ElementFormatBar({
       {element.kind === "text" ? (
         <>
           <div className="mx-1 h-4 w-px bg-border" />
-          <FontMenu value={element.font} onUpdate={onUpdate} />
           <TextFormatButtons element={element} onUpdate={onUpdate} />
         </>
       ) : null}
