@@ -11,22 +11,39 @@ import { csvSheet } from "./csv-sheet.ts";
 import { attach, snapshot } from "./warehouse/results.ts";
 import { editWorkbook, type PreparedOp } from "../workbook.ts";
 import { assess, checkTabRemoval, evaluate, type Evaluated } from "./dependencies.ts";
+import { LineChange, moveCells, type LineOp } from "./lines.ts";
 import { projection, draftPositions } from "./projection.ts";
 import { materialize } from "./materialize.ts";
 import { editState, stamp, update, type State } from "./state.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
+
+function shift(book: Workbook, op: LineOp) {
+  const sheet = book.sheets.find((item) => item.id === op.sheetId);
+  if (sheet) {
+    moveCells(book, sheet, new LineChange(op));
+  }
+}
 
 async function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {
     return { ...next, revision: state.published.revision + 1 };
   }
   const safe: PreparedOp[] = [];
+  // A later change names its cells where the earlier ones moved them.
+  const { published, working } = structuredClone({
+    published: state.published,
+    working: state.working,
+  });
   for (const op of ops) {
-    const change = projection(state, op);
+    const change = projection({ ...state, published, working }, op);
     if (!change) {
       return undefined;
     }
     safe.push(change);
+    if ("axis" in op) {
+      shift(published, op);
+      shift(working, op);
+    }
   }
   return (await editWorkbook(state.published, state.published.revision, safe)).workbook;
 }
@@ -98,13 +115,13 @@ function hasNames(book: Workbook) {
   return Boolean(book.ranges?.length);
 }
 
-/** The results before an edit. Without protected ranges, an edit may repair a workbook that has none. */
-async function resultsBefore(calculated: Promise<Evaluated>, needed: boolean) {
+/** An edit may repair a workbook that can't be calculated, unless a review needs its results. */
+async function beforeRepair(book: Workbook, calculated: Promise<Evaluated>): Promise<Evaluated> {
   try {
     return await calculated;
   } catch (error) {
-    if (!needed && error instanceof CommandError && error.code === "invalid_input") {
-      return undefined;
+    if (error instanceof CommandError && error.code === "invalid_input") {
+      return { book, result: { values: {}, errors: [], dependencies: [] } };
     }
     throw error;
   }
@@ -128,11 +145,8 @@ async function examine(
     await materialize(context, app.id, next);
     return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
   }
-  const current = await resultsBefore(calc(working), guarded);
+  const current = await (guarded ? calc(working) : beforeRepair(working, calc(working)));
   const changed = await calc(next);
-  if (!current) {
-    return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
-  }
   const { names, impact } = assess(current, changed);
   let file = names.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.

@@ -1,4 +1,4 @@
-// app.workbook.edit's importCsv: a CSV's text becomes an ordinary editable tab.
+// app.workbook.edit: a CSV becomes an ordinary tab, and an edit keeps the draft and its repairs safe.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Workbook, WorkbookSaved } from "@dipper/contracts";
@@ -87,10 +87,24 @@ test("the chat can fix a circular reference that was saved", async () => {
     ok: false,
     error: { message: matching(/Circular reference in Sheet1!A1/u) },
   });
-  expect(await edit(2, "=1+1", true)).toMatchObject({ ok: true, result: { revision: 3 } });
+  const fixed = { sheet: "Sheet1", address: "A1", before: null, after: 2 };
+  expect(await edit(2, "=1+1", true)).toMatchObject({
+    ok: true,
+    result: { revision: 3, impact: { total: 1, changes: [fixed] } },
+  });
 });
 
-test("undoing a deleted row never publishes what only the draft held there", async () => {
+const sheetId = "sheet-1";
+const deleteRow = (start: number) => ({ op: "deleteLines", sheetId, axis: "row", start, count: 1 });
+const insertRow = { op: "insertLines", sheetId, axis: "row", start: 5, count: 1 };
+test.each([
+  ["a deleted row", [deleteRow(9)]],
+  ["a row deleted after another moved it", [insertRow, deleteRow(10)]],
+  [
+    "a cell changed after another row moved it",
+    [insertRow, { op: "setCells", sheetId, cells: { D10: { text: "New" } } }],
+  ],
+])("undoing %s never publishes what only the draft held there", async (_name, change) => {
   repo = await draftsRepo(fake.cube);
   const run = async (name: string, input: object) => repo.run("li@acme.com", name, input);
   const edit = async (revision: number, ops: unknown) =>
@@ -98,7 +112,6 @@ test("undoing a deleted row never publishes what only the draft held there", asy
       WorkbookSaved,
       await run("app.workbook.edit", { app: "plan", revision, ops, report: false }),
     );
-  const sheetId = "sheet-1";
   await run("app.create", { kind: "spreadsheet", app: "plan", title: "Plan" });
   const total = { id: "total", sheetId, name: "total", range: "B1", protected: true };
   const first = { A1: { value: 1 }, B1: { formula: "=A1*2" }, D9: { text: "Old" } };
@@ -112,9 +125,7 @@ test("undoing a deleted row never publishes what only the draft held there", asy
   const drafted = await edit(workbook.revision, [
     { op: "setCells", sheetId, cells: { A1: { value: 2 }, D9: { text: "Draft only" } } },
   ]);
-  const deleted = await edit(drafted.revision, [
-    { op: "deleteLines", sheetId, axis: "row", start: 9, count: 1 },
-  ]);
-  await edit(deleted.revision, deleted.undo);
+  const changed = await edit(drafted.revision, change);
+  await edit(changed.revision, changed.undo);
   expect((await publishedPlan()).sheets[0]?.cells).toEqual(first);
 });
