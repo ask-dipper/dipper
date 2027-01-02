@@ -86,4 +86,45 @@ describe("rewriteDerivedSql", () => {
       expect(renamed(sql)).toBe(expected);
     }
   });
+
+  it("leaves an alias or a WITH query that has a renamed table's name", () => {
+    for (const [sql, expected] of [
+      ["SELECT sales.x FROM sales AS sales", "SELECT sales.x FROM sales_2 AS sales"],
+      ["SELECT sales.x FROM orders AS sales", "SELECT sales.x FROM orders AS sales"],
+      [
+        "SELECT sales.x, costs.y FROM orders sales JOIN costs ON sales.k = costs.k",
+        "SELECT sales.x, costs_2.y FROM orders sales JOIN costs_2 ON sales.k = costs_2.k",
+      ],
+      [
+        "SELECT sales.x FROM (SELECT sales.x FROM sales) AS sales",
+        "SELECT sales.x FROM (SELECT sales_2.x FROM sales_2) AS sales",
+      ],
+      [
+        "SELECT sales.x FROM orders AS sales UNION ALL SELECT sales.x FROM sales",
+        "SELECT sales.x FROM orders AS sales UNION ALL SELECT sales_2.x FROM sales_2",
+      ],
+      [
+        "SELECT 1 FROM orders AS sales WHERE EXISTS (SELECT 1 FROM costs WHERE costs.k = sales.k)",
+        "SELECT 1 FROM orders AS sales WHERE EXISTS (SELECT 1 FROM costs_2 WHERE costs_2.k = sales.k)",
+      ],
+      [
+        "WITH sales AS (SELECT * FROM sales) SELECT x FROM sales",
+        "WITH sales AS (SELECT * FROM sales_2) SELECT x FROM sales",
+      ],
+      [
+        "WITH a AS (SELECT * FROM sales), sales(x) AS (SELECT y FROM costs) SELECT sales.x FROM a, sales",
+        "WITH a AS (SELECT * FROM sales_2), sales(x) AS (SELECT y FROM costs_2) SELECT sales.x FROM a, sales",
+      ],
+      [
+        "WITH RECURSIVE sales AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM sales) SELECT n FROM sales, costs",
+        "WITH RECURSIVE sales AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM sales) SELECT n FROM sales, costs_2",
+      ],
+      [
+        "SELECT 1 FROM (WITH sales AS (SELECT 1) SELECT * FROM sales) s JOIN sales ON s.k = sales.k",
+        "SELECT 1 FROM (WITH sales AS (SELECT 1) SELECT * FROM sales) s JOIN sales_2 ON s.k = sales_2.k",
+      ],
+    ] as const) {
+      expect(renamed(sql)).toBe(expected);
+    }
+  });
 });
