@@ -40,7 +40,7 @@ Setup copies `deploy/compose/.env.local` from the primary checkout if it exists.
 Keep it local-only. An existing destination file is preserved, the copy
 receives owner-only permissions, and a symlinked source is rejected.
 
-It runs `uv sync --frozen` independently in each Python package
+It runs `uv sync --locked` independently in each Python package
 (`packages/client-config`, `packages/ingestion` and `packages/transformations`),
 the isolated `packages/transformations/lineage` CLI environment, and
 `deploy/dagster`, including

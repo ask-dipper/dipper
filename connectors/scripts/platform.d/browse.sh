@@ -18,7 +18,10 @@ trap 'rm -rf "$snapshot"' EXIT INT TERM
 # shellcheck disable=SC2016 # The container shell expands these.
 compose run --rm --no-deps --volume "$snapshot:/out" permissions sh -c '
     set -eu
-    cp /state/working/warehouse.duckdb /out/ 2>/dev/null || true
+    # This runs as root. Give the copies to the owner of the folder, who on
+    # Linux could not read or delete them otherwise.
+    trap "chown -R $(stat -c %u:%g /out) /out || :" EXIT
+    [ ! -e /state/working/warehouse.duckdb ] || cp /state/working/warehouse.duckdb /out/
     for file in /state/ingestion/*/local/*.duckdb; do
         [ -f "$file" ] || continue
         source=${file#/state/ingestion/}

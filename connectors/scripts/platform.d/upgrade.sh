@@ -36,10 +36,8 @@ upgrade_work=$(mktemp -d)
 # scripts/platform runs every command from this tree's root.
 upgrade_root=$PWD
 
-if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then
-    DOCKER_SOCKET_GID=$(stat -c '%g' /var/run/docker.sock)
-    export DOCKER_SOCKET_GID
-fi
+# The rehearsal's stacks read no env file, so a group named there is not used.
+docker_socket_group
 
 # The release the stack runs: its files and its images' tag. Empty until the
 # stack first starts.

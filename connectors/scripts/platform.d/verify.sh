@@ -26,11 +26,6 @@ if [ "$verify_only" != --stack-only ]; then
     [ -z "$verify_only" ] || exit 0
 fi
 
-if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then
-    DOCKER_SOCKET_GID=$(stat -c '%g' /var/run/docker.sock)
-    export DOCKER_SOCKET_GID
-fi
-
 verify_cleanup() {
     verify_rc=$?
     trap - EXIT
