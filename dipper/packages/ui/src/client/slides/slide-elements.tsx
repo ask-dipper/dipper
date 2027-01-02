@@ -118,6 +118,14 @@ function textFontFamilyOf(role: TextElement["role"], theme?: SlideTheme): string
   return fontFamilyValue(isHeading ? theme?.titleFont : theme?.bodyFont);
 }
 
+/** A card's words take the deck's body font, and its numbers the deck's number font. */
+function cardFonts(theme: SlideTheme | undefined): CSSProperties {
+  const numbers = fontFamilyValue(theme?.numberFont);
+  const vars: Record<`--${string}`, string> =
+    numbers === undefined ? {} : { "--theme-font-numbers": numbers };
+  return { ...vars, fontFamily: fontFamilyValue(theme?.bodyFont) };
+}
+
 function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
   const role = element.role;
   const display = role === "title" || role === "callout";
@@ -272,7 +280,7 @@ function ComponentCard({
   return (
     <div
       className={`h-full w-full overflow-hidden rounded-card border border-border bg-card text-card-foreground ${still ? "pointer-events-none" : ""}`}
-      style={{ fontFamily: fontFamilyValue(theme?.bodyFont) }}
+      style={cardFonts(theme)}
     >
       <div
         className="flex origin-top-left flex-col gap-2 p-4"

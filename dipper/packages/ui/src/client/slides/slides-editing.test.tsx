@@ -19,14 +19,18 @@ const BOX = { x: 200, y: 300, w: 400, h: 200 };
 const ONE: Slide = { id: "s1", elements: [text("a", BOX)] };
 const NO_BRAND: WorkspaceSlideLibrary = { version: 1, themes: [], layouts: [] };
 
-function openDeck(slides: readonly Slide[], calls: Parameters<typeof fakeApi>[0] = {}) {
+function openDeck(
+  slides: readonly Slide[],
+  calls: Parameters<typeof fakeApi>[0] = {},
+  look: Pick<Slides, "theme"> = {},
+) {
   const edit = vi.fn<DraftActions["edit"]>(async () => Promise.resolve());
   const app: App & { readonly slides: Slides } = {
     id: "review",
     title: "Review",
     owner: "li@acme.com",
     layout: [],
-    slides: { version: 1, slides: [...slides] },
+    slides: { version: 1, slides: [...slides], ...look },
   };
   const { container } = render(
     <>
@@ -65,6 +69,19 @@ function press(target: Element): void {
 }
 
 const bar = () => screen.queryByRole("button", { name: "Delete element" });
+
+it("gives a card's numbers the deck's number font", () => {
+  const card: SlideElement = {
+    id: "kpi",
+    kind: "component",
+    at: BOX,
+    component: { type: "kpi", dataset: "orders", field: "orders.count", title: "Orders placed" },
+  };
+  openDeck([{ id: "s1", elements: [card] }], {}, { theme: { numberFont: "Source Sans 3" } });
+  const shown = screen.getAllByText("Orders placed").at(-1)?.closest<HTMLElement>("[style]");
+  const fonts = shown?.parentElement?.closest<HTMLElement>(".bg-card")?.style;
+  expect(fonts?.getPropertyValue("--theme-font-numbers")).toBe('"Source Sans 3"');
+});
 
 it("keeps text open for editing when a click moves the caret", () => {
   openDeck([ONE]);

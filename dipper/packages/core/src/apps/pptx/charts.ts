@@ -434,7 +434,7 @@ function axisXml(tag: "catAx" | "valAx", axis: AxisSpec, pal: PptxPalette): stri
     `<c:${tag}><c:axId val="${axis.id}"/>${scalingXml(axis)}`,
     `<c:delete val="${axis.hidden === true ? "1" : "0"}"/><c:axPos val="${axis.position}"/>${grid}${format}`,
     `<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="${tag === "catAx" ? "low" : "nextTo"}"/>`,
-    `<c:spPr><a:noFill/>${edge}</c:spPr>${axisTextPr(pal.muted, pal.bodyFont, 1000)}`,
+    `<c:spPr><a:noFill/>${edge}</c:spPr>${axisTextPr(pal.muted, pal.numberFont, 1000)}`,
     `<c:crossAx val="${axis.crosses}"/><c:crosses val="${axis.far === true ? "max" : "autoZero"}"/>${axisTailXml(tag, axis)}</c:${tag}>`,
   ].join("");
 }
@@ -544,7 +544,7 @@ function tableCellXml(
   const borders = `<a:lnL><a:noFill/></a:lnL><a:lnR><a:noFill/></a:lnR><a:lnT><a:noFill/></a:lnT><a:lnB w="9525"><a:solidFill><a:srgbClr val="${pal.border}"/></a:solidFill></a:lnB>`;
   return [
     `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${align}"/><a:r>`,
-    `<a:rPr lang="en-US" sz="1200" b="${bold ? "1" : "0"}"><a:solidFill><a:srgbClr val="${pal.ink}"/></a:solidFill><a:latin typeface="${xmlEscape(pal.bodyFont)}"/></a:rPr>`,
+    `<a:rPr lang="en-US" sz="1200" b="${bold ? "1" : "0"}"><a:solidFill><a:srgbClr val="${pal.ink}"/></a:solidFill><a:latin typeface="${xmlEscape(pal.numberFont)}"/></a:rPr>`,
     `<a:t>${xmlEscape(text)}</a:t></a:r></a:p></a:txBody>`,
     `<a:tcPr marL="114300" marR="114300" marT="76200" marB="76200" anchor="ctr">${borders}${fill}</a:tcPr></a:tc>`,
   ].join("");

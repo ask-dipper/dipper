@@ -11,6 +11,7 @@ package below by name. Dipper supplies them, so there is nothing to install. Tai
 too. An import that isn't on this list fails the check.
 
 The code runs with no network, so a package can't load outside images, fonts, map tiles or data.
+For a font, use [custom fonts](custom-code-sdk.md#custom-fonts) instead.
 Web workers don't run either. A package that can work without one does.
 
 ## The list

@@ -85,7 +85,9 @@ packages, call `docs.get` with `{ "name": "custom-code-packages" }`.
   - `holdReady()` pauses exports up to 20s only for delayed animations.
   - `dipper` saves records, keeps preferences, runs Python and asks for actions, once the
     card declares them (below).
-- **Sandbox:** no network, storage, web workers, external fonts, or external links.
+- **Sandbox:** no network, storage, web workers, or external links. For a font Dipper doesn't
+  have, list it in the card's `fonts` and name its family in CSS with a fallback
+  ("Custom fonts" in `custom-code-sdk`). Never load one from the code.
 
 ## Saving records, Python and actions
 
