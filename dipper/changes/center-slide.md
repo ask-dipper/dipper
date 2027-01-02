@@ -1,0 +1,1 @@
+- On a tall screen, a deck's slide sits in the middle of the page instead of at the top. Upgrade step: none.
