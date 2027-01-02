@@ -98,6 +98,18 @@ function hasNames(book: Workbook) {
   return Boolean(book.ranges?.length);
 }
 
+/** The results before an edit. Without protected ranges, an edit may repair a workbook that has none. */
+async function resultsBefore(calculated: Promise<Evaluated>, needed: boolean) {
+  try {
+    return await calculated;
+  } catch (error) {
+    if (!needed && error instanceof CommandError && error.code === "invalid_input") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 async function examine(
   context: Context,
   state: State,
@@ -110,14 +122,17 @@ async function examine(
     ops.filter((op) => op.op === "removeSheet" || op.op === "deleteSheet").map((op) => op.sheetId),
   );
   await checkTabRemoval(context, working, next, removed);
-  const named = [published, working, next].some(hasNames);
+  const guarded = [published, working, next].some(hasNames) || state.pending !== undefined;
   const calc = calculations(context, app.id);
-  if (!named && !report && !state.pending) {
+  if (!guarded && !report) {
     await materialize(context, app.id, next);
     return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
   }
-  const current = await calc(working);
+  const current = await resultsBefore(calc(working), guarded);
   const changed = await calc(next);
+  if (!current) {
+    return { file: await proposedFile(state, ops, next), names: [], impact: undefined };
+  }
   const { names, impact } = assess(current, changed);
   let file = names.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.

@@ -26,7 +26,13 @@ const Output = Type.Object({
   ),
   errors: Type.Array(Type.String()),
   dependencies: Type.Array(
-    Type.Object({ sheetId: Type.String(), address: Type.String(), sources: Type.Array(Reference) }),
+    Type.Object({
+      sheetId: Type.String(),
+      address: Type.String(),
+      sources: Type.Array(Reference),
+      /** All the cells an array formula fills, or would if nothing were in the way. */
+      spill: Type.Optional(Reference),
+    }),
   ),
 });
 export type Calculated = Static<typeof Output>;
@@ -85,18 +91,16 @@ export function valueAt(
   if (!sheet) {
     return null;
   }
+  const result = calculated.values[sheet.id]?.[at];
+  if (result !== undefined) {
+    return result;
+  }
   const cell = sheet.cells[at];
-  if (!cell) {
-    return null;
-  }
-  if (cell.formula !== undefined) {
-    return calculated.values[sheet.id]?.[at] ?? null;
-  }
-  return cell.text ?? cell.value ?? null;
+  return cell?.text ?? cell?.value ?? null;
 }
 
-function cellKeys(sheet: WorkbookSheet | undefined) {
-  return Object.keys(sheet?.cells ?? {});
+function cellKeys(sheet: WorkbookSheet | undefined, { values }: Calculated) {
+  return sheet ? [...Object.keys(sheet.cells), ...Object.keys(values[sheet.id] ?? {})] : [];
 }
 
 function sheetLabel(first: WorkbookSheet | undefined, last: WorkbookSheet | undefined, id: string) {
@@ -128,7 +132,7 @@ export function impactOf(
     const first = before.sheets.find((sheet) => sheet.id === id);
     const last = after.sheets.find((sheet) => sheet.id === id);
     const sheet = sheetLabel(first, last, id);
-    const keys = new Set([...cellKeys(first), ...cellKeys(last)]);
+    const keys = new Set([...cellKeys(first, previous), ...cellKeys(last, next)]);
     for (const address of keys) {
       const from = valueAt(previous, first, address);
       const to = valueAt(next, last, address);

@@ -9,7 +9,8 @@ import { ACCESS } from "../../test/client-repo.ts";
 import { draftsRepo, type DraftsRepo } from "../../test/drafts-repo.ts";
 import { fakeCube } from "../../test/fake-cube.ts";
 import { answer } from "../../test/result.ts";
-import { calculate, type Reader } from "./calculate.ts";
+import { calculate, impactOf, valueAt, type Reader } from "./calculate.ts";
+import { assess, evaluate } from "./dependencies.ts";
 import { changesByItself } from "./formula-cells.ts";
 
 // Each new result here loads the whole engine, which takes a second on an idle machine.
@@ -80,6 +81,62 @@ test("a circular reference is refused each time", async () => {
       message: "Circular reference in Plan!B1. Check the formulas before calculating again.",
     });
   }
+});
+
+/** A sheet whose B1 fills B1:B3, and a protected total that reads only the cells B1 fills. */
+function spilling(cells: Workbook["sheets"][number]["cells"]): Workbook {
+  const book = plan(1, "D1");
+  book.sheets = [
+    {
+      kind: "sheet",
+      id: "plan",
+      name: "Plan",
+      cells: {
+        A1: { value: 1 },
+        B1: { formula: "=SEQUENCE(3)*A1" },
+        C1: { formula: "=B2*10" },
+        D1: { formula: "=B1+1" },
+        ...cells,
+      },
+    },
+  ];
+  book.ranges = ["C1", "D1"].map((at) => ({
+    id: at.toLowerCase(),
+    name: `total_${at.toLowerCase()}_`,
+    sheetId: "plan",
+    range: at,
+    protected: true,
+  }));
+  return book;
+}
+
+test("the cells a formula fills beside its own have results", async () => {
+  const [before, after] = [spilling({}), spilling({ A1: { value: 2 }, B3: { format: "0.0" } })];
+  const [first, last] = [await calculate(before, li), await calculate(after, li)];
+  const [sheet] = after.sheets;
+  expect(["B1", "B2", "B3", "B4"].map((at) => valueAt(last, sheet, at))).toEqual([2, 4, 6, null]);
+  expect(impactOf(before, after, first, last).changes).toContainEqual({
+    sheet: "Plan",
+    address: "B3",
+    before: 3,
+    after: 6,
+  });
+});
+
+test("a change reaches a protected range through the cells a formula fills", async () => {
+  const guarded = async (cells: Workbook["sheets"][number]["cells"]) => {
+    const [before, after] = [spilling({}), spilling(cells)];
+    return assess(await evaluate(li, before), await evaluate(li, after)).names;
+  };
+  expect(await guarded({ A1: { value: 2 } })).toEqual(["total_c1_", "total_d1_"]);
+  // A value in the way leaves the formula with an error, which total_d1_ reads from B1 alone.
+  expect(await guarded({ B3: { value: 9 } })).toEqual(["total_c1_", "total_d1_"]);
+  expect(await guarded({ B4: { value: 9 } })).toEqual([]);
+});
+
+test("a formula that is true or false gives a true or false result", async () => {
+  const { values } = await calculate(plan(1, "A1", "=AND(A1=1,A2=2)"), li);
+  expect(values).toEqual({ plan: { B1: true } });
 });
 
 test("one person's calculations take turns, and one they abandon frees its place", async () => {
