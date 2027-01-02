@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 13.2.0
+
 - The separate load worker marks a request it refuses, such as one made before it
   is switched on, so Dipper can say why. Upgrade step: rebuild the load worker's
   image, if you run one.
