@@ -17,6 +17,10 @@ first whether an upgrade needs any step.
 - The separate load worker marks a request it refuses, such as one made before it
   is switched on, so Dipper can say why. Upgrade step: rebuild the load worker's
   image, if you run one.
+- The separate load worker says what each run does and since when: waits its
+  turn, and why, loads, or builds its models. A run that reads in several parts
+  can be canceled until its last part starts to publish, not only its first.
+  Upgrade step: rebuild the load worker's image, if you run one.
 
 ## 13.1.0
 

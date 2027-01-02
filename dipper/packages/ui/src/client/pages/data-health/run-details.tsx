@@ -5,7 +5,7 @@ import type { SayOf } from "@dipper/wording";
 import { Problem } from "../../states/problem.tsx";
 import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
-import { inFlight } from "../../data/run-status.ts";
+import { inFlight, STAGE_WORD, stageOf } from "../../data/run-status.ts";
 import { scheduleTitle, type OneRun } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -48,6 +48,18 @@ export const STATUS: Readonly<
   canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
   canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
 };
+
+/** The run's chip: what it does now where that is known, else how it stands. */
+export function chipOf(run: PastRun): { readonly word: string; readonly tone: string } {
+  const stage = stageOf(run)?.stage;
+  if (stage === undefined) {
+    return STATUS[run.status];
+  }
+  const { tone } = STATUS[stage === "waiting" ? "queued" : "running"];
+  return { word: STAGE_WORD[stage], tone };
+}
+
+const whyWaiting = (run: PastRun): string | undefined => run.waiting?.why ?? stageOf(run)?.why;
 
 /** What started the run, in words. */
 function starterOf(run: PastRun, say: SayOf<typeof DATA_HEALTH>): string | undefined {
@@ -212,7 +224,8 @@ export function runPartition({ partition, partitionRange }: PastRun): string | u
 
 export function RunDetails({ title, run, clock, actions }: RunDetailsProps): ReactNode {
   const say = useWording(DATA_HEALTH);
-  const { word, tone } = STATUS[run.status];
+  const { word, tone } = chipOf(run);
+  const why = whyWaiting(run);
   const starter = starterOf(run, say);
   const partition = runPartition(run);
   const running = inFlight(run.status);
@@ -242,9 +255,7 @@ export function RunDetails({ title, run, clock, actions }: RunDetailsProps): Rea
           </>
         )}
       </dl>
-      {run.waiting === undefined ? null : (
-        <p className="text-caption text-fg-2">{run.waiting.why}</p>
-      )}
+      {why === undefined ? null : <p className="text-caption text-fg-2">{why}</p>}
       {run.status === "failed" ? (
         <Reason id={run.id} getRun={actions.getRun}>
           {(failed) => {

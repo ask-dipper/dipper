@@ -1,7 +1,7 @@
 // The run timeline's shape, worked out apart from how it is drawn: the window of time, a lane for
 // each job with its runs as bars as long as they took, and the axis's ticks
 // (concept/interface.md#data-health-page).
-import { loadTitle, type OneLoad, type RunHistory } from "@dipper/core/browser";
+import { loadTitle, type OneLoad, type RunHistory, type RunStage } from "@dipper/core/browser";
 import { hourIn } from "../../data/clock.ts";
 
 export type PastRun = RunHistory["runs"][number];
@@ -46,6 +46,8 @@ export const placeOf = (at: number, { from, to }: Window): number =>
 export interface Bar {
   readonly key: string;
   readonly kind: "waiting" | Exclude<PastRun["status"], "queued">;
+  /** Set while the run's models build on what it loaded. */
+  readonly building?: true;
   readonly from: number;
   readonly to: number;
   readonly run: PastRun;
@@ -56,6 +58,35 @@ const WAIT_WORTH_SHOWING = MINUTE;
 
 export const ms = (iso: string | undefined): number | undefined =>
   iso === undefined ? undefined : Date.parse(iso);
+
+interface Stretch {
+  readonly stage: RunStage["stage"];
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Adds a stretch, or lengthens the last one when it is the same stage or a brief wait. */
+function extend(found: Stretch[], next: Stretch, brief: boolean): void {
+  const last = found.at(-1);
+  if (last !== undefined && (brief || last.stage === next.stage)) {
+    found[found.length - 1] = { ...last, to: next.to };
+  } else {
+    found.push(next);
+  }
+}
+
+/** What a started run did, without waits that ended within a minute. */
+function stretchesOf({ stages = [] }: PastRun, started: number, end: number): readonly Stretch[] {
+  const found: Stretch[] = [];
+  for (const [at, { stage, at: began }] of stages.entries()) {
+    const from = at === 0 ? started : Date.parse(began);
+    const next = stages[at + 1];
+    const to = next === undefined ? end : Date.parse(next.at);
+    const brief = stage === "waiting" && next !== undefined && to - from < WAIT_WORTH_SHOWING;
+    extend(found, { stage: brief ? next.stage : stage, from, to }, brief);
+  }
+  return found;
+}
 
 /** The run's bars: its wait in the queue where that was long or isn't over, then the run itself. */
 function barsOf(run: PastRun, now: number): readonly Bar[] {
@@ -70,7 +101,24 @@ function barsOf(run: PastRun, now: number): readonly Bar[] {
   if (run.status === "queued" || started === undefined) {
     return waited;
   }
-  return [...waited, { key: run.id, kind: run.status, from: started, to: ended ?? now, run }];
+  const { id, status: kind } = run;
+  const end = ended ?? now;
+  const stretches = stretchesOf(run, started, end);
+  if (stretches.length === 0) {
+    return [...waited, { key: id, kind, from: started, to: end, run }];
+  }
+  return [
+    ...waited,
+    ...stretches.map(({ stage, from, to }, at): Bar => ({
+      key: at === 0 ? id : `${id} ${String(at)}`,
+      // A run that failed while it waited still shows that it failed.
+      kind: stage === "waiting" && !(kind === "failed" && to === end) ? "waiting" : kind,
+      ...(stage === "building" ? { building: true } : {}),
+      from,
+      to,
+      run,
+    })),
+  ];
 }
 
 /** One job's row of the timeline. */
