@@ -172,7 +172,7 @@ describe("DIPPER_TOKEN", () => {
     const { run } = await laptop({ DIPPER_HOST_URL: host.url, DIPPER_TOKEN: "ci-token\n" });
     const answer = await run(["whoami"]);
     expect(answer.code).toBe(1);
-    expect(answer.err).toContain("DIPPER_TOKEN holds a space or a line break");
+    expect(answer.err).toContain("DIPPER_TOKEN holds a line break");
     expect(answer.err).not.toContain("ci-token");
     expect(host.got).toEqual([]);
   });

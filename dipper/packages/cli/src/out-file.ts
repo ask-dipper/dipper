@@ -131,16 +131,21 @@ async function toPath(pieces: Readable, through: Transform, path: string): Promi
 
 /** Sends the pieces to stdout, whose reader, such as head, can stop before the end. */
 async function toStdout(pieces: Readable, through: Transform, stdout: Writable): Promise<void> {
+  // The pieces can fail with an error that looks the same, such as a lost connection.
+  let failure: Error | undefined;
+  const note = (error: Error) => {
+    failure = error;
+  };
+  stdout.once("error", note);
   try {
     await pipeline(pieces, through, stdout, { end: false });
   } catch (error) {
-    if (error instanceof Error && "syscall" in error) {
-      throw new CallError(
-        "invalid_input",
-        `Couldn't write the file to stdout: ${messageOf(error)}`,
-      );
+    if (failure !== undefined) {
+      throw new CallError("invalid_input", `Couldn't write the file to stdout: ${failure.message}`);
     }
     throw error;
+  } finally {
+    stdout.off("error", note);
   }
 }
 
