@@ -29,7 +29,6 @@ const ADMINS_SHOWN = 3;
  */
 export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode {
   const load = useLoad(useCallback(async () => api.session(), [api]));
-  const [saved, setSaved] = useState<Session>();
   const updateSession = useSessionUpdate();
   return (
     <SettingsPanel
@@ -39,10 +38,10 @@ export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode
       <Loaded load={load}>
         {(session) => (
           <Profile
-            session={saved ?? session}
+            session={session}
             api={api}
             onSaved={(next) => {
-              setSaved(next);
+              load.change(() => next);
               updateSession(next);
             }}
           />

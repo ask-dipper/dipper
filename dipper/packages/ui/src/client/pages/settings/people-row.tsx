@@ -60,11 +60,11 @@ function Held({ kind, person, options, change, draw }: HeldProps): ReactNode {
 type NameProps = Pick<PersonRowProps, "person" | "ticked" | "onTick"> & {
   readonly note: string | undefined;
   /** Sends the invite again, where this Dipper sends email and they haven't signed in. */
-  readonly onInvite: (() => void) | undefined;
+  readonly onInvite: ((onSent: () => void) => void) | undefined;
 };
 
 /** Says the person hasn't signed in, with a button to email them again where Dipper sends email. */
-function NotSignedIn({ email, onInvite }: { email: string; onInvite: (() => void) | undefined }) {
+function NotSignedIn({ email, onInvite }: { email: string } & Pick<NameProps, "onInvite">) {
   const [sent, setSent] = useState(false);
   return (
     <span className="flex items-center gap-2 text-caption font-normal text-fg-3">
@@ -73,11 +73,12 @@ function NotSignedIn({ email, onInvite }: { email: string; onInvite: (() => void
         <Button
           size="xs"
           variant="ghost"
-          aria-label={`Send the invite to ${email} again`}
+          aria-label={sent ? `Sent the invite to ${email}` : `Send the invite to ${email} again`}
           disabled={sent}
           onClick={() => {
-            setSent(true);
-            onInvite();
+            onInvite(() => {
+              setSent(true);
+            });
           }}
         >
           {sent ? "Sent" : "Send again"}
@@ -134,8 +135,10 @@ export function PersonRow(props: PersonRowProps): ReactNode {
           onTick={props.onTick}
           onInvite={
             access.invites && !person.support
-              ? () => {
-                  void change(["invite person", email], async (api) => api.invitePerson(email));
+              ? (onSent) => {
+                  void change(["invite person", email], async (api) =>
+                    api.invitePerson(email).then(onSent),
+                  );
                 }
               : undefined
           }

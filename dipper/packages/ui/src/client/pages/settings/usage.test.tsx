@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { AI_SETTINGS, sampleAi, USAGE } from "../../../../stories/sample-ai.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
+import { ApiError } from "../../api.ts";
 import { UsageSection } from "./usage.tsx";
 
 it("sets one person's limit in their row, and gives the focus back", async () => {
@@ -52,4 +53,20 @@ it("calls a cleared limit no limit where everyone has none", async () => {
   fireEvent.change(field, { target: { value: "" } });
   fireEvent.submit(field);
   expect(await screen.findByText("sam@acme.com has no limit now.")).toBeTruthy();
+});
+
+it("stays open on Escape while a limit saves, so a failed save is still said", async () => {
+  const saving = Promise.withResolvers<never>();
+  render(
+    <UsageSection api={{ ...sampleApi(sampleAi()), setUsageLimits: async () => saving.promise }} />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^Limit for maya@acme\.com: \$20/u }));
+  const field = screen.getByLabelText("Limit for maya@acme.com, dollars a month");
+  fireEvent.change(field, { target: { value: "75" } });
+  fireEvent.submit(field);
+  await screen.findByRole("button", { name: "Saving…" });
+  fireEvent.keyDown(field, { key: "Escape" });
+  saving.reject(new ApiError("The limit didn’t save."));
+  expect(await screen.findByText(/The limit didn’t save/u)).toBeTruthy();
+  expect(screen.getByDisplayValue("75")).toBe(field);
 });

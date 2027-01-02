@@ -151,3 +151,62 @@ it("opens a row on primary mouse press even if the list reorders before release"
 
   expect(await screen.findByRole("heading", { name: "Pin to Home" })).toBeDefined();
 });
+
+it("opens a row from the keyboard after a press whose click never came", async () => {
+  const two: InboxItem = { ...one(), id: "two", subject: "Pin to Home", unread: false };
+  const first: InboxItem = { ...one(), unread: false };
+  setup({
+    inboxList: async () =>
+      Promise.resolve({
+        items: [first, two].map((item) => ({ ...item, preview: "" })),
+        unread: 0,
+      }),
+    inboxGet: async (id) => Promise.resolve(id === "two" ? two : first),
+  });
+  const heading = async (name: string) => screen.findByRole("heading", { name });
+  const row = await screen.findByRole("button", { name: /Pin to Home/ });
+  fireEvent.pointerDown(row, { pointerType: "mouse", button: 0 });
+  await heading("Pin to Home");
+  fireEvent.click(screen.getByRole("button", { name: /Orders since Saturday/ }));
+  await heading("Orders since Saturday");
+  // Enter on a button is a click with no pointer and a detail of 0.
+  fireEvent.click(row, { detail: 0 });
+  expect(await heading("Pin to Home")).toBeDefined();
+});
+
+it("still offers to undo the last move when an earlier one is refused", async () => {
+  const items = ["one", "two", "three"].map((id): InboxItem => ({
+    ...one(),
+    id,
+    subject: `Item ${id}`,
+    unread: false,
+  }));
+  const settle: (() => void)[] = [];
+  setup({
+    inboxList: async () =>
+      Promise.resolve({ items: items.map((item) => ({ ...item, preview: "" })), unread: 0 }),
+    inboxGet: async (id) => {
+      const item = items.find((each) => each.id === id);
+      return item === undefined ? Promise.reject(new ApiError("Gone.")) : Promise.resolve(item);
+    },
+    inboxMark: async () =>
+      new Promise((_resolve, reject) => {
+        settle.push(() => {
+          reject(new ApiError("Your session ended."));
+        });
+      }),
+  });
+  for (const [subject, next] of [
+    ["Item one", "Item two"],
+    ["Item two", "Item three"],
+  ] as const) {
+    await screen.findByRole("heading", { name: subject });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await screen.findByRole("heading", { name: next });
+  }
+  act(() => {
+    settle[0]?.();
+  });
+  expect(await screen.findByText("Your session ended.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+});

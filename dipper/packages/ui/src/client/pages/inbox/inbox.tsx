@@ -171,7 +171,8 @@ function useMove(props: PanesProps) {
     (to: InboxMark) => {
       setProblem(undefined);
       mark(to).catch((error: unknown) => {
-        setUndo(undefined);
+        // Another item moved since can still be undone.
+        setUndo((now) => (now?.id === to.id ? undefined : now));
         setProblem(errorMessage(error));
       });
     },

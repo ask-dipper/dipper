@@ -65,7 +65,7 @@ export function LimitField(props: LimitFieldProps): ReactNode {
       className="flex flex-col gap-1.5"
       onSubmit={submit}
       onKeyDown={(event) => {
-        onEscape(done)(event);
+        onEscape(busy ? undefined : done)(event);
       }}
     >
       <span className="flex items-center gap-1.5">
