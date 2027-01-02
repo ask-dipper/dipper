@@ -8,7 +8,7 @@ The session keeps the question from when it is opened, because dlt may send
 its requests from another thread. Open sessions inside ``stoppable``.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -20,7 +20,7 @@ class Stopped(Exception):
 
 
 @contextmanager
-def stoppable(asked: Callable[[], bool]) -> Iterator[None]:
+def stoppable(asked: Callable[[], bool]) -> Generator[None]:
     """Stop the reads started in this block once ``asked`` answers true."""
     held = _asked.set(asked)
     try:

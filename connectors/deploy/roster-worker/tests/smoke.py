@@ -121,7 +121,6 @@ try:
     time.sleep(2)
     # The work stopped, not only its status: one request may be on its way.
     assert pages and max(pages) < canceled + 0.5
-    print(f"last request {max(pages) - canceled:+.2f}s from the cancel")
     lines = [
         e["message"] for e in s.dispatch({"op": "logs", "id": a, "limit": 9})["events"]
     ]
@@ -150,7 +149,7 @@ try:
     write_client('{refresh: daily, at: "07:10"}')
     began = time.monotonic()
     moved = s.dispatch({"op": "reread"})
-    print(f"new time took {time.monotonic() - began:.2f}s")
+    assert time.monotonic() - began < 2
     assert moved["cron"] == "10 7 * * *" and next_start(moved) == "07:10"
     write_client("{refresh: hourly}")
     kept = s.dispatch({"op": "reread"})
