@@ -47,7 +47,6 @@ from dlt.extract.source import DltSource
 from dlt.sources.helpers.requests import Client
 from dlt.sources.helpers.rest_client.auth import BearerTokenAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
-from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.http import retrying_session
@@ -80,6 +79,7 @@ from analytics_ingestion.meta_ads.fields import (
 )
 from analytics_ingestion.meta_ads.graph import (
     MetaApiError,
+    NextPages,
     Row,
     body,
     by_id,
@@ -419,7 +419,7 @@ def windowed_source(
         client = RESTClient(
             base_url=API,
             auth=BearerTokenAuth(token),
-            paginator=JSONLinkPaginator(next_url_path="paging.next"),
+            paginator=NextPages(),
             session=checked(session()),
         )
         response = client.get(account_id, params={"fields": ",".join(ACCOUNT)})

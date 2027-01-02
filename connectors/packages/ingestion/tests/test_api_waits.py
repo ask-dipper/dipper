@@ -12,9 +12,11 @@ import requests
 
 from analytics_ingestion.kit import quota
 from analytics_ingestion.kit.partitioned import stoppable_load
+from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.klaviyo.api import Settings, documents, rest_client
+from analytics_ingestion.klaviyo.audience import AUDIENCE
 from analytics_ingestion.klaviyo.source import KLAVIYO
-from tests.klaviyo_fakes import WINDOW, FakeKlaviyo, environment
+from tests.klaviyo_fakes import WINDOW, FakeKlaviyo, account, environment
 from tests.source_environment import KLAVIYO_KEY
 
 
@@ -92,3 +94,15 @@ def test_replacing_the_key_in_the_same_state_folder_does_not_inherit_a_wait(
     for key in (KLAVIYO_KEY, next_key):
         assert key not in str(path)
         assert key.encode() not in path.read_bytes()
+
+
+def test_a_second_audience_read_waits_out_a_used_up_daily_allowance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = "form-series-reports"
+    api = Limited({"accounts": [[account()]]}, failures={report: [429, 429]})
+    _ = api.install(monkeypatch)
+    for _ in range(2):
+        with pytest.raises(quota.RateLimited):
+            _ = load(AUDIENCE, environment(tmp_path), WINDOW, ["form_daily"])
+    assert api.paths().count(f"/api/{report}") == 1

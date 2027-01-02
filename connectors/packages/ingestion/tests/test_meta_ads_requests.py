@@ -62,3 +62,29 @@ def test_live_requests_retry_meta_transient_errors(
 
     assert report["ad_insights_rows"] == 0
     assert not failures
+
+
+def test_a_next_page_is_asked_for_without_the_token_meta_puts_in_its_link(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    """Meta's links repeat the token, and a failed connection's error and the
+    HTTP debug log both quote the whole URL."""
+    asked: list[str] = []
+
+    def body(request: requests.PreparedRequest) -> str:
+        if edge(request) != "insights":
+            return empty(request)
+        url = str(request.url)
+        asked.append(url)
+        # An empty page can still link the next one.
+        following = f"{url}&access_token=EAAlinked&after=a%3D%3D"
+        paging = {"next": following} if len(asked) == 1 else {}
+        return json.dumps({"data": [], "paging": paging})
+
+    _ = throttled_adapter("graph.facebook.com", body, lambda _: 200)
+
+    _ = windowed.load(
+        META_ADS_INSIGHTS, environment(tmp_path), (START, END), ["ad_insights"]
+    )
+
+    assert asked[1] == f"{asked[0]}&after=a%3D%3D"

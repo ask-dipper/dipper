@@ -20,6 +20,7 @@ from tests.klaviyo_fakes import (
     event,
     fake,
     metric,
+    record,
     rows,
 )
 from tests.source_environment import KLAVIYO_KEY as KEY
@@ -145,3 +146,42 @@ def test_wrong_metric_fails_the_read(
     env = environment(tmp_path, {"api_key": KEY, "included_metric_ids": "M1"})
     with pytest.raises(PipelineStepFailed, match="different metric"):
         _ = load(KLAVIYO, env, WINDOW, ["events"])
+
+
+@pytest.mark.parametrize("opens", [[], [1.0], "none"])
+def test_flow_figures_that_do_not_cover_their_days_never_replace_saved_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opens: object
+) -> None:
+    env = environment(tmp_path)
+    _ = fake(monkeypatch)
+    _ = load(KLAVIYO, env, WINDOW, ["flow_daily"])
+    saved = rows(tmp_path, "select * from raw_klaviyo.flow_daily order by day")
+    days = ["2026-11-10T00:00:00+00:00", "2026-11-11T00:00:00+00:00"]
+    groups = {
+        "flow_id": "F1",
+        "flow_message_id": "FM1",
+        "send_channel": "email",
+    }
+    report = {
+        "date_times": days,
+        "results": [{"groupings": groups, "statistics": {"opens": opens}}],
+    }
+    reports = {"flow-series-reports": report}
+    _ = FakeKlaviyo(PAGES, reports=reports).install(monkeypatch)
+
+    with pytest.raises(PipelineStepFailed, match="opens does not match its days"):
+        _ = load(KLAVIYO, env, WINDOW, ["flow_daily"])
+
+    assert rows(tmp_path, "select * from raw_klaviyo.flow_daily order by day") == saved
+
+
+def test_flow_days_are_never_guessed_without_the_account_time_zone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages: dict[str, list[Page]] = {**PAGES, "accounts": [[record("account", "A")]]}
+    klaviyo = FakeKlaviyo(pages, reports=REPORTS).install(monkeypatch)
+
+    with pytest.raises(PipelineStepFailed, match="time zone"):
+        _ = load(KLAVIYO, environment(tmp_path), WINDOW, ["flow_daily"])
+
+    assert klaviyo.posted() == []

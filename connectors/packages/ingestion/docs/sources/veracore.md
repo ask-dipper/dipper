@@ -212,7 +212,9 @@ them; inventory balances replace only the day's copy.
   so it answers what VeraCore held in each warehouse on a day the daily
   audit or a refresh read it. `backorders_detail`, `inventory` and `offers`
   hold only the last read.
-- **Voided receipts** leave `receipts` when their day is read again.
+- **Voided receipts.** A receipt the report stops listing stays in `receipts`
+  when its day is read again, unless another receipt with the same time is
+  still listed: only the times listed are replaced.
 
 ## How it runs
 

@@ -184,8 +184,10 @@ instants, so a consumer that loads hourly reads an hour of events.
   the account's one metric named Placed Order, looked up only when a table
   that needs it is read. Both allow 2 requests a minute and 225 a day.
   Klaviyo reads report days in the account's time zone, so `flow_daily`
-  reads the account days the window touches, from `/accounts`; rows merge,
-  so rereading a day is harmless.
+  reads the account days the window touches, from `/accounts`, and fails if
+  that names no time zone; rows merge, so rereading a day is harmless. A flow
+  statistic with fewer or more figures than days fails the read rather than
+  putting nulls over saved figures.
 - **Recovery.** A failed read loads nothing; a failed load keeps its
   package, and the next load finishes it first.
 
