@@ -12,8 +12,13 @@ or investors. Check all four dimensions in order and propose concrete edits in t
 - Fix every **error** (out-of-bounds elements, missing datasets, broken `{{dataset.field}}`
   inline metric tokens, missing images) and every **warning** (overflowing text boxes,
   unintended element overlaps, text smaller than 14px, low contrast).
+- Look at each slide with `view.screenshot` and its `slide` id, with `draft: true` for a draft.
 - Check whitespace, alignment, and hierarchy across slides: no slide should look cramped or
   inconsistent with the rest of the deck.
+
+- Read `app.slides.comments.list`. After a change that answers a thread, reply with
+  `app.slides.comments.reply`, saying in a sentence what changed, with `changedElementIds`.
+  If you didn't make the change, say why. Leave resolving the thread to the person.
 
 ## 2. Data & number validation
 

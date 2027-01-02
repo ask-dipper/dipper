@@ -18,6 +18,7 @@ export function plantedWeb(pages: Readonly<Record<string, string>>): WebReader {
       }
       return Promise.resolve({ url, text });
     },
+    picture: async (url) => Promise.reject(new Error(`No picture at ${url}.`)),
   };
 }
 

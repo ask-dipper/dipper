@@ -1,16 +1,20 @@
 // Scaled 1600x900 (16:9) slide canvas with optional direct hand editing (drag, resize, snap guides, inline text).
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
+  logoSize,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   type CommentAnchor,
+  type DeckVisitor,
   type Slide,
   type SlideBox,
   type SlideCheckIssue,
   type SlideCommentThread,
   type SlideElement,
+  type SlideLogo,
 } from "@dipper/core/browser";
 import {
+  fontFamilyValue,
   boxPositionOf,
   inLayerOrder,
   slideBgOf,
@@ -19,7 +23,8 @@ import {
   type SlideRenderContext,
 } from "./slide-elements.tsx";
 import { CommentOverlay } from "./comment-overlay.tsx";
-import { limitPulledEdges, movedBox } from "./deck-ops.ts";
+import { VisitorFrames } from "./presence.tsx";
+import { limitPulledEdges, movedBox, type ElementPatch } from "./deck-ops.ts";
 import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
 
 interface SlideCanvasProps {
@@ -33,12 +38,13 @@ interface SlideCanvasProps {
   readonly showQaBadges?: boolean | undefined;
   readonly commentMode?: boolean | undefined;
   readonly comments?: readonly SlideCommentThread[] | undefined;
+  /** Who else has the deck open, to frame what each has selected. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
   readonly activeCommentId?: string | null | undefined;
   readonly onSelectComment?: ((id: string) => void) | undefined;
   readonly onPinComment?: ((anchor: CommentAnchor) => void) | undefined;
   readonly onSelect?: ((elementId: string | null) => void) | undefined;
-  readonly onUpdateElement?:
-    ((elementId: string, patch: Partial<SlideElement>) => void) | undefined;
+  readonly onUpdateElement?: ((elementId: string, patch: ElementPatch) => void) | undefined;
   readonly className?: string | undefined;
 }
 
@@ -118,7 +124,7 @@ function useElementDrag(
   drag: DragState | null,
   elements: readonly SlideElement[],
   scale: number,
-  onUpdateElement: ((elementId: string, patch: Partial<SlideElement>) => void) | undefined,
+  onUpdateElement: ((elementId: string, patch: ElementPatch) => void) | undefined,
   onGuides: (guides: readonly GuideLine[]) => void,
   onEnd: () => void,
 ): void {
@@ -225,7 +231,31 @@ function CanvasElement(props: {
   );
 }
 
-/** The deck's footer and the slide's number, which every slide shows. */
+/** The theme's logo, when it is in the corner. */
+function Logo({
+  context: { theme, images },
+  corner,
+}: {
+  readonly context: SlideRenderContext;
+  readonly corner: SlideLogo["corner"];
+}): ReactNode {
+  const logo = theme?.logo;
+  const picture = logo === undefined ? undefined : images.get(logo.asset);
+  if (logo?.corner !== corner || picture === undefined) {
+    return null;
+  }
+  const { h, w } = logoSize(logo.size);
+  return (
+    <img
+      src={picture.dataUrl}
+      alt="Logo"
+      className="shrink-0 object-contain"
+      style={{ height: `${String(h)}px`, maxWidth: `${String(w)}px` }}
+    />
+  );
+}
+
+/** What every slide shows around its own elements: the logo, the footer and the slide's number. */
 export function SlideFooter({
   context,
   slideIndex,
@@ -235,26 +265,32 @@ export function SlideFooter({
   readonly slideIndex: number;
   readonly slideCount: number;
 }): ReactNode {
-  const theme = context.theme;
+  const { theme } = context;
   if (theme === undefined) {
     return null;
   }
-  const showNumbers = theme.showSlideNumbers === true;
-  if (theme.footer === undefined && !showNumbers) {
-    return null;
-  }
+  const row = "pointer-events-none absolute right-20 left-20 flex items-center gap-6 text-caption";
   return (
-    <div
-      className="pointer-events-none absolute right-20 bottom-6 left-20 flex items-center justify-between text-caption"
-      style={{ color: themePalette(theme).muted }}
-    >
-      <span>{theme.footer}</span>
-      {showNumbers ? (
-        <span className="tabular-nums">
-          {String(slideIndex + 1)} / {String(slideCount)}
-        </span>
-      ) : null}
-    </div>
+    <>
+      <div className={`${row} top-6 justify-between`}>
+        <Logo context={context} corner="top_left" />
+        <span />
+        <Logo context={context} corner="top_right" />
+      </div>
+      <div
+        className={`${row} bottom-6`}
+        style={{ color: themePalette(theme).muted, fontFamily: fontFamilyValue(theme.bodyFont) }}
+      >
+        <Logo context={context} corner="bottom_left" />
+        <span className="flex-1">{theme.footer}</span>
+        {theme.showSlideNumbers === true ? (
+          <span className="tabular-nums">
+            {String(slideIndex + 1)} / {String(slideCount)}
+          </span>
+        ) : null}
+        <Logo context={context} corner="bottom_right" />
+      </div>
+    </>
   );
 }
 
@@ -448,6 +484,7 @@ export function SlideCanvas(props: SlideCanvasProps): ReactNode {
         />
         <SnapGuides guides={ix.guides} />
         <SlideFooter context={context} slideIndex={slideIndex} slideCount={slideCount} />
+        <VisitorFrames slide={slide} visitors={props.visitors ?? []} />
         {maybeCommentOverlay(props, scale)}
       </div>
     </div>

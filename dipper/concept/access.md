@@ -105,9 +105,11 @@ A scope is named in `access.yaml`, under people's and groups' `scopes` and in it
 
   When a person is in several groups, Cube grants every Cube member that any of their groups allows. Cube views skip the member rules of the cubes they include, so each view needs its own policy.
 
-- **Apps.** Each app has a visibility, set by editors from its settings menu. A hub has none: it shows to anyone who can open one of its apps ([hubs](apps.md#hubs)).
+- **Apps.** Each app has a visibility, and can name people too, both set by editors under **Share…** in its settings menu. A hub has none: it shows to anyone who can open one of its apps ([hubs](apps.md#hubs)).
   - **Restricted** (the default): only the groups it names, plus admins. It names groups only: `app.set` refuses a scope, and a scope a person holds never opens an app, even where an old file names one. A new app names no groups, so only its owner, the person who created it ([apps](apps.md#app-file)), and admins see it until it's shared. The owner keeps access after it's shared.
   - **Workspace:** everyone who can sign in. This is for apps with nothing sensitive in them.
+
+  - **People by name** ([below](#sharing-with-one-person)), beside either.
 
   ```yaml
   # apps/planner/app.yaml (excerpt)
@@ -115,11 +117,26 @@ A scope is named in `access.yaml`, under people's and groups' `scopes` and in it
 
   # apps/daily-pulse/app.yaml (excerpt)
   access: { visibility: workspace }
+
+  # apps/board-deck/app.yaml (excerpt)
+  access: { visibility: restricted, people: [{ email: sam@acme.com, can: edit }] }
   ```
 
   A hub hides tabs for apps the person can't see. A component whose dataset uses a Cube member the person can't query shows "Restricted" instead of failing the whole app.
 
 Policies are written by developers in the Cube model and by editors in app files. Dipper writes a cube's policy itself when a metric or a cube is added from it ([metrics](metrics.md#adding-a-cube)). [Cube conventions](../docs/cube-conventions.md#access) says what a Cube model and its configuration must provide. `dipper validate` rejects an app whose `access` is wider than what its datasets allow, so an app can't be shared with a group that would see "Restricted" boxes whatever scopes its people hold. A Workspace app may use only Cube members the `everyone` group can query, or ones a scope shows. A Cube member that only a scope shows never stops sharing: the app is shared, the people who lack the scope see "Restricted" in its place, and `app.set` says so.
+
+### Sharing with one person
+
+An app of any kind can be shared with a person in `access.yaml` by name, at one of three levels. The highest level a person has counts, whether it comes from their groups or their name.
+
+- **View:** opens the app. Someone who only has this can't comment, and an editor who only has this can't edit.
+- **Comment:** comments on it too, where the app takes comments, which only slide decks do today.
+- **Edit:** changes its draft and publishes it too, whatever their role. This is the one place sharing gives more than a role does, and it reaches that app alone. A viewer still can't make an app, or rename, share, archive, or delete this one, so they can't pass it on. A lock stops them as it stops editors. A notebook still takes the developer role or the `warehouse` scope to edit.
+
+Sharing never changes what data a person sees: their own groups and scopes decide that, and `app.set` says which metrics and dimensions they will see as "Restricted". A custom app with shared tables can't be shared with someone who can't see everything it reads, as with a group. Taking a person off `access.yaml` takes their name off every app, so the next person at that address gets nothing.
+
+Editors and admins see the emails in `access.yaml`, to pick whom to share with.
 
 ## Where people use Dipper
 

@@ -139,6 +139,8 @@ function checkTokenRefs(
   });
 }
 
+const isLinked = (src: string | undefined): boolean => /^https?:/iu.test(src ?? "");
+
 function checkElement(
   slideId: string,
   element: SlideElement,
@@ -168,6 +170,15 @@ function checkElement(
       severity: "error",
       code: "missing_image",
       message: `Image "${element.id}" needs either an asset ID or a src URL.`,
+    });
+  }
+  if (element.kind === "image" && element.asset === undefined && isLinked(element.src)) {
+    issues.push({
+      slideId,
+      elementId: element.id,
+      severity: "warning",
+      code: "missing_image",
+      message: `Image "${element.id}" links to a picture on the web, so it is blank in screenshots and downloaded files. Copy it into the deck with app.slides.images.fetch and set asset in place of src.`,
     });
   }
   return issues;

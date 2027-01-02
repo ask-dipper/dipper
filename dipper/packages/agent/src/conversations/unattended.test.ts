@@ -29,6 +29,7 @@ const describes = (name: string) => calls("command.describe", { name });
 
 const page: WebReader = {
   read: async (url) => Promise.resolve({ url, text: "Prices went up." }),
+  picture: async () => Promise.reject(new Error("No pictures here.")),
 };
 
 /** Maya's weekly routine, over an agent that answers with these. */

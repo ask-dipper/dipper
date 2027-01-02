@@ -142,6 +142,8 @@ describe("CustomAppPage", () => {
           updatedAt: "2026-11-18T14:00:00.000Z",
           can: {
             edit: true,
+            comment: true,
+            settings: true,
             setVisibility: true,
             setOwner: false,
             lock: true,

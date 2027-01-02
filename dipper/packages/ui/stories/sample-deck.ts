@@ -589,10 +589,18 @@ export const SAMPLE_COMMENTS: readonly SlideCommentThread[] = [
     messages: [
       {
         id: "m1",
-        author: "Maya Chen",
+        author: "maya.chen@acme.com",
         role: "person",
         text: "Switch this to a grouped bar chart so Paid Social stands out beside Email and Organic.",
         at: "2026-10-31T16:10:00Z",
+      },
+      {
+        id: "m1_dipper",
+        author: "maya.chen@acme.com",
+        role: "dipper",
+        text: "Changed it to grouped bars, one for each channel.",
+        at: "2026-10-31T16:12:00Z",
+        changedElementIds: ["s3_chart"],
       },
     ],
   },
@@ -611,7 +619,7 @@ export const SAMPLE_COMMENTS: readonly SlideCommentThread[] = [
     messages: [
       {
         id: "m2",
-        author: "Priya Nair",
+        author: "priya.nair@acme.com",
         role: "person",
         text: "Tighten the bullets in this callout box so they're shorter to scan during the meeting.",
         at: "2026-10-31T16:14:00Z",
@@ -627,7 +635,7 @@ export const SAMPLE_COMMENTS: readonly SlideCommentThread[] = [
     messages: [
       {
         id: "m3",
-        author: "Sam Rivera",
+        author: "sam.rivera@acme.com",
         role: "person",
         text: "Love the live headline numbers — let's freeze right before the board call.",
         at: "2026-10-31T16:20:00Z",

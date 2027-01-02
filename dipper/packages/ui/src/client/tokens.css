@@ -284,8 +284,24 @@
   --theme-accent-tint: var(--theme-accent-graphite-tint);
 }
 
-/* Everything below derives from the tokens above, so one theme change carries through. */
 :root {
+  /* The series colors of Bklit's charts. theme.get's series colors (--chart-1 to --chart-8 and
+     --chart-other) are set on an app's root element and replace the ones here. */
+  --chart-1: var(--theme-series-1);
+  --chart-2: var(--theme-series-2);
+  --chart-3: var(--theme-series-3);
+  --chart-4: var(--theme-series-4);
+  --chart-5: var(--theme-series-5);
+  --chart-6: var(--theme-series-6);
+  --chart-7: var(--theme-series-7);
+  --chart-8: var(--theme-series-8);
+  --chart-other: var(--theme-series-other);
+}
+
+/* Everything below derives from the tokens above, so one theme change carries through. A slide
+   deck's theme sets its own tokens on its components, where these have to resolve again. */
+:root,
+[data-slide-theme] {
   /* What the vendored shadcn components read. */
   --radius: var(--theme-radius-control);
   --background: var(--theme-page);
@@ -309,17 +325,7 @@
   --input: var(--theme-border);
   --ring: var(--theme-accent);
 
-  /* What the vendored Bklit charts read. theme.get's series colors (--chart-1 to --chart-8 and
-     --chart-other) are set on an app's root element and replace the ones here. */
-  --chart-1: var(--theme-series-1);
-  --chart-2: var(--theme-series-2);
-  --chart-3: var(--theme-series-3);
-  --chart-4: var(--theme-series-4);
-  --chart-5: var(--theme-series-5);
-  --chart-6: var(--theme-series-6);
-  --chart-7: var(--theme-series-7);
-  --chart-8: var(--theme-series-8);
-  --chart-other: var(--theme-series-other);
+  /* What the vendored Bklit charts read. */
   --chart-line-primary: var(--chart-1);
   --chart-line-secondary: var(--theme-prior);
   --chart-background: var(--theme-card);
@@ -461,6 +467,7 @@
 }
 
 :root,
+[data-slide-theme],
 [data-sky] {
   --chart-foreground-muted: var(--theme-text-3);
   --chart-label: var(--theme-text-3);

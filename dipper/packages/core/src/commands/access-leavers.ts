@@ -5,8 +5,7 @@ import { stat } from "node:fs/promises";
 import { accessLacks } from "../access/file.ts";
 import { groupFiles } from "../access/group-files.ts";
 import { formerKey, personKey } from "../access/person.ts";
-import { ownerOf } from "../apps/drafts/retire.ts";
-import { editYaml } from "../apps/edit.ts";
+import { disowned } from "../apps/drafts/retire.ts";
 import type { Context } from "../command.ts";
 import type { Connections } from "../connections/service.ts";
 import { CommandError, ifMissing } from "../errors.ts";
@@ -96,7 +95,7 @@ async function forgetConnections(context: Context, people: ReadonlySet<string>):
   );
 }
 
-/** App files whose `owner` matches any of `emails`, rewritten without `owner`. */
+/** App files that any of `emails` own or are shared with by name, rewritten without them. */
 export async function clearAppOwners(
   repoDir: string,
   emails: ReadonlySet<string>,
@@ -108,11 +107,7 @@ export async function clearAppOwners(
   const apps = (await groupFiles(repoDir)).filter(({ kind }) => kind === "app");
   const changes: RepoChange[] = [];
   for (const { file, text } of apps) {
-    const owner = ownerOf(text);
-    if (owner === undefined || !keys.has(personKey(owner))) {
-      continue;
-    }
-    const next = editYaml(text, [{ key: "owner" }]);
+    const next = [...keys].reduce(disowned, text);
     if (next !== text) {
       changes.push({ file, text: next });
     }

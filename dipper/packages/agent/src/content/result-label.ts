@@ -48,12 +48,15 @@ function attribute(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 }
 
+/** The commands that open an address the AI model gives. */
+const OPENS_URL: ReadonlySet<string> = new Set(["web.read", "app.slides.images.fetch"]);
+
 /**
- * The URL a web.read call asks for, as the AI model wrote it, or undefined for any other call. It
+ * The URL such a call asks for, as the AI model wrote it, or undefined for any other call. It
  * isn't parsed: the label shows the text as given, and web-hosts.ts parses it for the host.
  */
-export function webReadUrl(call: Call): string | undefined {
-  const url = sourceOf(call) === "web.read" ? fieldsOf(inputOf(call)).get("url") : undefined;
+export function openedUrl(call: Call): string | undefined {
+  const url = OPENS_URL.has(sourceOf(call)) ? fieldsOf(inputOf(call)).get("url") : undefined;
   return typeof url === "string" ? url : undefined;
 }
 
@@ -67,7 +70,7 @@ export function labeled(
   result: ToolExecutionResult,
 ): ToolExecutionResult {
   const source = sourceOf(call);
-  const url = webReadUrl(call);
+  const url = openedUrl(call);
   const named = tableKindOf(source) !== undefined && result.isError !== true;
   return {
     ...result,
@@ -87,7 +90,7 @@ export function labeledText(command: string, text: string): string {
   return textBlocks(labeledOutput({ source: command }, [{ type: "text", text }])).join("\n");
 }
 
-/** What a `<tool-result>` label says: its source, and a web.read's URL or a table's name. */
+/** What a `<tool-result>` label says: its source, the URL it opened, or a table's name. */
 interface Label {
   readonly source: string;
   readonly url?: string;

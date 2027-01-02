@@ -21,15 +21,27 @@ quality pass before presenting.
    shared `inputs` (such as a date range) via `app.edit`.
 3. **Outline action titles.** Every slide title should state the takeaway ("Paid social
    drove 68% of the October revenue lift"), not just a topic label ("Revenue by channel").
-4. **Build slides on the 1600×900 canvas.** Start from built-in layouts (`title`,
+   When a fact isn't in the data or what the person gave you, ask for it, or leave a placeholder
+   anyone would notice, such as `[Q4 target: $__M]`. Never make one up. List every placeholder
+   and assumption in your reply.
+4. **Use the company's look.** A new deck starts in the company's default theme. Call
+   `app.slides.brand.get` before the first slide, and prefer the company's layouts from
+   `app.slides.layouts`. When it has themes but no `defaultTheme`, apply its theme with
+   `slide.theme.set`, asking which one when there are several. Keep the theme's logo and
+   fonts, and leave the logo's corner clear.
+5. **Build slides on the 1600×900 canvas.** Start from built-in layouts (`title`,
    `executive_summary`, `big_number`, `chart_takeaway`, `two_column`, `metric_grid`,
    `table_commentary`, `callout`, `section`, `blank`) using `slide.add` or
    `slide.apply_layout`, then place or adjust typed elements (`text`, `component`,
    `shape`, `image`) freely with `slide.element.add` and `slide.element.update`.
-5. **Keep slides crisp and scannable.** Leave generous margins (at least 72px), keep body
+   For a photo on the web, copy it in with `app.slides.images.fetch` and name the id it returns
+   as `asset`. Never link to it with `src`: it would be blank in screenshots and downloads.
+6. **Keep slides crisp and scannable.** Leave generous margins (at least 72px), keep body
    text at 18–24px, never pack more than one primary chart and three short bullets per
    slide, and write concise speaker notes for each slide.
-6. **Fix what the check finds.** Each draft edit returns the deck's problems as `slides`; or
+7. **Fix what the check finds.** Each draft edit returns the deck's problems as `slides`; or
    call `app.check` with `draft: true`. Fix every error (out of bounds, missing dataset/image)
-   and warning (text overflow, element overlap, small text, low contrast) before presenting
-   the draft link to the person.
+   and warning (text overflow, element overlap, small text, low contrast).
+8. **Look at every slide.** The check can't judge balance or a chart's shape, so call
+   `view.screenshot` with `draft: true` and a `slide` id, and fix what looks cramped, empty
+   or uneven before giving the person the draft link.

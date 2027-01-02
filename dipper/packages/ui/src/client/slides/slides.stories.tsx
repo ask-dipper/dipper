@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
-  createSlideFromLayout,
+  createSlideFromWorkspaceLayout,
   SLIDE_LAYOUTS,
+  type DeckVisitor,
   type SlideCommentThread,
   type Slides,
   type ThemeResult,
@@ -18,6 +19,7 @@ import {
   SAMPLE_IMAGES,
   sampleDeckApp,
 } from "../../../stories/sample-deck.ts";
+import { ACME_BRAND, BRAND_IMAGES, BRANDED_DECK } from "../../../stories/sample-brand.ts";
 import { SamplePage } from "../../../stories/sample-page.tsx";
 import { storyTheme } from "../../../stories/theme.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -33,12 +35,17 @@ const meta: Meta<typeof SlidesPage> = {
 export default meta;
 type Story = StoryObj<typeof SlidesPage>;
 
+const at = "2026-10-31T17:00:00Z";
+const MAYA_SAYS = { author: "maya.chen@acme.com", role: "person", at } as const;
+
 /** Comments kept on the page, all written by Maya. */
 function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments {
   const [threads, setThreads] = useState(initial);
-  const at = "2026-10-31T17:00:00Z";
-  const message = (id: string, text: string) =>
-    ({ id, author: "maya.chen@acme.com", role: "person", text, at }) as const;
+  const [unread, setUnread] = useState<readonly string[]>(["c3"]);
+  const mine = threads.flatMap(({ messages }) =>
+    messages.filter(({ author }) => author === "maya.chen@acme.com").map(({ id }) => id),
+  );
+  const message = (id: string, text: string) => ({ ...MAYA_SAYS, id, text });
   const save = async (next: readonly SlideCommentThread[]) => {
     setThreads(next);
     return Promise.resolve(next);
@@ -49,6 +56,10 @@ function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments 
   ) => save(threads.map((each) => (each.id === id ? { ...each, ...patch(each) } : each)));
   return {
     threads,
+    unread,
+    editable: mine,
+    deletable: mine,
+    canComment: true,
     add: async (anchor, text, aimedAtDipper) => {
       const id = `new_${String(threads.length)}`;
       return save([
@@ -69,6 +80,23 @@ function useStoryComments(initial: readonly SlideCommentThread[]): DeckComments 
         messages: [...messages, message(`${id}_${String(messages.length)}`, text)],
       })),
     resolve: async (id, resolved) => change(id, () => ({ status: resolved ? "resolved" : "open" })),
+    edit: async (id, edited, text) =>
+      change(id, ({ messages }) => ({
+        messages: messages.map((each) =>
+          each.id === edited ? { ...each, text, editedAt: at } : each,
+        ),
+      })),
+    remove: async (id, removed) =>
+      save(
+        threads.flatMap((each) => {
+          const messages = each.messages.filter((said) => said.id !== removed);
+          return each.id === id && messages.length === 0 ? [] : [{ ...each, messages }];
+        }),
+      ),
+    see: (id) => {
+      setUnread((now) => now.filter((each) => each !== id));
+    },
+    people: async () => Promise.resolve(["maya.chen@acme.com", "sam.rivera@acme.com"]),
   };
 }
 
@@ -85,15 +113,31 @@ const STORY_API: AppApi = fakeApi({
 
 interface StoryDeckProps extends Pick<
   SlidesPageProps,
-  "editable" | "initialSlideId" | "initialCommentsOpen" | "initialBrandOpen" | "initialShowQa"
+  | "editable"
+  | "initialSlideId"
+  | "initialCommentsOpen"
+  | "initialBrandOpen"
+  | "initialShowQa"
+  | "initialBrandLibrary"
+  | "onAddBrandFile"
 > {
   readonly deck: Slides;
   readonly title: string;
   readonly look: ThemeResult;
   readonly threads?: readonly SlideCommentThread[];
+  readonly visitors?: readonly DeckVisitor[];
+  readonly images?: SlidesPageProps["images"];
 }
 
-function StoryDeck({ deck, title, look, threads = [], ...props }: StoryDeckProps): ReactNode {
+function StoryDeck({
+  deck,
+  title,
+  look,
+  threads = [],
+  visitors,
+  images = SAMPLE_IMAGES,
+  ...props
+}: StoryDeckProps): ReactNode {
   const comments = useStoryComments(threads);
   const app = useMemo(() => sampleDeckApp("october-review", title, deck), [deck, title]);
   const { inputs, change } = useInputs(app, "monday", {});
@@ -106,11 +150,12 @@ function StoryDeck({ deck, title, look, threads = [], ...props }: StoryDeckProps
         api={STORY_API}
         inputs={inputs}
         onChangeInput={change}
-        images={SAMPLE_IMAGES}
+        images={images}
         theme={look}
         weekStart="monday"
         timezone="America/New_York"
         comments={comments}
+        visitors={visitors}
         onSendToDipper={() => undefined}
       />
     </div>
@@ -140,6 +185,10 @@ export const SpatialCommentsReview: Story = {
       deck={ACME_REVIEW_DECK}
       look={storyTheme(globals)}
       threads={SAMPLE_COMMENTS}
+      visitors={[
+        { email: "sam.rivera@acme.com", slide: "s3", element: "s3_chart" },
+        { email: "priya.nair@acme.com", slide: "s1" },
+      ]}
       initialSlideId="s3"
       initialCommentsOpen
       editable
@@ -152,7 +201,10 @@ export const BrandThemesAndLayouts: Story = {
   render: (_args, { globals }) => (
     <StoryDeck
       title={TITLE}
-      deck={ACME_REVIEW_DECK}
+      deck={BRANDED_DECK}
+      images={BRAND_IMAGES}
+      initialBrandLibrary={ACME_BRAND}
+      onAddBrandFile={async (file) => Promise.resolve({ ...file, id: "brand-logo" })}
       look={storyTheme(globals)}
       initialBrandOpen
       editable
@@ -212,7 +264,7 @@ export const LayoutPresets: Story = {
           </div>
           <SamplePage>
             <SlideCanvas
-              slide={createSlideFromLayout(`preset_${String(index)}`, layout.name)}
+              slide={createSlideFromWorkspaceLayout(`preset_${String(index)}`, layout.name)}
               slideIndex={index}
               slideCount={SLIDE_LAYOUTS.length}
               context={{ images: SAMPLE_IMAGES }}

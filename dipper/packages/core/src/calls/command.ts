@@ -91,6 +91,12 @@ export interface CommandSpec<
    */
   readonly orWarehouse?: true;
   /**
+   * True for a command anyone may call on an app shared with them by name to edit, whatever their
+   * role (concept/access.md#sharing-with-one-person). Its run must check the app itself, with
+   * mustEdit, since the role stops nobody.
+   */
+  readonly orAppEdit?: true;
+  /**
    * True for a write that changes only a draft, of an app, a hub, or a new metric, which the
    * person reviews before publishing, so the in-app agent runs it without asking (concept/agent-runtime.md, "Writes go
    * to drafts").
@@ -155,15 +161,20 @@ function failureOf({ code, message, plain }: CommandError): Failure {
 }
 
 /** What decides who may run a command. */
-type Gate = Pick<Command, "role" | "support" | "admin" | "orSupport" | "orAdmin" | "orWarehouse">;
+type Gate = Pick<
+  Command,
+  "role" | "support" | "admin" | "orSupport" | "orAdmin" | "orWarehouse" | "orAppEdit"
+>;
 
 /**
  * Whether the person's role is high enough, or they are a support account, an admin, or someone
- * with the warehouse scope and the command lets those in.
+ * with the warehouse scope and the command lets those in. A command on an app shared by name lets
+ * everyone in, and its run checks the app.
  */
 function hasRoleFor(person: Person, command: Gate): boolean {
   return (
     hasRole(person, command.role) ||
+    command.orAppEdit === true ||
     (command.orSupport === true && person.support) ||
     (command.orAdmin === true && person.admin) ||
     (command.orWarehouse === true && readsWarehouse(person))

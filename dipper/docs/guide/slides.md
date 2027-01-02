@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.slides.layouts, app.check, draft.publish]
+commands: [app.create, app.edit, app.slides.layouts, app.check, draft.publish, app.slides.images.fetch, view.screenshot]
 ---
 
 # Build a slide deck
@@ -74,10 +74,10 @@ Every element has an `id`, a `kind` and a place on the canvas, `at: { x, y, w, h
 
 | Kind | What it takes |
 |---|---|
-| `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
+| `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `font`, `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
 | `component` | `component`: a chart, table or KPI as `component.add` takes it on a dashboard, without `id` and `at`. Its `type` is `kpi`, `line`, `bar`, `stacked_bar`, `area`, `stacked_area`, `combo`, `scatter` or `table`, and it reads one of the deck's datasets |
 | `shape` | `shape` (`rect`, `rounded`, `pill`, `divider`, `line`, `arrow`), `fill`, `stroke`, `label` |
-| `image` | `asset` (a picture added to the deck on its page) or `src` (an HTTPS address), `alt`, `fit` (`contain`, `cover`) |
+| `image` | `asset` (the id of a picture in the deck, which `app.slides.images.fetch` copies there from a web address) or `src` (an HTTPS address, blank in screenshots and downloaded files), `alt`, `fit` (`contain`, `cover`) |
 
 Name a column as the dataset returns it, with its cube: `orders.net_revenue`, not `net_revenue`. To put a live number in a sentence, write the dataset and then the column in `content`, as in `{{headline.orders.net_revenue}}`. It reads the first row.
 
@@ -89,13 +89,17 @@ Run `app.check` on the draft. `slides` lists what looks wrong:
 { "command": "app.check", "input": { "app": "october-review", "draft": true } }
 ```
 
-Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so open the draft to see that each number shows. When the person is ready, publish with `draft.publish`.
+Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so picture each slide with `view.screenshot` (`draft: true` and the `slide` id) to see that each number shows. When the person is ready, publish with `draft.publish`.
 
 ## What people do on the deck's page
 
 These are done on the page, not in chat, so tell the person where to find them:
 
 - **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
+- **Change a font:** select a text and pick one from the font menu. The company's own fonts come first, and any Google font can be named at the end of the list. **Theme font** goes back to the deck's own.
 - **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
+- **Set the brand:** choose **Brand and layouts** on the toolbar to change the deck's colors, chart colors, fonts, logo and footer. An SVG logo shows in current versions of PowerPoint, and may be blank in Keynote, Google Slides and file previews: use a PNG for those. Admins can save them as a company theme, add company fonts, and choose **Use for new decks** in a theme's menu.
+- **Comment:** choose the comment button on the toolbar, then click or drag on the slide. Type `@` to name a coworker, which puts the comment in their Inbox. **Send to Dipper** on a thread asks Dipper to make the change, and it answers in the thread.
+- **See who else is here:** their initials show on the toolbar and on the slide they are on.
 - **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
 - **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.

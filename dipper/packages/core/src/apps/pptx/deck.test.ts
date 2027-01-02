@@ -133,6 +133,12 @@ it("draws a line as thin as the page does, and keeps a shape's transparency", ()
   );
 });
 
+it("writes a text in the font of its own", () => {
+  const words = { id: "say", kind: "text", at, content: "Hello" } as const;
+  expect(fileOf([{ ...words, font: "Georgia" }])).toContain('<a:latin typeface="Georgia"/>');
+  expect(fileOf([words])).not.toContain("Georgia");
+});
+
 it("writes a KPI's value, a table and an axis in the deck's number font, when it names one", () => {
   const kpi: SlideComponent = { type: "kpi", dataset: "orders", field: "orders.count" };
   const table: SlideComponent = { type: "table", dataset: "orders" };

@@ -29,6 +29,7 @@ export const RemoteCommand = Type.Object({
   orAdmin: Type.Optional(Type.Boolean()),
   orSupport: Type.Optional(Type.Boolean()),
   orWarehouse: Type.Optional(Type.Boolean()),
+  orAppEdit: Type.Optional(Type.Boolean()),
   starts: Type.Optional(Type.Literal("run")),
   example: Type.Optional(Type.Unknown()),
   input: Type.Optional(Type.Unknown()),

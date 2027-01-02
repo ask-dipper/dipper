@@ -1,7 +1,7 @@
-import type { App } from "@dipper/contracts";
+import { SLIDE_HEIGHT, type App } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import type { RenderTarget } from "./render.ts";
+import { MAX_SCREENSHOT_HEIGHT, type RenderTarget } from "./render.ts";
 import { FILE_ROWS } from "./render-limits.ts";
 import { placedComponents } from "./tree.ts";
 import { inputsToSearch } from "./url.ts";
@@ -10,6 +10,28 @@ import { inputsToSearch } from "./url.ts";
 export function checkPlaced(app: App, component: string): void {
   if (!placedComponents(app).some((placed) => placed.component.id === component)) {
     throw new CommandError("not_found", `App ${app.id} has no component ${component}.`);
+  }
+}
+
+/** Throws when the app isn't a deck, and not_found when the deck has no slide with the id. */
+export function checkSlide(app: App, slide: string): void {
+  if (app.slides === undefined) {
+    throw new CommandError("invalid_input", `App ${app.id} is not a slide deck.`);
+  }
+  if (!app.slides.slides.some((item) => item.id === slide)) {
+    throw new CommandError("not_found", `Slide deck ${app.id} has no slide ${slide}.`);
+  }
+}
+
+/** Refuses a picture of a whole deck taller than an AI model reads, before a browser draws it. */
+export function checkDeckFits(app: App): void {
+  const shown = (app.slides?.slides ?? []).filter((slide) => slide.hidden !== true);
+  const most = Math.floor(MAX_SCREENSHOT_HEIGHT / SLIDE_HEIGHT);
+  if (shown.length > most) {
+    throw new CommandError(
+      "invalid_input",
+      `The deck shows ${String(shown.length)} slides, and one picture holds ${String(most)}. Picture one at a time with slide: ${shown.map(({ id }) => id).join(", ")}.`,
+    );
   }
 }
 

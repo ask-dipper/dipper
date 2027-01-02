@@ -3,6 +3,7 @@ import type {
   App,
   DatasetResult,
   DraftView,
+  SlideComments,
   SlideCommentThread,
   Slides,
   WorkspaceSlideLibrary,
@@ -52,9 +53,19 @@ const TOTALS: DatasetResult = {
   note: null,
 };
 /** What every deck's page reads besides its draft. */
+const commentsOf = (threads: SlideCommentThread[], more: Partial<SlideComments> = {}) => ({
+  threads,
+  unread: [],
+  editable: [],
+  deletable: [],
+  canComment: true,
+  ...more,
+});
+
 const READS = {
   runDataset: async () => Promise.resolve(TOTALS),
-  listSlideComments: async () => Promise.resolve([]),
+  listSlideComments: async () => Promise.resolve(commentsOf([])),
+  hereOnSlide: async () => Promise.resolve({ ...commentsOf([]), people: [] }),
   getSlideBrand: async () => Promise.resolve({ version: 1 as const, themes: [], layouts: [] }),
 };
 
@@ -149,7 +160,8 @@ it("keeps a reply that wasn't saved, and names who wrote each comment", async ()
       editable
       api={fakeApi({
         ...READS,
-        listSlideComments: async () => Promise.resolve([thread]),
+        listSlideComments: async () => Promise.resolve(commentsOf([thread])),
+        hereOnSlide: async () => Promise.resolve({ ...commentsOf([thread]), people: [] }),
         replyToSlideComment,
       })}
     />,

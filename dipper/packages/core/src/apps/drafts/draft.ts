@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { fileStore, type Report } from "../../drafts/file.ts";
 import {
@@ -351,9 +350,6 @@ async function draftToRead(
   context: Context,
   id: string,
 ): Promise<{ readonly app: App; readonly files: CodeFiles }> {
-  if (!hasRole(context.person, "editor")) {
-    throw new CommandError("forbidden", "Only editors can read an app's draft.");
-  }
   const opened = await openAppDraft(context, id, { change: false });
   const { app, files, problems } = draftState(draftIn(opened), opened, context.weekStart);
   if (app === undefined) {

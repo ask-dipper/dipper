@@ -2,6 +2,7 @@
 // Members must exist, the app's `access` must be no wider than its members allow, and weekly
 // buckets need the client's custom week, as buckets of minutes need theirs (concept/access.md,
 // concept/datasets.md#dates).
+import { personKey } from "../access/person.ts";
 import { accessNames, policyNamesOf, type AccessNames } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -213,6 +214,8 @@ interface Sharing {
   readonly members: (groups: readonly string[]) => Promise<Members>;
   readonly scopes?: readonly string[];
   readonly carried?: ReadonlyMap<string, readonly string[]>;
+  /** Every name Cube gets for each person, by their email's key. */
+  readonly held?: ReadonlyMap<string, readonly string[]>;
 }
 
 /** What a group the app is shared with can't see of the members the app uses. */
@@ -242,6 +245,24 @@ async function hiddenFrom(app: App, sharing: Sharing): Promise<Hidden[]> {
   return hidden;
 }
 
+/**
+ * What each person the app names can't see of it. Nobody is refused for it, since Cube keeps it from
+ * them, unless the app has shared tables others could copy it into.
+ */
+async function hiddenFromPeople(app: App, sharing: Sharing): Promise<Map<string, string[]>> {
+  const { model, members, held } = sharing;
+  const used = sharing.used.filter((member) => model.has(member));
+  const hidden = new Map<string, string[]>();
+  for (const { email } of app.access?.people ?? []) {
+    const visible = await members(held?.get(personKey(email)) ?? ["everyone"]);
+    const missing = used.filter((member) => !visible.has(member));
+    if (missing.length > 0) {
+      hidden.set(email, missing);
+    }
+  }
+  return hidden;
+}
+
 interface SharingReview {
   readonly problems: string[];
   readonly restricted: string[];
@@ -256,6 +277,7 @@ interface SharingReview {
 async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview> {
   const workspace = app.access?.visibility === "workspace";
   const hidden = await hiddenFrom(app, sharing);
+  const byPerson = [...(await hiddenFromPeople(app, sharing))];
   const hasSharedTables =
     app.custom !== undefined && (app.custom.capabilities.tables?.length ?? 0) > 0;
   const closedProblems = hidden
@@ -269,13 +291,20 @@ async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview>
         ...scopedEntries.map(({ group, scoped }) =>
           scopedWithSharedTables(group, scoped, workspace),
         ),
+        ...byPerson.map(([email, missing]) => scopedWithSharedTables(email, missing, false)),
       ],
       restricted: [],
     };
   }
   return {
     problems: closedProblems,
-    restricted: scopedEntries.map(({ group, scoped }) => restrictedFor(group, scoped, workspace)),
+    restricted: [
+      ...scopedEntries.map(({ group, scoped }) => restrictedFor(group, scoped, workspace)),
+      ...byPerson.map(
+        ([email, missing]) =>
+          `${email} sees "Restricted" in place of ${missing.join(", ")}, which their groups and scopes don't show.`,
+      ),
+    ],
   };
 }
 
@@ -286,7 +315,8 @@ export async function checkSharing(
   names: AccessNames,
 ): Promise<SharingReview> {
   const used = membersOf(app);
-  if (sharedWith(app).length === 0 || used.length === 0) {
+  const shared = sharedWith(app).length + (app.access?.people?.length ?? 0);
+  if (shared === 0 || used.length === 0) {
     return { problems: [], restricted: [] };
   }
   const members = membersFor(cube);

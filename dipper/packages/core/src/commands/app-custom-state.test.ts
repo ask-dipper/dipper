@@ -315,6 +315,7 @@ describe("conservative PII sharing boundary for custom apps with shared tables",
     groups: ["everyone", "support", "pii"],
     scopes: ["pii"],
     carried: new Map<string, readonly string[]>([["support", ["pii"]]]),
+    held: new Map(),
   };
 
   function customAppWithPii(

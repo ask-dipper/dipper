@@ -5,7 +5,6 @@ import { Value } from "typebox/value";
 import {
   captureSlideAsLayout,
   checkSlideDeck,
-  createSlideFromLayout,
   createSlideFromWorkspaceLayout,
   intersectingElementIds,
   resolveWorkspaceLayouts,
@@ -33,7 +32,12 @@ describe("slide decks", () => {
     });
     expect(created.ok).toBe(true);
 
-    const s2 = createSlideFromLayout("s2", "chart_takeaway", "Paid social drove 68% of the lift");
+    const s2 = createSlideFromWorkspaceLayout(
+      "s2",
+      "chart_takeaway",
+      undefined,
+      "Paid social drove 68% of the lift",
+    );
     const edited = await repo.run("li@acme.com", "app.edit", {
       app: "october-review",
       ops: [
@@ -115,7 +119,7 @@ describe("slide decks", () => {
   });
 
   it("finds every element intersecting a dragged comment region", () => {
-    const slide = createSlideFromLayout("s2", "chart_takeaway", "Channel lift");
+    const slide = createSlideFromWorkspaceLayout("s2", "chart_takeaway", undefined, "Channel lift");
     const hit = intersectingElementIds({ x: 1050, y: 210, w: 470, h: 580 }, slide.elements);
     expect(hit).toContain("s2_takeaway_card");
     expect(hit).toContain("s2_takeaway_head");
@@ -129,7 +133,12 @@ describe("slide decks", () => {
       validateWorkspaceTheme({ background: "#ffffff", ink: "#e2e8f0" }).length,
     ).toBeGreaterThan(0);
 
-    const customSource = createSlideFromLayout("src", "big_number", "Company Hero");
+    const customSource = createSlideFromWorkspaceLayout(
+      "src",
+      "big_number",
+      undefined,
+      "Company Hero",
+    );
     const override = captureSlideAsLayout(customSource, {
       id: "title",
       label: "Acme Title",

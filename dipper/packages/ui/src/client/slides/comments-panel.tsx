@@ -3,18 +3,20 @@
 import { useState, type ReactNode } from "react";
 import { CheckIcon, RotateCcwIcon, SparklesIcon, XIcon } from "lucide-react";
 import type { CommentAnchor, Slide, SlideCommentThread } from "@dipper/core/browser";
-import { nameOf } from "../data/person.ts";
 import { Problem } from "../states/problem.tsx";
-import { TextArea } from "../components/text-area.tsx";
+import { slideMetaOf, targetLabel } from "./comment-labels.ts";
+import { ThreadMessages } from "./comment-messages.tsx";
+import type { DeckComments } from "./deck-comments.ts";
+import { MentionBox } from "./mention-box.tsx";
 
 interface CommentsPanelProps {
   readonly slides?: readonly Slide[] | undefined;
   readonly activeSlideId?: string | undefined;
-  readonly comments: readonly SlideCommentThread[];
+  readonly comments: DeckComments;
   readonly activeCommentId: string | null;
   readonly pendingAnchor: CommentAnchor | null;
-  /** Why the comments couldn't be read or changed. */
-  readonly problem?: string | undefined;
+  /** The thread the page was opened at, as from Inbox, which may be resolved by now. */
+  readonly linkedCommentId?: string | undefined;
   /** Whether the person can have Dipper act on a comment: an editor, where there is a chat. */
   readonly asksDipper: boolean;
   readonly onSelectThread: (thread: SlideCommentThread) => void;
@@ -28,54 +30,9 @@ interface CommentsPanelProps {
   readonly onReply: (threadId: string, text: string) => Promise<boolean>;
   readonly onToggleResolve: (thread: SlideCommentThread) => void;
   readonly onSendToDipper: (threads: readonly SlideCommentThread[]) => void;
+  /** Goes to an element Dipper changed. */
+  readonly onShowElement: (slideId: string, elementId: string) => void;
   readonly onClose: () => void;
-}
-
-const KIND_LABELS: Readonly<Record<string, string>> = {
-  chart: "Chart",
-  number: "KPI",
-  table: "Table",
-  shape: "Shape",
-  image: "Image",
-};
-
-const TEXT_ROLE_LABELS: Readonly<Record<string, string>> = {
-  title: "Title",
-  heading: "Heading",
-};
-
-function slideMetaOf(
-  slides: readonly Slide[] | undefined,
-  slideId: string,
-): { num: string; title: string } {
-  const idx = slides?.findIndex((s) => s.id === slideId) ?? -1;
-  return idx >= 0 && slides?.[idx] !== undefined
-    ? { num: `Slide ${String(idx + 1)}`, title: slides[idx].title ?? "" }
-    : { num: slideId, title: "" };
-}
-
-function elementKindLabel(el: Slide["elements"][number]): string {
-  return el.kind === "text"
-    ? (TEXT_ROLE_LABELS[el.role ?? ""] ?? "Text")
-    : (KIND_LABELS[el.kind] ?? "Element");
-}
-
-function targetLabel(anchor: CommentAnchor, slides: readonly Slide[] | undefined): string {
-  if (anchor.kind === "region") {
-    const n = anchor.elementIds.length;
-    return n === 0 ? "Whole slide" : `${String(n)} ${n === 1 ? "item" : "items"}`;
-  }
-  const el = slides
-    ?.find((s) => s.id === anchor.slideId)
-    ?.elements.find((item) => item.id === anchor.elementId);
-  return el === undefined ? "Element" : elementKindLabel(el);
-}
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts.length >= 2
-    ? `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase()
-    : name.slice(0, 2).toUpperCase();
 }
 
 function NewCommentFooter({
@@ -123,9 +80,11 @@ function NewCommentForm({
   anchor,
   slides,
   asksDipper,
+  people,
   onSubmit,
   onCancel,
 }: {
+  readonly people: DeckComments["people"];
   readonly anchor: CommentAnchor;
   readonly slides: readonly Slide[] | undefined;
   readonly asksDipper: boolean;
@@ -135,7 +94,6 @@ function NewCommentForm({
   const [text, setText] = useState("");
   const [askDipper, setAskDipper] = useState(asksDipper);
   const [posting, setPosting] = useState(false);
-  const meta = slideMetaOf(slides, anchor.slideId);
   // A comment that wasn't saved keeps its text here, so the person can post it again.
   const submit = async (): Promise<void> => {
     setPosting(true);
@@ -146,7 +104,7 @@ function NewCommentForm({
     <div className="border-b border-border bg-muted/30 p-3">
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="truncate text-caption font-medium text-foreground">
-          {meta.num} · {targetLabel(anchor, slides)}
+          {slideMetaOf(slides, anchor.slideId).num} · {targetLabel(anchor, slides)}
         </span>
         <button
           type="button"
@@ -157,12 +115,11 @@ function NewCommentForm({
           <XIcon className="size-3.5" />
         </button>
       </div>
-      <TextArea
-        aria-label="New comment"
+      <MentionBox
+        label="New comment"
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-        }}
+        onChange={setText}
+        people={people}
         placeholder={askDipper ? "Ask Dipper to change this..." : "Add a comment..."}
         rows={2}
         autoFocus
@@ -181,12 +138,27 @@ function NewCommentForm({
   );
 }
 
+function SendToDipper({ onClick }: { readonly onClick: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-muted/80"
+    >
+      <SparklesIcon className="size-3" />
+      Send to Dipper
+    </button>
+  );
+}
+
 function ActiveThreadActions({
   showDipper,
+  people,
   onReply,
   onRunDipper,
 }: {
   readonly showDipper: boolean;
+  readonly people: DeckComments["people"];
   readonly onReply: (text: string) => Promise<boolean>;
   readonly onRunDipper: () => void;
 }): ReactNode {
@@ -206,23 +178,13 @@ function ActiveThreadActions({
         event.stopPropagation();
       }}
     >
-      {showDipper ? (
-        <button
-          type="button"
-          onClick={onRunDipper}
-          className="inline-flex w-fit items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-muted/80"
-        >
-          <SparklesIcon className="size-3" />
-          Send to Dipper
-        </button>
-      ) : null}
+      {showDipper ? <SendToDipper onClick={onRunDipper} /> : null}
       <div className="flex gap-1">
-        <TextArea
-          aria-label="Reply to comment"
+        <MentionBox
+          label="Reply to comment"
           value={reply}
-          onChange={(e) => {
-            setReply(e.target.value);
-          }}
+          onChange={setReply}
+          people={people}
           placeholder="Reply..."
           rows={1}
           className="min-h-8 resize-none bg-background py-1 text-caption"
@@ -238,36 +200,6 @@ function ActiveThreadActions({
           Send
         </button>
       </div>
-    </div>
-  );
-}
-
-function ThreadMessages({
-  messages,
-  scope,
-}: {
-  readonly messages: SlideCommentThread["messages"];
-  readonly scope: string;
-}): ReactNode {
-  return (
-    <div className="flex flex-col gap-2">
-      {messages.map((msg, idx) => {
-        const author = msg.role === "dipper" ? "Dipper" : (nameOf(undefined, msg.author) ?? "");
-        return (
-          <div key={msg.id} className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 text-caption">
-              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-badge font-semibold text-foreground">
-                {msg.role === "dipper" ? "D" : initialsOf(author)}
-              </span>
-              <span className="font-medium text-foreground" title={msg.author}>
-                {author}
-              </span>
-              {idx === 0 ? <span className="text-muted-foreground">· {scope}</span> : null}
-            </div>
-            <p className="text-body text-foreground">{msg.text}</p>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -296,48 +228,79 @@ function ThreadHeading({
   );
 }
 
-function ThreadRow(props: {
+function ThreadRow({
+  thread,
+  panel,
+}: {
   readonly thread: SlideCommentThread;
-  readonly slides: readonly Slide[] | undefined;
-  readonly viewing: boolean;
-  readonly active: boolean;
-  readonly asksDipper: boolean;
-  readonly onSelect: () => void;
-  readonly onReply: (text: string) => Promise<boolean>;
-  readonly onToggleResolve: () => void;
-  readonly onRunDipper: () => void;
+  readonly panel: CommentsPanelProps;
 }): ReactNode {
-  const { thread, slides, viewing, active, asksDipper } = props;
+  const { slides, comments, asksDipper } = panel;
+  const active = thread.id === panel.activeCommentId;
   const isOpen = thread.status === "open";
   return (
     <div
-      onClick={props.onSelect}
+      onClick={() => {
+        panel.onSelectThread(thread);
+      }}
       className={`group cursor-pointer border-b border-border/60 px-3.5 py-3 transition-colors ${active ? "bg-muted/45" : "hover:bg-muted/25"}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <ThreadHeading thread={thread} slides={slides} active={active} />
-        <div className="flex shrink-0 items-center gap-1">
-          {viewing ? <span className="text-caption text-muted-foreground">Viewing</span> : null}
-          <button
-            type="button"
-            aria-label={isOpen ? "Resolve thread" : "Reopen thread"}
-            onClick={(e) => {
-              e.stopPropagation();
-              props.onToggleResolve();
-            }}
-            className="rounded-md p-1 text-fg-2 opacity-0 transition-opacity hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100"
-          >
-            {isOpen ? <CheckIcon className="size-3.5" /> : <RotateCcwIcon className="size-3.5" />}
-          </button>
-        </div>
+        <ThreadState thread={thread} panel={panel} />
       </div>
-      <ThreadMessages messages={thread.messages} scope={targetLabel(thread.anchor, slides)} />
-      {isOpen && active ? (
+      <ThreadMessages
+        thread={thread}
+        scope={targetLabel(thread.anchor, slides)}
+        slides={slides}
+        comments={comments}
+        onShowElement={panel.onShowElement}
+      />
+      {isOpen && active && comments.canComment ? (
         <ActiveThreadActions
           showDipper={asksDipper && thread.aimedAtDipper === true}
-          onReply={props.onReply}
-          onRunDipper={props.onRunDipper}
+          people={comments.people}
+          onReply={async (text) => panel.onReply(thread.id, text)}
+          onRunDipper={() => {
+            panel.onSendToDipper([thread]);
+          }}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether the thread is new to the person or on the slide they see, and the way to resolve it. */
+function ThreadState({
+  thread,
+  panel,
+}: {
+  readonly thread: SlideCommentThread;
+  readonly panel: CommentsPanelProps;
+}): ReactNode {
+  const isOpen = thread.status === "open";
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      {panel.comments.unread.includes(thread.id) ? (
+        <span className="rounded-chip bg-primary px-1.5 py-0.5 text-badge font-semibold text-primary-foreground">
+          New
+        </span>
+      ) : null}
+      {thread.anchor.slideId === panel.activeSlideId ? (
+        <span className="text-caption text-muted-foreground">Viewing</span>
+      ) : null}
+      {panel.comments.canComment ? (
+        <button
+          type="button"
+          aria-label={isOpen ? "Resolve thread" : "Reopen thread"}
+          onClick={(e) => {
+            e.stopPropagation();
+            panel.onToggleResolve(thread);
+          }}
+          className="rounded-md p-1 text-fg-2 opacity-0 transition-opacity hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100"
+        >
+          {isOpen ? <CheckIcon className="size-3.5" /> : <RotateCcwIcon className="size-3.5" />}
+        </button>
       ) : null}
     </div>
   );
@@ -410,37 +373,28 @@ function CommentsThreadList({
     return (
       <p className="px-4 py-8 text-center text-caption text-muted-foreground">
         {filter === "open"
-          ? "Click Ask Dipper below the slide, then click an item or drag a box."
+          ? props.comments.canComment
+            ? "Click Comments above the slide, then click an item or drag a box."
+            : "No comments yet."
           : "No resolved comments yet."}
       </p>
     );
   }
-  return shown.map((thread) => (
-    <ThreadRow
-      key={thread.id}
-      thread={thread}
-      slides={props.slides}
-      viewing={thread.anchor.slideId === props.activeSlideId}
-      active={thread.id === props.activeCommentId}
-      asksDipper={props.asksDipper}
-      onSelect={() => {
-        props.onSelectThread(thread);
-      }}
-      onReply={async (text) => props.onReply(thread.id, text)}
-      onToggleResolve={() => {
-        props.onToggleResolve(thread);
-      }}
-      onRunDipper={() => {
-        props.onSendToDipper([thread]);
-      }}
-    />
-  ));
+  return shown.map((thread) => <ThreadRow key={thread.id} thread={thread} panel={props} />);
+}
+
+/** Which threads show: open ones, or the resolved ones when the page was opened at one of those. */
+function useFilter({ comments, linkedCommentId }: CommentsPanelProps) {
+  const [picked, setFilter] = useState<"open" | "resolved">();
+  const linked = comments.threads.find(({ id }) => id === linkedCommentId);
+  return { filter: picked ?? linked?.status ?? "open", setFilter } as const;
 }
 
 export function CommentsPanel(props: CommentsPanelProps): ReactNode {
-  const [filter, setFilter] = useState<"open" | "resolved">("open");
-  const forDipper = props.comments.filter((t) => t.status === "open" && t.aimedAtDipper === true);
-  const shown = props.comments.filter((t) => t.status === filter);
+  const { filter, setFilter } = useFilter(props);
+  const { threads, people, problem } = props.comments;
+  const forDipper = threads.filter((t) => t.status === "open" && t.aimedAtDipper === true);
+  const shown = threads.filter((t) => t.status === filter);
   const pending = props.pendingAnchor;
 
   return (
@@ -452,18 +406,30 @@ export function CommentsPanel(props: CommentsPanelProps): ReactNode {
         }}
         onClose={props.onClose}
       />
-      <Problem text={props.problem} className="px-3.5 py-2 text-caption text-destructive" />
+      <Problem text={problem} className="px-3.5 py-2 text-caption text-destructive" />
       <div className="flex flex-1 flex-col overflow-y-auto">
         {pending !== null ? (
           <NewCommentForm
             anchor={pending}
             slides={props.slides}
             asksDipper={props.asksDipper}
+            people={people}
             onSubmit={async (text, aimed) => props.onCreateComment(pending, text, aimed)}
             onCancel={props.onCancelPending}
           />
         ) : null}
-        <CommentsThreadList props={props} shown={shown} filter={filter} />
+        <CommentsThreadList
+          // Resolving a thread leaves the list as it is, even one the page was opened at.
+          props={{
+            ...props,
+            onToggleResolve: (thread) => {
+              setFilter(filter);
+              props.onToggleResolve(thread);
+            },
+          }}
+          shown={shown}
+          filter={filter}
+        />
       </div>
       {props.asksDipper && filter === "open" && forDipper.length > 0 ? (
         <CommentsBatchFooter

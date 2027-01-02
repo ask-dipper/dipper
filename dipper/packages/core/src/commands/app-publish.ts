@@ -39,7 +39,9 @@ export const appPublishStep: DraftStep = {
     const { app, ...published } = await kind.publish(context, id, version, { acknowledge });
     const summary = await summarize(context, app);
     const note =
-      summary.visibility === "restricted" && summary.groups.length === 0
+      summary.visibility === "restricted" &&
+      summary.groups.length === 0 &&
+      summary.people === undefined
         ? "Only the owner and admins can see this app. Share it with app.set."
         : undefined;
     return { app: summary, ...published, ...(note === undefined ? {} : { note }) };

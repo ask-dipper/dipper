@@ -1,5 +1,5 @@
 // The dialogs the app's "⋯" menu opens, by kind (concept/interface.md#app-and-hub-pages).
-import { COLORS, type AccessResult, type Color, type GroupInfo } from "@dipper/core/browser";
+import { COLORS, type Color } from "@dipper/core/browser";
 import Type from "typebox";
 import { run } from "../api.ts";
 import { navigate } from "../navigation/router.tsx";
@@ -8,7 +8,6 @@ import { BanIcon } from "lucide-react";
 import { RadioGroup as RadixRadioGroup } from "radix-ui";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import {
   Dialog,
   DialogContent,
@@ -19,16 +18,16 @@ import {
 } from "../../vendor/shadcn/dialog.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
-import { RadioGroup, RadioGroupItem } from "../../vendor/shadcn/radio-group.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { Icons, PICK_BUTTON, pickName } from "../components/icon-picker.tsx";
 import { FILL, Tile } from "../components/look.tsx";
 import { Problem } from "../states/problem.tsx";
-import { useLoad, type Load } from "../data/load.ts";
+import { useLoad } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { AppInstructionsDialog } from "./app-instructions-dialog.tsx";
 import { FolderDialog } from "./folder-dialog.tsx";
+import { ShareDialog } from "./share-dialog.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
 import {
   setAhead,
@@ -43,8 +42,6 @@ import { TextArea } from "../components/text-area.tsx";
 const MAX_TITLE = 120;
 
 const NOBODY = "";
-
-type Visibility = "restricted" | "workspace";
 
 interface Confirming {
   readonly verb: string;
@@ -243,7 +240,7 @@ function OwnerDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProp
   const ownerId = useId();
   const [owner, setOwner] = useState(app.owner ?? NOBODY);
   const access = useLoad(useCallback(async () => api.getAccess(), [api]));
-  const people = access.state === "loaded" ? (access.value.people ?? []) : [];
+  const people = access.state === "loaded" ? access.value.people : [];
   // Keep the owner listed even if access.yaml no longer has them.
   const choices =
     app.owner === undefined || people.includes(app.owner) ? people : [app.owner, ...people];
@@ -320,131 +317,11 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
   );
 }
 
-function VisibilityDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
-  const [visibility, setVisibility] = useState<Visibility>(app.visibility);
-  const [groups, setGroups] = useState<ReadonlySet<string>>(new Set(app.groups));
-  const access = useLoad(useCallback(async () => api.getAccess(), [api]));
-  const unchanged =
-    visibility === app.visibility && (visibility === "workspace" || sameGroups(groups, app.groups));
-  return (
-    <ActionDialog
-      title={`Who sees ${app.title}`}
-      description="The change applies straight away, for everyone who can see the app."
-      submit={{ label: "Save", busy: "Saving…" }}
-      disabled={unchanged}
-      onSubmit={async () => {
-        const sharing =
-          visibility === "workspace" ? { visibility } : { visibility, groups: [...groups] };
-        callbacks.onChanged(await api.setAppVisibility(app.id, sharing));
-        reportWrote();
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    >
-      <RadioGroup
-        value={visibility}
-        onValueChange={(value) => {
-          setVisibility(value === "workspace" ? "workspace" : "restricted");
-        }}
-        className="gap-4"
-      >
-        <VisibilityChoice value="restricted" title="Restricted">
-          Only these groups, its owner, and admins.
-        </VisibilityChoice>
-        {visibility === "restricted" ? (
-          <GroupList load={access} current={app.groups} chosen={groups} onChange={setGroups} />
-        ) : null}
-        <VisibilityChoice value="workspace" title="Workspace">
-          Everyone who can sign in, including people who joined by their email&apos;s domain.
-        </VisibilityChoice>
-      </RadioGroup>
-    </ActionDialog>
-  );
-}
-
-function sameGroups(chosen: ReadonlySet<string>, current: readonly string[]): boolean {
-  return chosen.size === current.length && current.every((group) => chosen.has(group));
-}
-
-function VisibilityChoice(props: {
-  value: Visibility;
-  title: string;
-  children: ReactNode;
-}): ReactNode {
-  const { value, title, children } = props;
-  const id = `visibility-${value}`;
-  return (
-    <div className="flex items-start gap-3">
-      <RadioGroupItem id={id} value={value} className="mt-0.5" />
-      <Label htmlFor={id} className="flex-col items-start gap-1">
-        {title}
-        <span className="leading-snug font-normal text-fg-2">{children}</span>
-      </Label>
-    </div>
-  );
-}
-
-interface GroupListProps {
-  readonly load: Load<AccessResult>;
-  /** The groups the app names now, kept in the list even if access.yaml no longer has one. */
-  readonly current: readonly string[];
-  readonly chosen: ReadonlySet<string>;
-  readonly onChange: (groups: ReadonlySet<string>) => void;
-}
-
-function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNode {
-  if (load.state !== "loaded") {
-    return (
-      <p role={load.state === "failed" ? "alert" : undefined} className="pl-7 text-body text-fg-3">
-        {load.state === "failed" ? load.message : "Loading groups…"}
-      </p>
-    );
-  }
-  const listed = load.value.groups;
-  const names = new Set(listed.map(({ name }) => name));
-  const groups: GroupInfo[] = [
-    ...listed,
-    ...current.filter((name) => !names.has(name)).map((name) => ({ name })),
-  ];
-  return (
-    <fieldset className="flex max-h-60 flex-col gap-3 overflow-y-auto pt-1 pl-7">
-      <legend className="sr-only">Groups</legend>
-      {groups.map(({ name, description }) => {
-        const id = `group-${name}`;
-        return (
-          <div key={name} className="flex items-start gap-3">
-            <Checkbox
-              id={id}
-              className="mt-0.5"
-              checked={chosen.has(name)}
-              onCheckedChange={(checked) => {
-                const next = new Set(chosen);
-                if (checked === true) {
-                  next.add(name);
-                } else {
-                  next.delete(name);
-                }
-                onChange(next);
-              }}
-            />
-            <Label htmlFor={id} className="flex-col items-start gap-1">
-              {name}
-              {description === undefined ? null : (
-                <span className="leading-snug font-normal text-fg-2">{description}</span>
-              )}
-            </Label>
-          </div>
-        );
-      })}
-    </fieldset>
-  );
-}
-
 const DIALOGS = {
   details: DetailsDialog,
   instructions: AppInstructionsDialog,
   folder: FolderDialog,
-  visibility: VisibilityDialog,
+  visibility: ShareDialog,
   owner: OwnerDialog,
   lock: confirming({
     verb: "Lock",

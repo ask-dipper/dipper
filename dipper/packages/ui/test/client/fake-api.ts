@@ -22,6 +22,8 @@ export const CALENDAR: CalendarResult = { weekStart: "monday", timezone: "Americ
 
 const NOTHING: AppCan = {
   edit: false,
+  comment: true,
+  settings: false,
   setVisibility: false,
   setOwner: false,
   lock: false,

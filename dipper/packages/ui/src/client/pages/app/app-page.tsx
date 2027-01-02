@@ -1,6 +1,6 @@
 // Start the app, theme and calendar reads with the renderer. Opening the app counts as
 // a visit, so read it once here, only after navigating to its page.
-import { inputsFromSearch } from "@dipper/core/browser";
+import { inputsFromSearch, type SlideFont } from "@dipper/core/browser";
 import type { SlidesExportView } from "../../slides/slides-export-view.tsx";
 import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
@@ -81,6 +81,15 @@ async function readCaptured({ id, api, draft, publishedCubes }: CaptureProps) {
     : { app: await api.getApp(id), reads: api };
 }
 
+/** The company's own fonts. */
+async function fontsOf(api: CaptureProps["api"]): Promise<readonly SlideFont[]> {
+  try {
+    return (await api.getSlideBrand?.())?.fonts ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** The deck for a file or a picture, with the input values in the URL. */
 function SlidesExportCapture({
   id,
@@ -90,16 +99,23 @@ function SlidesExportCapture({
   address,
 }: CaptureProps & { readonly address: string }): ReactNode {
   const open = useCallback(async () => {
-    const [{ app, reads }, view] = await Promise.all([
+    const [{ app, reads }, view, fonts] = await Promise.all([
       readCaptured({ id, api, draft, publishedCubes }),
       import("../../slides/slides-export-view.tsx"),
+      // Without the brand, its fonts alone are missing.
+      fontsOf(api),
     ]);
     if (app === null || !("layout" in app) || app.slides === undefined) {
       return undefined;
     }
     return {
       app: { ...app, slides: app.slides },
-      api: { ...reads, getSlideImage: api.getSlideImage },
+      api: {
+        ...reads,
+        getSlideImage: api.getSlideImage,
+        getSlideBrandFile: api.getSlideBrandFile,
+      },
+      fonts,
       SlidesExportView: view.SlidesExportView,
     };
   }, [id, api, draft, publishedCubes]);

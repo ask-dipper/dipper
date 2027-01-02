@@ -193,6 +193,8 @@ export {
   App,
   AppCan,
   AppId,
+  SharedPeople,
+  SharedPerson,
   AppKind,
   kindOf,
   AppSummary,
@@ -386,7 +388,9 @@ export {
 export {
   SLIDE_WIDTH,
   SLIDE_HEIGHT,
+  SLIDE_FONTS,
   SlideId,
+  ElementId,
   SlideBox,
   SlideLayoutName,
   SlideTheme,
@@ -403,19 +407,29 @@ export {
   AssetId,
   SlideImage,
   MAX_IMAGE_CHARS,
+  deckPictures,
+  type SlideLogo,
 } from "./apps/slides.ts";
 export {
-  SLIDE_LAYOUTS,
-  buildLayoutElements,
-  createSlideFromLayout,
-  starterSlides,
-} from "./apps/slides-layouts.ts";
+  BRAND_FILE_PREFIX,
+  isBrandFile,
+  LOGO_MARGIN,
+  logoSize,
+  SlideBrandFile,
+  type SlideFont,
+  SlideFontFile,
+  withFontFile,
+} from "./apps/slides-brand-files.ts";
+export { SLIDE_LAYOUTS, buildLayoutElements } from "./apps/slides-layouts.ts";
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
 export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
 export {
   CommentRegion,
   CommentAnchor,
+  type CommentMessage,
+  DeckVisitor,
   SlideCommentThread,
+  SlideComments,
   intersectingElementIds,
 } from "./apps/slides-comments.ts";
 export {
@@ -423,6 +437,8 @@ export {
   WorkspaceSlideLibrary,
   type WorkspaceSlideLayout,
   EMPTY_SLIDE_LIBRARY,
+  libraryProblems,
+  starterSlides,
   validateWorkspaceTheme,
   resolveWorkspaceLayouts,
   createSlideFromWorkspaceLayout,

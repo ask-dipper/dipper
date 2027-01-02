@@ -28,7 +28,7 @@ it("keeps a check with the app across publish and distinguishes drafts, missing 
   expect(await run({ test })).toMatchObject({ ok: false, error: { code: "not_found" } });
   expect(await repo.run("sam@acme.com", command, { app, draft: true, test })).toMatchObject({
     ok: false,
-    error: { code: "forbidden" },
+    error: { code: "not_found" },
   });
   expect(await repo.run("ana@acme.com", command, { app, draft: true, test })).toMatchObject({
     ok: false,
