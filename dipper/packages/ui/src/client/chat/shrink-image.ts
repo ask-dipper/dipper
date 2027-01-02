@@ -2,6 +2,7 @@
 // longer side, and a JPEG when it is still large as a PNG. A small image goes as it is.
 import { Value } from "typebox/value";
 import { Attachment, MAX_IMAGE_BYTES } from "@dipper/agent/browser";
+import { CHART_BACKGROUNDS } from "@dipper/core/browser";
 
 /** The longer side of an image the AI model is sent, in pixels. */
 const MAX_SIDE = 2000;
@@ -58,9 +59,9 @@ async function redrawn(bitmap: ImageBitmap, scale: number): Promise<Attachment> 
     return { mimeType: "image/png", base64: await base64Of(png) };
   }
   if (context !== null) {
-    // A JPEG has no transparency, and the browser would make it black.
+    // A JPEG has no transparency, and the browser would make it black. Put it on light mode's card.
     context.globalCompositeOperation = "destination-over";
-    context.fillStyle = "#ffffff";
+    context.fillStyle = CHART_BACKGROUNDS.light;
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
   for (const quality of [0.85, 0.6]) {
