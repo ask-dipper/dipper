@@ -12,7 +12,8 @@ import {
   type Stores,
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
-import { codeTools } from "./code-tools.ts";
+import { codeToolsFor } from "./code-tools.ts";
+import { createFontLoader, type FontLoader } from "./custom-fonts.ts";
 import { reportAuditLoss } from "./grant-audit.ts";
 import { heldAnswers } from "./held-answers.ts";
 import type { SignIn } from "./sign-in.ts";
@@ -32,6 +33,8 @@ export interface ServiceParts {
   readonly schedule?: ContextOptions["schedule"];
   /** Draws pages for view.screenshot. Unset, a headless browser does. */
   readonly capture?: ContextOptions["capture"];
+  /** Shared server-side font loader for custom apps, components, and slides. */
+  readonly fonts?: FontLoader | undefined;
 }
 
 /** What contextFor takes for one call in this server. */
@@ -46,7 +49,7 @@ function reportDraft(error: unknown): void {
 export function servicesFor(
   config: Pick<Config, "outboundProxyUrl" | "auth" | "databaseUrl" | "publicUrl" | "webUrl"> &
     Partial<Pick<Config, "repoDir" | "dataDir">>,
-  { stores, mcp, signIn, agent, schedule, capture }: ServiceParts,
+  { stores, mcp, signIn, agent, schedule, capture, fonts }: ServiceParts,
 ): Services {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
@@ -54,6 +57,7 @@ export function servicesFor(
   const web = outboundProxyUrl === undefined ? undefined : proxyWebReader(outboundProxyUrl);
   const connections = openConnections(config, stores.keychain);
   const migrateStores = storeMigration(config, reportStores);
+  const code = codeToolsFor(fonts ?? createFontLoader({ outboundProxyUrl }));
   return async () => ({
     ...(await agent()),
     served: true,
@@ -69,7 +73,7 @@ export function servicesFor(
     connections,
     web,
     capture,
-    code: codeTools,
+    code,
     tokens: signIn?.tokens,
     accounts: signIn?.accounts,
     invites: signIn?.invites,

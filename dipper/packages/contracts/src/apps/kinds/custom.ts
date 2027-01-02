@@ -3,6 +3,7 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
 import { APP_CODE, CardCapabilities } from "../custom.ts";
+import { CustomFonts } from "../fonts.ts";
 import { common, Field, Name, Title, type KindFacts } from "./parts.ts";
 
 const TYPE = "custom";
@@ -83,6 +84,7 @@ const schema = Type.Object(
       }),
     ),
     options: CardOptions,
+    fonts: Type.Optional(CustomFonts),
     capabilities: Type.Optional(CardCapabilities),
   },
   strict,

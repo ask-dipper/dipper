@@ -36,7 +36,13 @@ async function compile(
     return { compiled: false, notCompiled, errors: [] };
   }
   try {
-    await bundleCustomApp({ kind: "app", id: app.id, entry: app.custom.entry, files });
+    await bundleCustomApp({
+      kind: "app",
+      id: app.id,
+      entry: app.custom.entry,
+      files,
+      ...(app.custom.fonts === undefined ? {} : { fonts: app.custom.fonts }),
+    });
     return { compiled: true, errors: [] };
   } catch (error) {
     if (!(error instanceof CommandError)) {

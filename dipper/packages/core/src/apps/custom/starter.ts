@@ -96,6 +96,7 @@ export function starterPackage(
       version: 1,
       runtime: CUSTOM_APP_RUNTIME,
       entry,
+      ...(input.fonts !== undefined && input.fonts.length > 0 ? { fonts: input.fonts } : {}),
       capabilities: input.capabilities ?? {},
     },
     layout: [],

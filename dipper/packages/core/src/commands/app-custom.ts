@@ -1,6 +1,14 @@
 // Commands for creating, editing, reading, and checking custom apps (concept/custom-apps.md).
 // Draft viewing, discarding, publishing, history, and restore use the shared app.* commands.
-import { AppId, CustomFilePath, CustomTestPath, DatasetResult, Name } from "@dipper/contracts";
+import {
+  AppId,
+  CustomFilePath,
+  CustomFonts,
+  CustomTestPath,
+  DatasetResult,
+  Name,
+  customFontsFrom,
+} from "@dipper/contracts";
 import Type from "typebox";
 import { bundleCustomPackage } from "../apps/custom/bundle.ts";
 import { checkCustomPackage, editCustomAppDraft, readCustomPackage } from "../apps/custom/draft.ts";
@@ -101,6 +109,25 @@ export const appCustomBundle = defineCommand({
   run: async ({ app, draft, test }, context) => ({
     result: await bundleCustomPackage(context, app, draft, test),
   }),
+});
+
+export const appFonts = defineCommand({
+  name: "app.fonts",
+  summary: "Loads sanitized @font-face CSS for custom fonts used by slides and apps.",
+  description:
+    "Fetches the requested Google Fonts or HTTPS font URLs on Dipper's server and returns sanitized @font-face CSS with inlined data: font URLs.",
+  input: Type.Object({ families: CustomFonts }, strict),
+  output: Type.Object({ css: Type.String() }, strict),
+  effects: "read",
+  mcp: false,
+  agent: false,
+  role: "viewer",
+  run: async ({ families }, context) => {
+    const needed = customFontsFrom(families);
+    const css =
+      needed.length === 0 || context.loadFonts === undefined ? "" : await context.loadFonts(needed);
+    return { result: { css } };
+  },
 });
 
 export const appCustomDataset = defineCommand({

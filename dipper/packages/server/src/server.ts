@@ -19,7 +19,9 @@ import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, contextOf } from "./commands.ts";
+import { createFontLoader } from "./custom-fonts.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
+import { fontRoutes } from "./fonts.ts";
 import { webPort } from "./free-port.ts";
 import { heldAnswerRoutes } from "./held-answers.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
@@ -128,6 +130,7 @@ function mountMcp(
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly(), capture } = options;
   const { mcp = openMcpServers(config, stores.keychain) } = options;
+  const fonts = createFontLoader({ outboundProxyUrl: config.outboundProxyUrl });
   const ports = portsOf(agent);
   const services =
     options.services ??
@@ -138,6 +141,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       agent: ports,
       schedule: openPasses(config, stores, ports, { mcp }),
       capture,
+      fonts,
     });
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
@@ -153,6 +157,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
   app.use(heldAnswerRoutes(whoIs));
   const kept = { signsIn: signIn !== undefined, services, sessionIdOf: signIn?.sessionIdOf };
+  app.use(fontRoutes(config, whoIs, kept));
   app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({

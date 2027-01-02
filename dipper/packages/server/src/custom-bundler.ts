@@ -16,6 +16,7 @@ import {
 import type { build, InlineConfig, Plugin } from "vite";
 import { buildError, ENTRY, WORK_FOLDER } from "./custom-build-errors.ts";
 import { writeCode } from "./custom-files.ts";
+import type { FontLoader } from "./custom-fonts.ts";
 import type { loopGuards as LoopGuards } from "./custom-loops.ts";
 import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
@@ -56,6 +57,11 @@ function keyOf(input: CustomBundleInput): string {
   hash.update(input.entry);
   hash.update("\0");
   hash.update(input.test ?? "");
+  hash.update("\0");
+  for (const font of input.fonts ?? []) {
+    hash.update(font);
+    hash.update("\0");
+  }
   hash.update("\0");
   for (const path of Object.keys(input.files).toSorted()) {
     hash.update(path);
@@ -321,7 +327,10 @@ export function buildOptions(
   };
 }
 
-async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
+async function compilePackage(
+  input: CustomBundleInput,
+  fonts?: FontLoader,
+): Promise<CustomBundleOutput> {
   // Vite is slow to load, and a server that starts may never compile an app.
   const [vite, { loopGuards }] = await Promise.all([import("vite"), import("./custom-loops.ts")]);
   const workDir = await mkdtemp(join(tmpdir(), WORK_FOLDER));
@@ -330,9 +339,16 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
     const realRoot = await realpath(workDir);
     const entryFile = join(realRoot, ENTRY);
     await writeFile(entryFile, entrySource(input), "utf8");
-    const result = await vite.build(buildOptions(realRoot, input, loopGuards));
+    const [result, base, utilities, customFontCss] = await Promise.all([
+      vite.build(buildOptions(realRoot, input, loopGuards)),
+      baseStyles(input.kind),
+      utilityStyles(input.kind, input.files),
+      input.fonts !== undefined && input.fonts.length > 0 && fonts !== undefined
+        ? fonts.loadCss(input.fonts)
+        : Promise.resolve(""),
+    ]);
     const { code, css } = extractAssets(result);
-    const parts = [await baseStyles(input.kind), await utilityStyles(input.kind, input.files), css];
+    const parts = [base, customFontCss, utilities, css];
     const styles = parts.filter((each) => each !== "").join("\n");
     // Of what the frame gets, so it changes with Dipper's own runtime, styles, and packages too.
     const hash = createHash("sha256").update(code).update("\0").update(styles).digest("hex");
@@ -389,7 +405,12 @@ function finishedBundles() {
 }
 
 /** Cards that ask for the same code share one compile, even as finished bundles expire. */
-export function createCustomBundler(compile: CustomBundler = compilePackage): CustomBundler {
+export function createCustomBundler(
+  compile?: CustomBundler,
+  options?: { readonly fonts?: FontLoader | undefined },
+): CustomBundler {
+  const runCompile: CustomBundler =
+    compile ?? (async (input) => compilePackage(input, options?.fonts));
   const cache = finishedBundles();
   const running = new Map<string, Promise<CustomBundleOutput>>();
   return async (input) => {
@@ -398,7 +419,7 @@ export function createCustomBundler(compile: CustomBundler = compilePackage): Cu
     if (hit !== undefined) {
       return hit;
     }
-    const compiling = compile(input);
+    const compiling = runCompile(input);
     running.set(key, compiling);
     try {
       const bundle = await compiling;

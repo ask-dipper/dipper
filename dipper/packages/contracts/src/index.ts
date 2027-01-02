@@ -376,6 +376,14 @@ export {
 } from "./apps/kinds/custom.ts";
 export type { CustomComponent } from "./apps/kinds/custom.ts";
 export {
+  CustomFont,
+  CustomFonts,
+  MAX_CUSTOM_FONTS,
+  customFontsFrom,
+  fontNameFromUrl,
+  primaryFontFamily,
+} from "./apps/fonts.ts";
+export {
   SLIDE_WIDTH,
   SLIDE_HEIGHT,
   SlideId,
