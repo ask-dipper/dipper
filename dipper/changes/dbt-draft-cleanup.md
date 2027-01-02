@@ -1,1 +1,0 @@
-- Publishing or discarding a dbt draft starts a cleanup only when a check of that draft left a build to delete, so publishing a chain of drafts no longer holds up the next check with empty cleanups. Upgrade step: none.

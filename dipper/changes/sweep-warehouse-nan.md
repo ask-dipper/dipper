@@ -1,1 +1,0 @@
-- A `warehouse.query` or `warehouse.export` row that holds a NaN or an infinite number keeps its text as it is. Before, the word NaN or Infinity in that row's text could turn into null. Upgrade step: none.
