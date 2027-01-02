@@ -1,0 +1,2 @@
+- Inbox keeps Undo for an item you moved twice when its first move fails. Upgrade step: none.
+- Your profile stays open while your name saves, so you see why if it fails. Upgrade step: none.

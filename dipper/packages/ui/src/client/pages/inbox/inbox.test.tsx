@@ -210,3 +210,32 @@ it("still offers to undo the last move when an earlier one is refused", async ()
   expect(await screen.findByText("Your session ended.")).toBeDefined();
   expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
 });
+
+it("still offers to undo an item's last move when its earlier one is refused", async () => {
+  const item: InboxItem = { ...one(), unread: false };
+  const settle: ((error?: ApiError) => void)[] = [];
+  setup({
+    inboxList: async () => Promise.resolve({ items: [{ ...item, preview: "" }], unread: 0 }),
+    inboxGet: async () => Promise.resolve(item),
+    inboxMark: async () =>
+      new Promise((resolve, reject) => {
+        settle.push((error) => {
+          if (error === undefined) {
+            resolve();
+          } else {
+            reject(error);
+          }
+        });
+      }),
+  });
+  // Moved to Done, put back, then moved again while the first move still saves.
+  fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
+  act(() => {
+    settle[0]?.(new ApiError("Your session ended."));
+  });
+  expect(await screen.findByText("Your session ended.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+});

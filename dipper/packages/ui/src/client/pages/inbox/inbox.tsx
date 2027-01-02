@@ -168,11 +168,11 @@ function useMove(props: PanesProps) {
   const [problem, setProblem] = useState<string>();
   const mark = useMark(props);
   const put = useCallback(
-    (to: InboxMark) => {
+    (to: InboxMark, before?: Undo) => {
       setProblem(undefined);
       mark(to).catch((error: unknown) => {
-        // Another item moved since can still be undone.
-        setUndo((now) => (now?.id === to.id ? undefined : now));
+        // A later move, of this item or another, can still be undone.
+        setUndo((now) => (now === before ? undefined : now));
         setProblem(errorMessage(error));
       });
     },
@@ -199,8 +199,9 @@ function useMove(props: PanesProps) {
   useUndoKey(undo, restore);
   const move = (item: InboxItem, next: () => void) => {
     const { id, version, done, unread } = item;
-    put({ id, version, done: !done, unread: false });
-    setUndo({ id, version, done, unread });
+    const before = { id, version, done, unread };
+    put({ id, version, done: !done, unread: false }, before);
+    setUndo(before);
     next();
   };
   const dismiss = () => {

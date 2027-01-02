@@ -171,7 +171,7 @@ function NameForm({ name, api, onDone }: NameFormProps): ReactNode {
             setDraft(event.target.value);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && !busy) {
               onDone();
             }
           }}
@@ -183,6 +183,7 @@ function NameForm({ name, api, onDone }: NameFormProps): ReactNode {
           type="button"
           size="sm"
           variant="ghost"
+          disabled={busy}
           onClick={() => {
             onDone();
           }}
