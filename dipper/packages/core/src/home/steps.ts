@@ -295,7 +295,7 @@ export const NEWS: readonly News[] = [
     title: "Test a custom app",
     about: "Try a button or filter and see what changes, without saving anything.",
     label: "Choose an app",
-    ask: "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
+    ask: "Ask me which custom app and control to test. Try it with app.custom.interact and tell me what happened. Don't edit the app.",
     page: "/docs/custom-apps.html",
     picture:
       "A custom app with a list of customers to win back. Its filter, set to High risk, is ringed.",

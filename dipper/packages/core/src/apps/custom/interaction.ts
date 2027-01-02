@@ -33,13 +33,14 @@ const InteractionStep = Type.Union([
   Type.Object({ click: Label, expect }, strict),
   Type.Object({ fill: Label, value: Type.String({ maxLength: 500 }), expect }, strict),
   Type.Object({ select: Label, value: Label, expect }, strict),
+  Type.Object({ drag: Label, to: Label, expect }, strict),
 ]);
 export type InteractionStep = Static<typeof InteractionStep>;
 export const InteractionSteps = Type.Array(InteractionStep, {
   minItems: 1,
   maxItems: 12,
   description:
-    "Use the exact button name or field label. For select, value is the visible option label.",
+    "Use the exact button name or field label. For select, value is the visible option label. For drag, drag and to are each an aria-label, a button name or visible text, such as a card's title and its new column.",
 });
 const Saved = Type.Object({ steps: InteractionSteps }, strict);
 

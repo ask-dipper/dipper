@@ -10,6 +10,7 @@ import { FromDraft } from "../apps/drafts/draft.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
+import { scratchTarget } from "./app-custom-scratch.ts";
 
 const Version = Type.Optional(
   Type.Integer({ minimum: 1, description: "Refuse a different draft version." }),
@@ -29,9 +30,10 @@ function savedSteps(test: string, files: Readonly<Record<string, string>>) {
 
 export const appCustomInteract = defineCommand({
   name: "app.custom.interact",
-  summary: "Tests a custom app's controls in a read-only browser and traces what happened.",
+  summary:
+    "Tests a custom app's controls in a browser that keeps nothing, and traces what happened.",
   description:
-    "Try a published custom app or draft (draft: true) in a fresh browser as the caller. Omit steps and test to inspect the screen, give steps to exercise controls, or pass test to replay a tests/<name>.interaction.json file containing {steps} with at least one expectation. Reports visible text, reads, errors and named controls. Stops on failure. Only passed verifies expectations; observed is not proof. No writes, Python, navigation or approvals. Needs Dipper's web server.",
+    "Try a published custom app or draft (draft: true) in a fresh browser as the caller. Omit steps and test to inspect the screen, give steps to click, fill, select and drag, or pass test to replay a tests/<name>.interaction.json file containing {steps} with at least one expectation. Reports visible text, reads, errors and named controls. Stops on failure. Only passed verifies expectations; observed is not proof. On a draft, table records and preferences save to a throwaway copy of its preview data, deleted after the run, so a later step can check what was saved. A published app can't save. No Python, navigation or approvals. Needs Dipper's web server.",
   example: {
     app: "count-lab",
     draft: true,
@@ -78,7 +80,7 @@ export const appCustomInteract = defineCommand({
       context,
       "Interaction checks need Dipper's web server (DIPPER_WEB_URL).",
     );
-    const report = await interact(target, actions);
+    const report = await interact(draft ? scratchTarget(target, context, app) : target, actions);
     await verifyVersion(context, app, version, packageHash);
     return {
       result: {
@@ -116,6 +118,6 @@ export const appCustomTest = defineCommand({
   role: "editor",
   mcp: "developer",
   run: async ({ app, version }, context) => ({
-    result: { app, ...(await runSavedChecks(context, app, version)) },
+    result: { app, ...(await runSavedChecks(context, scratchTarget, app, version)) },
   }),
 });

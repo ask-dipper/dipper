@@ -170,6 +170,24 @@ describe("dispatchBridgeCall", () => {
     expect(runCustomQuery).toHaveBeenCalledWith("crm", query, false);
   });
 
+  it("saves in a capture only for a draft whose saves go to a throwaway copy", async () => {
+    const setCustomPref = vi.fn(async () => Promise.resolve("newest"));
+    const api = fakeApi({ setCustomPref });
+    const save = async (extra: Partial<BridgeDispatch>) =>
+      send(api, "preferences.set", { key: "sort", value: "newest" }, { capture: true, ...extra });
+    expect(await save({ isDraft: true })).toMatchObject({ ok: false });
+    expect(await save({ isDraft: false, scratch: true })).toMatchObject({ ok: false });
+    expect(setCustomPref).not.toHaveBeenCalled();
+    expect(await save({ isDraft: true, scratch: true })).toMatchObject({ ok: true });
+    const action = { command: "app.create" };
+    expect(
+      await send(api, "actions.request", action, { capture: true, isDraft: true, scratch: true }),
+    ).toMatchObject({
+      ok: false,
+      error: "This SDK method is unavailable in a read-only screenshot.",
+    });
+  });
+
   it("gives tables.find every record, and refuses rather than leave some out", async () => {
     const at = "2026-12-01T10:00:00.000Z";
     const by = {

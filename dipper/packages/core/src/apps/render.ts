@@ -73,6 +73,8 @@ export interface Capture {
    * picker. Called once there is a browser, since a token made before could run out in line.
    */
   readonly renderToken?: (() => string) | undefined;
+  /** Sets the page up before it opens, such as to answer some of its requests here. */
+  readonly prepare?: ((page: Page) => Promise<void>) | undefined;
   /** What to do on the page once it has drawn, before its picture, such as opening a dialog. */
   readonly before?: ((page: Page) => Promise<void>) | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
@@ -94,7 +96,7 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
 }
 
 /** What page to draw, and for whom. */
-export type RenderTarget = Pick<Capture, "url" | "renderToken" | "owner" | "signal">;
+export type RenderTarget = Pick<Capture, "url" | "renderToken" | "owner" | "signal" | "prepare">;
 
 /** The caller then closes the browser, which ends whatever still runs in it. */
 async function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -271,6 +273,8 @@ async function inBrowser<T>(
     } else {
       await restrictComponentFrames(page, origin);
     }
+    // After the limits above, since the newest route answers first.
+    await capture.prepare?.(page);
     observe?.(page);
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
     await untilAborted(paintWhole(page, errors.TimeoutError), capture.signal);

@@ -82,6 +82,10 @@ native form submit is blocked):
 }
 ```
 
+- On a draft, test saving too: records and preferences go to a throwaway copy of the preview
+  data. Add a record, then `expect` its text. A published app only reads here.
+- Test drag and drop with `{ "drag": "Card title", "to": "Done" }`. Give each drop area an
+  `aria-label`, so `to` finds the area and not just its heading.
 - Assert the **effect** (`text`, `changed`, `dataset`, `query`), not just the click.
 - Save regression checks as `{"steps":[...]}` in `tests/<name>.interaction.json` using
   made-up inputs (never personal data or credentials) and replay via `test: "tests/..."`.
