@@ -74,8 +74,21 @@ const setsConfig = (plain: string): boolean =>
     ),
   );
 
+/**
+ * A {% raw %} block whose text could open a comment or a tag. Jinja writes that text as it is, so
+ * reading it as Jinja would hide the SQL after the block from the checks here.
+ * An odd start counts as one and an odd end doesn't, since either mistake then only refuses more.
+ */
+const RAW_OPENS =
+  /\{%[^\w{%]*raw\b(?:(?!\{%[-+]?[ \t\r\n]*endraw[ \t\r\n]*[-+]?%\})[\s\S])*?\{(?:[{#]|%(?![-+]?[ \t\r\n]*endraw[ \t\r\n]*[-+]?%\}))/u;
+
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
+  if (RAW_OPENS.test(text)) {
+    problems.push(
+      "A {% raw %} block in it holds {{, {% or {#, which could hide SQL from Dipper's checks. Leave those out of the block.",
+    );
+  }
   const plain = stripComments(text, problems);
   const reaches = [WRITING_MACRO, REACHES, DBT_AS_VALUE]
     .map((pattern) => pattern.exec(plain)?.[0])

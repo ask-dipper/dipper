@@ -14,7 +14,7 @@ export interface Feeds {
   readonly readBy: string[];
 }
 
-const NAME = String.raw`['"]([A-Za-z0-9_]+)['"]`;
+const NAME = String.raw`['"]([^'"]+)['"]`;
 /** ref('model') or ref('package', 'model'), each also with a version: the model is the last name. */
 const REF = new RegExp(
   String.raw`\bref\s*\(\s*(?:${NAME}\s*,\s*)?${NAME}(?:\s*,\s*\w+\s*=[^)]*)?\s*,?\s*\)`,
@@ -30,19 +30,33 @@ const PIECES =
 /** A SQL comment or quoted text, whichever starts first: neither counts inside the other. */
 const COMMENT_OR_TEXT = /--[^\n]*|\/\*[\s\S]*?\*\/|'[^']*'|"[^"]*"/g;
 
+/** A Jinja comment or tag, whichever starts first: a {# inside a tag is that tag's text. */
+const JINJA = /\{#[\s\S]*?#\}|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/g;
+
+const withoutJinjaComments = (sql: string): string =>
+  sql.replace(JINJA, (found) => (found.startsWith("{#") ? " " : found));
+
+const joinPieces = (text: string): string =>
+  text.replace(PIECES, (pieces) => `'${pieces.replace(/['"~\s]/g, "")}'`);
+
 /** The SQL without its comments, so a model named only in one isn't counted as read. */
 export function withoutComments(sql: string): string {
-  return sql
-    .replace(/\{#[\s\S]*?#\}/g, " ")
-    .replace(COMMENT_OR_TEXT, (found) => (/^['"]/.test(found) ? found : " "))
-    .replace(PIECES, (pieces) => `'${pieces.replace(/['"~\s]/g, "")}'`);
+  return joinPieces(
+    withoutJinjaComments(sql).replace(COMMENT_OR_TEXT, (found) =>
+      /^['"]/.test(found) ? found : " ",
+    ),
+  );
 }
 
 const sorted = (names: Iterable<string>): string[] => [...new Set(names)].toSorted();
 
-/** The models and staging tables one model's SQL names. */
+/**
+ * The models and staging tables one model's SQL names. Each Jinja tag counts by itself too: dbt
+ * renders one in an SQL comment, as in "-- depends_on: {{ ref('model') }}".
+ */
 export function readsOf(sql: string): Pick<Feeds, "models" | "sources"> {
-  const text = withoutComments(sql);
+  const tags = withoutJinjaComments(sql).match(JINJA) ?? [];
+  const text = [withoutComments(sql), ...tags.map(joinPieces)].join("\n");
   return {
     models: sorted([...text.matchAll(REF)].map((match) => match[2] ?? "")),
     sources: sorted(
