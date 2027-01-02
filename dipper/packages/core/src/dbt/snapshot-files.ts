@@ -6,7 +6,7 @@
 import { basename } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
+import { YAMLMap, YAMLSeq, type Document } from "yaml";
 import type { Context } from "../command.ts";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
@@ -26,6 +26,7 @@ import {
 } from "./snapshot.ts";
 import { publishedPii } from "./published.ts";
 import { columnOf, ColumnYaml, watchedTable, type WatchedColumn } from "./watched.ts";
+import { yamlIn } from "./yaml-text.ts";
 
 /** The schema dbt builds a snapshot in, which Dipper Connectors' namespace goes before. */
 export const SNAPSHOT_SCHEMA = "snapshots";
@@ -92,7 +93,7 @@ async function yamlSnapshots(
   files: readonly string[],
 ): Promise<ProjectSnapshot[]> {
   return (await fileTexts(repoDir, files, YAML)).flatMap(({ file, text }) => {
-    const value: unknown = parse(text);
+    const value = yamlIn({ file, text });
     const entries = Value.Check(SnapshotFile, value) ? (value.snapshots ?? []) : [];
     return entries.map(({ name, relation, config, columns }) => ({
       name,

@@ -146,6 +146,8 @@ test("A file that could reach past a check's scratch build is refused, with the 
     [macro("{{ env_var('SECRET') }}"), "env_var"],
     [macro("{{ dbt.drop_relation(this) }}"), "drop_relation"],
     [macro("select 1; select 2"), "no semicolon"],
+    [macro("select '--' as a; drop table x"), "no semicolon"],
+    [macro("{% if a %}--{% endif %} ; drop table x"), "no semicolon"],
     [
       {
         file: "transform/macros/schema.sql",

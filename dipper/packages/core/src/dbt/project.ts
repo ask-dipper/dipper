@@ -10,7 +10,7 @@ import { parseDocument } from "yaml";
 import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { ENDS_STATEMENT, readExpression } from "./jinja.ts";
-import { readSql, statementsOf, stripComments } from "./sql.ts";
+import { BRANCH, readSql, statementsOf, stripComments, TAGS } from "./sql.ts";
 import { WRITING_MACRO } from "./writing-macros.ts";
 import { textProblems } from "./yaml-text.ts";
 
@@ -74,9 +74,6 @@ const setsConfig = (plain: string): boolean =>
     ),
   );
 
-/** What each Jinja tag holds, where quoted text can become SQL. */
-const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
-
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
   const plain = stripComments(text, problems);
@@ -99,8 +96,10 @@ function macroProblems(text: string): string[] {
       `It defines ${named}, which dbt looks up by name to decide how or where every model is built. A check could then build over the tables people read.`,
     );
   }
+  // Quoted text in a tag can become SQL.
   const inTags = (plain.match(TAGS) ?? []).some((tag) => ENDS_STATEMENT.test(tag));
-  if (inTags || statementsOf(plain).includes(";")) {
+  const rendered = plain.replace(TAGS, (tag) => (tag.startsWith("{%") ? BRANCH : "value"));
+  if (inTags || statementsOf(rendered).includes(";")) {
     problems.push("The SQL must have no semicolon.");
   }
   return problems;

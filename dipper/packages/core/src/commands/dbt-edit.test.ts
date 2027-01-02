@@ -53,6 +53,30 @@ it("checks independent drafts as one pinned set and refuses a changed member", a
   }
 });
 
+it("groups a draft with one that reads it, and refuses two that read each other", async () => {
+  const repoDir = await fixtureRepo();
+  try {
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const edit = async (input: object) => runCommand("dbt.edit", { kind: "dbt", ...input }, who);
+    const reader = "fct_orders";
+    const sql = [{ old: "-- One row per non-test order,", new: "-- Orders," }];
+    expect(await edit({ name: reader, sql })).toMatchObject({ ok: true });
+    const first = { old: "-- One row per sale or refund line on a ", new: "-- Sales. " };
+    const read = { name: "fct_sales", include: [{ model: reader, version: 1 }] };
+    expect(await edit({ ...read, sql: [first] })).toMatchObject({
+      ok: true,
+      result: { with: [{ model: reader, version: 1 }] },
+    });
+    const back = { old: "-- Sales. ", new: "-- {{ ref('fct_orders') }} " };
+    expect(await edit({ name: "fct_sales", version: 1, sql: [back] })).toMatchObject({
+      ok: false,
+      error: { message: containing("read each other") },
+    });
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
 it("keeps templates intact across edits and refuses unsafe nested calls without replacing a draft", async () => {
   const repoDir = await fixtureRepo();
   try {

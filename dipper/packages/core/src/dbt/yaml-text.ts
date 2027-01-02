@@ -4,7 +4,21 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import { readYaml } from "../parse.ts";
+import type { LiveFile } from "../repo/live-files.ts";
 import { readExpression } from "./jinja.ts";
+
+/** What a YAML file of the project holds. Throws invalid_file, naming the file, for broken YAML. */
+export function yamlIn({ file, text }: Pick<LiveFile, "file" | "text">): unknown {
+  const read = readYaml(text);
+  if ("problems" in read) {
+    throw new CommandError(
+      "invalid_file",
+      `${file} isn't YAML Dipper can read: ${read.problems.join(" ")}`,
+    );
+  }
+  return read.value;
+}
 
 const Mapping = Type.Record(Type.String(), Type.Unknown());
 
