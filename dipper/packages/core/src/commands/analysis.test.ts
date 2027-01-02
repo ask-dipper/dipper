@@ -236,6 +236,20 @@ describe("a published notebook", () => {
     expect(fake.queries).toHaveLength(asked);
   });
 
+  it("says it was published when its rows couldn't be kept, and that it needs running", async () => {
+    const setPreference = async () => Promise.reject(new Error("The database is away."));
+    const away = { customState: { ...customState, setPreference } };
+    expect(await call("draft.publish", { kind: "app", name: APP }, away)).toMatchObject({
+      ok: true,
+      result: { warning: matching(/The database is away\..*analysis\.run/su) },
+    });
+    expect(await call("draft.get", { kind: "app", name: APP })).toMatchObject({ ok: false });
+    await share();
+    warehouseReturns({ status: "late", n: 4, contact: EMAIL });
+    expect(await call("analysis.run", { app: APP })).toMatchObject({ ok: true });
+    expect(await see("refunds")).toMatchObject(rowsOf({ status: "late" }));
+  });
+
   it("keeps the code, the draft and running it to developers", async () => {
     await publish();
     await share();

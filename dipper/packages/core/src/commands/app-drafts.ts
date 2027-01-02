@@ -11,7 +11,7 @@ import Type from "typebox";
 import { appDraftKind } from "./app-draft-kind.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
-import { entriesOf, withEntries, withoutEntry } from "../apps/drafts/draft.ts";
+import { entriesOf, partway, withEntries, withoutEntry } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
   AppTitle,
@@ -78,7 +78,7 @@ async function editDraft(
       context,
       id,
       (draft, { code }) => {
-        const plain = planned(draft, code);
+        const plain = planned(draft);
         const entries = entriesOf(context, plain);
         return plain.some(needsPicker)
           ? checkedEntries(context, { draft, code }, entries, catalog)
@@ -137,19 +137,19 @@ async function plannedOps(
   context: Context,
   id: string,
   sent: readonly AppEditOp[],
-): Promise<(draft: DraftBody, code: CodeFiles) => AppOp[]> {
+): Promise<(draft: DraftBody) => AppOp[]> {
   const ops = await frozenOps(context, id, sent);
   if (!ops.some(isCopy)) {
     const plain = ops.filter((op) => !isCopy(op));
     return () => plain;
   }
   const sources = await copySources(context, ops);
-  return (draft, code) => {
+  return (draft) => {
     const plain: AppOp[] = [];
     let current = draft;
     for (const op of ops) {
       const next = isCopy(op) ? copyOps(appOf(context, current), op, sources) : [op];
-      current = withEntries(context, current, entriesOf(context, next), code);
+      current = partway(context, current, entriesOf(context, next));
       plain.push(...next);
     }
     return plain;
@@ -165,7 +165,7 @@ function checkedEntries(
 ): DraftBody {
   let current = draft;
   for (const entry of entries) {
-    const next = withEntries(context, current, [entry], code);
+    const next = partway(context, current, [entry]);
     if (entry.kind === "op" && needsPicker(entry.op)) {
       const read = entry.op.op === "input.update" ? next : current;
       const app = appOf(context, read);
@@ -179,7 +179,7 @@ function checkedEntries(
     }
     current = next;
   }
-  return current;
+  return withEntries(context, draft, entries, code);
 }
 
 function needsPicker(op: AppOp): boolean {

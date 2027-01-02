@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { startFakeCube, type FakeCube, type FakeCubeOptions } from "../cube/fake.ts";
 import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
+import { matching } from "../test/matching.ts";
 
 const APP = `id: sales
 title: Weekly sales
@@ -48,6 +49,29 @@ async function salesOn(options: FakeCubeOptions = {}): Promise<DraftsRepo & { fa
 const edit = (...ops: object[]): object => ({ app: "sales", ops });
 
 describe("a change that Cube's catalog checks", () => {
+  it("takes a custom card before its code in one edit, as an edit without one does", async () => {
+    const repo = await salesOn();
+    const card = { id: "goal", type: "custom", source: "components/goal/index.tsx" };
+    const files = { "index.tsx": "export default function Goal() { return null; }\n" };
+    const ops = [
+      { op: "component.add", component: card },
+      { op: "component.code", name: "goal", files },
+    ];
+    expect(await repo.run("li@acme.com", "app.edit", edit(...ops, CONFIGURE))).toMatchObject({
+      ok: true,
+      result: { changes: [{}, {}, {}] },
+    });
+    // Left without its code, the card is still refused.
+    const other = {
+      op: "component.add",
+      component: { ...card, id: "other", source: "components/other/index.tsx" },
+    };
+    expect(await repo.run("li@acme.com", "app.edit", edit(other, CONFIGURE))).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: matching(/component\.code first/u) },
+    });
+  });
+
   it("doesn't make another person's change wait for a slow Cube, and keeps both", async () => {
     const asked = Promise.withResolvers<undefined>();
     const answer = Promise.withResolvers<undefined>();
