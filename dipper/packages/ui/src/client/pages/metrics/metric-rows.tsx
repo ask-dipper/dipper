@@ -203,7 +203,12 @@ export function Toolbar({
       />
       {areas.length < 2 ? null : <AreaPills browse={browse} areas={areas} />}
       {unlistedCount === 0 ? null : (
-        <Pill selected={showingUnlisted} onClick={browse.toggleUnlisted}>
+        <Pill
+          selected={showingUnlisted}
+          onClick={() => {
+            browse.showUnlisted(!showingUnlisted);
+          }}
+        >
           Show unlisted ({unlistedCount})
         </Pill>
       )}

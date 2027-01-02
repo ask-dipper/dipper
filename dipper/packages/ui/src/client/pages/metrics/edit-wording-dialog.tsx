@@ -38,6 +38,13 @@ function aliasesIn(typed: string): string[] {
   return [...new Set(aliases)];
 }
 
+/** A metric's aliases as their box first shows them. */
+const aliasText = ({ aliases }: Metric): string => aliases.join(", ");
+
+/** Aliases the person didn't change stay whole, even one written in the file with a comma in it. */
+const aliasesAfter = (metric: Metric, typed: string): string[] =>
+  typed === aliasText(metric) ? metric.aliases : aliasesIn(typed);
+
 /** What the dialog's boxes hold. The icon is undefined until the person picks one. */
 interface Typed {
   readonly title: string;
@@ -53,7 +60,7 @@ type Edit = Omit<MetricWording, "name" | "file" | "warnings">;
 function editOf(metric: Metric, typed: Typed): { readonly edit: Edit; readonly same: boolean } {
   const title = typed.title.trim();
   const description = typed.description.trim();
-  const aliases = aliasesIn(typed.aliases);
+  const aliases = aliasesAfter(metric, typed.aliases);
   // An icon the person didn't change isn't sent, so a metric with none of its own keeps none.
   const icon = typed.icon === metric.icon ? undefined : typed.icon;
   const wasUnlisted = metric.unlisted === true;
@@ -174,7 +181,7 @@ export function EditWordingDialog(props: EditWordingDialogProps): ReactNode {
   const [typed, setTyped] = useState<Typed>({
     title: metric.title,
     description: metric.description ?? "",
-    aliases: metric.aliases.join(", "),
+    aliases: aliasText(metric),
     icon: undefined,
     unlisted: metric.unlisted === true,
   });
