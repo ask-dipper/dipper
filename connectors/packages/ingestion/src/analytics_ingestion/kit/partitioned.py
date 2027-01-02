@@ -104,6 +104,7 @@ from analytics_client_config.run_tags import API_BUDGET
 
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
+from analytics_ingestion.kit.claims import DaysRead, claim_through
 from analytics_ingestion.kit.dagster import (
     capture_time,
     dataset_tag,
@@ -125,7 +126,6 @@ from analytics_ingestion.kit.plan import (
     Plan,
     catch_up,
     catch_up_window,
-    gap_free,
     run_window,
     snapshot_keys,
     spec,
@@ -272,14 +272,9 @@ def windowed_assets(
                 record_days(saved, days.daily, span)
             yield from results(keys, partial.saved, partial.metadata)
             raise dg.Failure(str(partial), allow_retries=False) from None
-        loading = {
-            key: key in selected for key in keys.values() if key not in days.weekly
-        }
-        at = incremental.held_back_snapshots(
-            record, snapshots, windowed.coverage_end(metadata, window[1])
-        )
-        claim = incremental.held_back_windowed(record, loading, span[1], at)
-        if claim is not None and gap_free(record, days.daily, span, loading):
+        read = DaysRead(span, chosen, metadata, window[1])
+        claim = claim_through(days, snapshots, record, read)
+        if claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
         loaded = Loaded(source.name, chosen, metadata, context.run.run_id)
         record_days(loaded, days.daily, span)

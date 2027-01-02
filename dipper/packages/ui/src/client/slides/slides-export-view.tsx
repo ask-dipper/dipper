@@ -10,7 +10,7 @@ import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
 import { PageProvider } from "../page.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDark } from "../theme/mode.ts";
-import { useBrandFonts, type ReadBrandFile } from "./brand-fonts.ts";
+import { useDeckFonts, type ReadBrandFile } from "./brand-fonts.ts";
 import { SlideFooter } from "./slide-canvas.tsx";
 import {
   boxPositionOf,
@@ -28,7 +28,7 @@ interface SlidesExportViewProps extends Setting {
     readonly getSlideBrandFile?: ReadBrandFile | undefined;
   };
   /** The company's own fonts. */
-  readonly fonts?: readonly SlideFont[] | undefined;
+  readonly fonts: readonly SlideFont[];
   readonly inputs: Inputs;
   /** The one slide to draw. Every slide that isn't hidden otherwise. */
   readonly slideId?: string | undefined;
@@ -95,7 +95,7 @@ export function SlidesExportView(props: SlidesExportViewProps): ReactNode {
   const ids = useMemo(() => awaitedIds(shown), [shown]);
   const [componentsDrawn, report] = useReady(ids);
   const { images, ready: imagesRead } = useSlideImages(shown.id, deck, api.getSlideImage);
-  const fontsLoaded = useBrandFonts(props.fonts, deck, api.getSlideBrandFile);
+  const fontsLoaded = useDeckFonts(props.fonts, deck, api.getSlideBrandFile);
   const read = [...page.datasets.values()].every((load) => load.state !== "loading");
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   const context = useMemo<SlideRenderContext>(

@@ -9,10 +9,10 @@ import dagster as dg
 import pytest
 from analytics_client_config import WAREHOUSES, Cadence, Refresh
 
+from analytics_ingestion.kit.crons import cron
 from analytics_ingestion.kit.dagster import (
     ScheduleSpec,
     cadence_tags,
-    cron,
     refresh_schedule,
 )
 from analytics_ingestion.kit.runtime import read_settings, target

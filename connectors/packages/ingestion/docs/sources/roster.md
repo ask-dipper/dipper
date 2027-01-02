@@ -22,6 +22,40 @@ reinterpreted at load; staging gives each its type. A field Roster adds is
 ignored until it is declared. Every row carries `_synced_at`, when the read
 that last returned it began.
 
+## Publishing a staged refresh
+
+The alternate publication path is not enabled by source registration. The
+reference Dagster consumer still writes raw tables directly. Never let it write
+beside a staged publisher. The gate only protects cooperating writers.
+
+For a complete daily refresh, a consumer can use `kit.refresh_publication`
+and `kit.staged_refresh`:
+
+1. Install a private control schema's writer and receipt tables once per
+   source. Use a dedicated connection to the selected warehouse database,
+   with no outer transaction. Claim a unique attempt token **before** reading.
+   Never reuse tokens or staging schemas for different reads.
+2. Load the four keyed streams and full contacts snapshot into a fresh,
+   private dataset. Freeze it after a successful read. Validate completion
+   separately: counts alone cannot tell whether a page was missed. Use the
+   deduplicated table counts for `StagedRefresh.complete`, not dlt's normalized
+   row counts. Inclusive page boundaries can repeat a key. A missing table
+   or an empty contacts snapshot must stop the refresh.
+3. Checkpoint the batch, not the customer rows. `StagedRefresh.publish` verifies
+   schema, counts and unique keys and commits all five replacements and the
+   receipt in one transaction. It then updates the load record. Replay the
+   same batch after a crash to finish recording days without rewriting data.
+   A cancelled or superseded attempt records nothing. Revoke at the destination
+   before cancelling execution; if publication won, it is too late to cancel.
+4. Only after completing the record can the consumer advance gap-free warehouse
+   coverage and request a downstream build. Those steps, staging cleanup,
+   scheduler ownership and deployment rollback remain the consumer's responsibility.
+
+This path assumes the existing raw tables and a full source selection. It
+doesn't migrate dlt pipeline state or implement partial backfills. A new
+generation can supersede an older one, so never give disjoint repair windows
+the same publication gate without first serializing the complete jobs.
+
 ## How it reads
 
 `source.ROSTER` is the source: the manifest above and a dlt `rest_api`

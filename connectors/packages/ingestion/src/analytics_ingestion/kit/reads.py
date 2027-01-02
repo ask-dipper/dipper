@@ -7,6 +7,7 @@ manifest (``table_slots``) and builds its schedules from the ``Slots``.
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Literal
 
 from analytics_ingestion.kit.windowed import Table, WindowedSource
@@ -14,6 +15,8 @@ from analytics_ingestion.kit.windowed import Table, WindowedSource
 # A weekly run happens every seven days, so it reads at least the last seven
 # days before the current one to overlap the previous one.
 WEEKLY_RERUN_DAYS = 7
+# A weekly run may list everything a source has, so it is stopped after a day.
+WEEKLY_MAX_RUNTIME = timedelta(days=1)
 
 # The scheduled runs of a source, fastest first: its refresh, the daily audit
 # beside a refresh faster than daily, and the Sunday weekly audit (ADR 0077).

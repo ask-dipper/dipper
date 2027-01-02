@@ -1,5 +1,0 @@
-- Comparing with the same period last year no longer drops February 28 when the range ends the day before a leap day. Upgrade step: none.
-- A question that puts metrics from several cubes on one shared calendar no longer widens a range or filter with a time of day to whole days. It says the metrics can't be combined that way instead. Upgrade step: none.
-- Dipper now sees that a dbt model reads another one when the SQL has `--` or `/*` inside a comment or quoted text, or names a version in `ref()`, so lineage shows it and the model it reads can't be removed by mistake. Upgrade step: none.
-- A segment's preview works out the share of rows it keeps from the cube's count of every row, not from a count with a filter or of one column's values that comes first. A cube with no count of every row still uses its first count. Upgrade step: none.
-- On Snowflake, a metric, dimension or segment can hold text with a backslash escape, such as `'O\'Brien'`, and a subquery hidden behind one, or behind a colon in quoted text, is refused. Upgrade step: none.

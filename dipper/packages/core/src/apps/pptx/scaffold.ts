@@ -1,5 +1,11 @@
 // OOXML package scaffold, Office theme, masters, layouts, and docProps for PowerPoint (.pptx) export.
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type SlideBox, type SlideTheme } from "@dipper/contracts";
+import {
+  primaryFontFamily,
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+  type SlideBox,
+  type SlideTheme,
+} from "@dipper/contracts";
 import { DEFAULT_PALETTE, OTHER, type Palette } from "../../theme/palette.ts";
 import { textZipEntry, type ZipEntry } from "./zip.ts";
 
@@ -94,7 +100,8 @@ export function paletteOf(theme: SlideTheme = {}, charts: Palette = DEFAULT_PALE
   const isDark = isDarkHex(bg);
   const mode = isDark ? "dark" : "light";
   const defs = isDark ? DARK_DEFAULTS : LIGHT_DEFAULTS;
-  const { titleFont = FONT, bodyFont = FONT } = theme;
+  const titleFont = theme.titleFont === undefined ? FONT : primaryFontFamily(theme.titleFont);
+  const bodyFont = theme.bodyFont === undefined ? FONT : primaryFontFamily(theme.bodyFont);
   const surface = hexOf(theme.surface, defs.surface);
   const ink = hexOf(theme.ink, defs.ink);
   const muted = hexOf(theme.muted, defs.muted);

@@ -7,6 +7,7 @@ import {
   comparedValue,
   compareSource,
   formatSingle,
+  primaryFontFamily,
   resolveMetricSegments,
   singleFormat,
   SLIDE_HEIGHT,
@@ -128,7 +129,12 @@ function textShapeXml(
     bold: el.bold === true || BOLD_ROLES.has(role),
     italic: el.italic === true,
     colorHex: textColorOf(el, pal),
-    font: el.font ?? (HEADING_ROLES.has(role) ? pal.titleFont : pal.bodyFont),
+    font:
+      el.font !== undefined
+        ? primaryFontFamily(el.font)
+        : HEADING_ROLES.has(role)
+          ? pal.titleFont
+          : pal.bodyFont,
     align: alignAttr(el.align),
     spcAft: role === "body" ? 400 : undefined,
   });

@@ -22,7 +22,7 @@ const drawnInChromium: DrawCheck = async (target) =>
 /** Why a component's code doesn't compile, or undefined when it does or nothing here can compile it. */
 async function uncompiled(
   { bundleCustomApp }: Pick<Context, "bundleCustomApp">,
-  code: Pick<CustomBundleInput, "id" | "entry" | "files">,
+  code: Pick<CustomBundleInput, "id" | "entry" | "files" | "fonts">,
 ): Promise<string | undefined> {
   if (bundleCustomApp === undefined) {
     return undefined;
@@ -46,7 +46,12 @@ export async function compileProblem(
   files: CodeFiles,
 ): Promise<string | undefined> {
   const { card, entry } = custom;
-  const problem = await uncompiled(context, { id: app.id, entry, files: codeOf(files, custom) });
+  const problem = await uncompiled(context, {
+    id: app.id,
+    entry,
+    files: codeOf(files, custom),
+    ...(card.fonts === undefined ? {} : { fonts: card.fonts }),
+  });
   return problem === undefined ? undefined : `${card.id}: ${problem}`;
 }
 

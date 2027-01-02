@@ -96,7 +96,7 @@ Fix every error, such as a box outside the slide or a dataset that doesn't exist
 These are done on the page, not in chat, so tell the person where to find them:
 
 - **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
-- **Change a font:** select a text and pick one from the font menu. The company's own fonts come first. **Theme font** goes back to the deck's own.
+- **Change a font:** select a text and pick one from the font menu. The company's own fonts come first, and any Google font can be named at the end of the list. **Theme font** goes back to the deck's own.
 - **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
 - **Set the brand:** choose **Brand and layouts** on the toolbar to change the deck's colors, chart colors, fonts, logo and footer. Admins can save them as a company theme, add company fonts, and choose **Use for new decks** in a theme's menu.
 - **Comment:** choose the comment button on the toolbar, then click or drag on the slide. Type `@` to name a coworker, which puts the comment in their Inbox. **Send to Dipper** on a thread asks Dipper to make the change, and it answers in the thread.

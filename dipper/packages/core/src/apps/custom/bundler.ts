@@ -7,6 +7,8 @@ export interface CustomBundleInput {
   readonly id: string;
   readonly entry: string;
   readonly files: Readonly<Record<string, string>>;
+  /** Custom font families or HTTPS font URLs to inline as @font-face rules in the frame. */
+  readonly fonts?: readonly string[] | undefined;
   /** One of the app's test files to compile in place of its entry. */
   readonly test?: string | undefined;
 }

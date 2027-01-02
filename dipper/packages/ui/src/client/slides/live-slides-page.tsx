@@ -1,12 +1,13 @@
 // A deck's page over its shared draft: reads its numbers as a dashboard's are read, with its inputs
 // in the URL, saves hand edits to the draft, and keeps its pictures, comments and brand on the server.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type {
-  App,
-  ExportedFile,
-  SlideCommentThread,
-  Slides,
-  WorkspaceSlideLibrary,
+import {
+  EMPTY_SLIDE_LIBRARY,
+  type App,
+  type ExportedFile,
+  type SlideCommentThread,
+  type Slides,
+  type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 import type { Api, AppApi } from "../api.ts";
 import { base64Of } from "../chat/shrink-image.ts";
@@ -111,7 +112,11 @@ function useBrandLibrary(api: LiveSlidesApi): WorkspaceSlideLibrary | undefined 
           setBrandLibrary(lib);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+          setBrandLibrary(EMPTY_SLIDE_LIBRARY);
+        }
+      });
     return () => {
       active = false;
     };

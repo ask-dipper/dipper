@@ -15,6 +15,7 @@ import type { Context } from "./command.ts";
 import type { Surface } from "./calls/caller.ts";
 import { aiNetworkOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
+import { assignedLoads } from "./load-worker.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { fileAppDrafts } from "./apps/drafts/draft.ts";
 import { signRenderToken, type RenderScope } from "./apps/render-token.ts";
@@ -60,7 +61,7 @@ export interface ContextOptions extends SignInServices {
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
   /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
-  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode" | "loadFonts"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
   /** Runs scripts. Unset, the config's Docker image does. Tests pass a stand-in. */
@@ -77,13 +78,13 @@ export interface ContextOptions extends SignInServices {
 }
 
 /** What the load, run, and check commands reach Dagster through, where the stack has one. */
-function dagsterOf({ dagsterUrl, sources }: Config): Partial<DagsterPorts> {
+function dagsterOf({ dagsterUrl, sources, dataDir }: Config): Partial<DagsterPorts> {
   if (dagsterUrl === undefined) {
     return {};
   }
-  return dagsterPorts(
-    dagsterUrl,
-    sources === undefined ? undefined : async () => pipelineJobs(sources),
+  return assignedLoads(
+    dagsterPorts(dagsterUrl, sources === undefined ? undefined : async () => pipelineJobs(sources)),
+    dataDir,
   );
 }
 

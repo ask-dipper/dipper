@@ -48,7 +48,7 @@ import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
 import { CommentsPanel } from "./comments-panel.tsx";
 import type { AddBrandFile, NewBrandFile } from "./brand-files.ts";
-import { BrandFontNames, useBrandFonts, type ReadBrandFile } from "./brand-fonts.ts";
+import { BrandFontNames, NO_FONTS, useDeckFonts, type ReadBrandFile } from "./brand-fonts.ts";
 import type { BrandChange } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
@@ -1067,16 +1067,14 @@ function PresentModeHost({
   );
 }
 
-/** Loads the company fonts the deck uses, and names them all for the font menus. */
+/** Loads the fonts the deck uses, and names the company's for the font menus. */
 function useFontNames(
-  {
-    brandLibrary: { fonts },
-    deck,
-  }: Pick<ReturnType<typeof useSlideEditor>, "brandLibrary" | "deck">,
-  read: ReadBrandFile | undefined,
+  { brandLibrary, deck }: Pick<ReturnType<typeof useSlideEditor>, "brandLibrary" | "deck">,
+  { initialBrandLibrary, readBrandFile }: SlidesPageProps,
 ): readonly string[] {
-  useBrandFonts(fonts, deck, read);
-  return useMemo(() => (fonts ?? []).map(({ family }) => family), [fonts]);
+  const fonts = brandLibrary.fonts ?? NO_FONTS;
+  useDeckFonts(initialBrandLibrary === undefined ? undefined : fonts, deck, readBrandFile);
+  return useMemo(() => fonts.map(({ family }) => family), [fonts]);
 }
 
 export function SlidesPage(props: SlidesPageProps): ReactNode {
@@ -1086,7 +1084,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
   const exported = useDeckExport(props.onExport);
   const image = useAddImage(props.onAddImage, state);
-  const fontNames = useFontNames(state, props.readBrandFile);
+  const fontNames = useFontNames(state, props);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   return (

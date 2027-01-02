@@ -3,6 +3,7 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   CUSTOM_CALCULATION,
+  primaryFontFamily,
   resolveMetricSegments,
   slideComponent,
   type ComponentElement,
@@ -105,16 +106,23 @@ export function fontSizeOf(element: TextElement): number {
   return element.role === undefined ? 20 : ROLE_SIZE[element.role];
 }
 
+function fontFamilyValue(spec: string | undefined): string | undefined {
+  if (spec === undefined || spec.trim() === "") {
+    return undefined;
+  }
+  return primaryFontFamily(spec);
+}
+
 /** The font the text is drawn in: its own, or its theme's. */
 function textFontFamilyOf(
   { font, role }: TextElement,
   theme: SlideTheme | undefined,
 ): string | undefined {
   if (font !== undefined) {
-    return font;
+    return fontFamilyValue(font);
   }
   const isHeading = role === "title" || role === "heading" || role === "callout";
-  return isHeading ? theme?.titleFont : theme?.bodyFont;
+  return fontFamilyValue(isHeading ? theme?.titleFont : theme?.bodyFont);
 }
 
 function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
@@ -300,7 +308,7 @@ function ComponentCard({
     <div
       className={`h-full w-full overflow-hidden rounded-card border border-border bg-card text-card-foreground ${still ? "pointer-events-none" : ""}`}
       data-slide-theme=""
-      style={{ ...componentVars(theme), fontFamily: theme?.bodyFont }}
+      style={{ ...componentVars(theme), fontFamily: fontFamilyValue(theme?.bodyFont) }}
     >
       <div
         className="flex origin-top-left flex-col gap-2 p-4"
@@ -311,7 +319,10 @@ function ComponentCard({
         }}
       >
         {title === undefined ? null : (
-          <h2 className="text-label font-semibold" style={{ fontFamily: theme?.titleFont }}>
+          <h2
+            className="text-label font-semibold"
+            style={{ fontFamily: fontFamilyValue(theme?.titleFont) }}
+          >
             {title}
           </h2>
         )}

@@ -100,9 +100,29 @@ export const SlideTheme = Type.Object(
           "Chart colors, in the order series take them. The workspace's own fill any left of 8.",
       }),
     ),
-    titleFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-    bodyFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-    numberFont: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+    titleFont: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 80,
+        description:
+          'Heading font family (system font or Google Font, such as "Playfair Display").',
+      }),
+    ),
+    bodyFont: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 80,
+        description: 'Body font family (system font or Google Font, such as "Inter").',
+      }),
+    ),
+    numberFont: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 80,
+        description:
+          'Number/KPI font family (system font or Google Font, such as "JetBrains Mono").',
+      }),
+    ),
     footer: Type.Optional(Type.String({ maxLength: 140 })),
     showSlideNumbers: Type.Optional(Type.Boolean()),
     logo: Type.Optional(SlideLogo),

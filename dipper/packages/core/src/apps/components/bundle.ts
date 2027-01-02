@@ -38,12 +38,17 @@ export async function bundleComponent(
   if (card === undefined) {
     throw new CommandError("not_found", `App ${id} has no custom component ${component}.`);
   }
-  return bundled(context, { id, entry: card.entry, files: codeOf(files, card) });
+  return bundled(context, {
+    id,
+    entry: card.entry,
+    files: codeOf(files, card),
+    ...(card.card.fonts === undefined ? {} : { fonts: card.card.fonts }),
+  });
 }
 
 async function bundled(
   context: Context,
-  code: Pick<CustomBundleInput, "id" | "entry" | "files">,
+  code: Pick<CustomBundleInput, "id" | "entry" | "files" | "fonts">,
 ): Promise<ComponentBundle> {
   if (context.bundleCustomApp === undefined) {
     throw needsWebServer(

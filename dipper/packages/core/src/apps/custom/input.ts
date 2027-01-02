@@ -4,6 +4,7 @@ import {
   CustomCapabilities,
   CustomEntryPath,
   CustomFilePath,
+  CustomFonts,
   Dataset,
   Instructions,
   Name,
@@ -41,6 +42,7 @@ const InlineFilesDescription =
 export const CustomStart = Type.Object(
   {
     entry: Type.Optional(CustomEntryPath),
+    fonts: Type.Optional(CustomFonts),
     capabilities: Type.Optional(CustomCapabilities),
     datasets: Type.Optional(Type.Record(Name, Dataset, strict)),
     files: Type.Optional(
@@ -69,6 +71,12 @@ export const EditCustomInput = Type.Object(
       }),
     ),
     entry: Type.Optional(CustomEntryPath),
+    fonts: Type.Optional(
+      Type.Union([CustomFonts, Type.Null()], {
+        description:
+          'Custom fonts to load and inline for this app (such as ["Playfair Display", "Inter"]). Pass null to clear.',
+      }),
+    ),
     capabilities: Type.Optional(CustomCapabilities),
     datasets: Type.Optional(Type.Record(Name, Type.Union([Dataset, Type.Null()]), strict)),
     instructions: Type.Optional(

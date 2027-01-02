@@ -1,1 +1,0 @@
-- Removing an app or another file that was copied into the client repo and never committed works. Dipper commits the file first, so git keeps it. Before, Dipper undid the removal and said Git couldn't commit it. Upgrade step: none.

@@ -7,6 +7,284 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.19.1
+
+- Dipper can take a picture of a dialog, menu or tab in a custom app, by clicking and filling
+  what opens it first. Upgrade step: none.
+- The guide to custom code lists every design token, with its light and dark values.
+  Upgrade step: none.
+- A script that calls a command scripts can't run, such as `app.table.update`, is told to run it
+  on its own, not that it doesn't exist. Upgrade step: none.
+- Dipper can test saving and drag and drop in a custom app's draft. Each test works on a copy of
+  the preview data, deleted when it ends. Upgrade step: none.
+- Publishing or discarding a dbt draft starts a cleanup only when a check of that draft left a build to delete, so publishing a chain of drafts no longer holds up the next check with empty cleanups. Upgrade step: none.
+- Chart axes tell small numbers apart (0.005 and 0.01, not 0 and 0), write 1.25K instead of 1.3K,
+  and no number shows as -0. Upgrade step: none.
+- The first cube in a workspace finds its dbt model's table in the warehouse by itself, and a table
+  name may be in capitals, as Snowflake lists it. Upgrade step: none.
+- Errors say more: which values a setting takes, which inputs an app has, which cells refer to each
+  other in a circle, and which map has a problem. Upgrade step: none.
+- Custom apps and custom components import one module, `@dipper/sdk`, described in one
+  [guide](docs/guide/custom-code-sdk.md). Code that imports `@dipper/app-sdk` or
+  `@dipper/component-sdk` keeps working. Upgrade step: none.
+- A custom app that fails while it loads shows the error, with a way to send it to Dipper, instead of a
+  blank page. Upgrade step: none.
+- An operator can hand daily loads to a separate worker. Dipper still starts and cancels them, shows
+  their runs and history, switches their schedules and changes their times. See
+  [assigning a load to a separate worker](docs/dagster-conventions.md#assigning-a-load-to-a-separate-worker).
+  Upgrade step: none.
+- **New app** has a **Slides** card, which opens the chat to build a slide deck with you. Upgrade step: none.
+- A change to people or groups goes by what you may do when it is made, not when you asked. Two admins who
+  removed each other at the same moment could both succeed, which left the workspace with no admin. Now
+  the second is refused. Upgrade step: none.
+- Renaming a group or scope to `true` or `null` no longer breaks the files that name it. Upgrade step: none.
+- Before someone is removed, Dipper says their apps are left with no owner until an admin picks one, as
+  happens, not that they stay the owner. Upgrade step: none.
+- In Auto, chat now reads every change an app's draft makes before it publishes the draft in one
+  commit with model drafts. Before, it could miss all but the first few and publish changes nobody
+  had asked for. It also no longer takes the AI model's own summary of a custom app for Dipper's
+  description. Upgrade step: none.
+- Chat no longer asks you to allow several model drafts or joins at once when your role can't make
+  them. It says so instead. Upgrade step: none.
+- Copying a chart from another app works when a filter there gives the chart its own copy of a
+  dataset its SQL reads. It was refused, or could read another dataset of the same name.
+  Upgrade step: none.
+- One `app.edit` can add a custom card before its code even when it also connects a filter or
+  copies a chart. Upgrade step: none.
+- When Dipper's database fails just after a notebook is published, the publish says so and how to
+  run the notebook again, instead of failing. Upgrade step: none.
+- Discarding a slide deck that was never published keeps the draft when its comments and pictures
+  couldn't be deleted, so you can discard it again. Upgrade step: none.
+- A custom app keeps what you did in it when it enters or leaves full screen. Escape leaves full
+  screen from inside the app too, and closes an open question first. Upgrade step: none.
+- A browser stays signed in until 7 days pass without using Dipper, as the CLI does. Before, it was
+  signed out 7 days after signing in, however often it was used. Upgrade step: none.
+- A chart's tooltip shows the new numbers when its data refreshes under the pointer, and comes back
+  when the pointer returns to a point from a marked date. A stacked bar chart with only negative
+  values fills its plot. Upgrade step: none.
+- A chart in chat no longer refuses hourly data across a clock change, whatever the server's time
+  zone. Upgrade step: none.
+- A large picture with a transparent background no longer turns black when you send it in chat.
+  Upgrade step: none.
+- A routine's next run in chat changes from "Tomorrow" to "Today" when the day comes, even if the
+  page stayed open. Upgrade step: none.
+- Copying an answer keeps the code in it exactly as shown. Upgrade step: none.
+- A function's table under "View activity" says when some of its rows were left out. Upgrade step:
+  none.
+- Chat recovers better from a lost connection: a failed read no longer stays on screen once the
+  conversation loads again, and no longer hides "Try again" for a message that wasn't sent.
+  Upgrade step: none.
+- When Dipper restarted just as it told a chat that a run had ended, and its person had reached a spending limit since, the chat could stop hearing about its other runs. It now carries on from the message already there. Upgrade step: none.
+- A chat reply no longer disappears from the page while the agent works when the connection falls behind. Upgrade step: none.
+- A chat title, preview or routine summary that is cut short no longer ends in half an emoji. Upgrade step: none.
+- `dipper mcp` now answers every request an agent sends to a Dipper on another machine. A reply that
+  held no answer, such as a proxy's page, left the agent waiting. Upgrade step: none.
+- `dipper login` says when an earlier sign-in couldn't be ended, and `dipper logout` refuses a second
+  address in place of ignoring it. Upgrade step: none.
+- The CLI removes control characters from a server's error before printing it, so the text can't drive
+  your terminal. It also gives a plain error for a `DIPPER_TOKEN` with a line break in it, and for
+  `--out -` when the program reading it stops early. Upgrade step: none.
+- A table's highlight on a date now works. It used to miss a date the table groups by week, month or
+  another period, and "equals" or "on or before" a day left that day out. Upgrade step: none.
+- Restoring an earlier version of an app keeps what its tables have since been allowed to hold, such
+  as an optional column or a new choice, so the restored app can be published. Upgrade step: none.
+- Copying a chart whose SQL starts with a query in parentheses, such as `(SELECT …) UNION ALL SELECT …`,
+  renames every dataset it reads, so the copy reads its own. Upgrade step: none.
+- A starter layout works on a slide with a long ID. When the brand library holds two versions of one
+  layout, a new slide uses the one the layout list names. Upgrade step: none.
+- Opening a cube to a new group keeps back a metric that reads a column another cube on the mart
+  hides from that group, also when it reads the column through another metric or dimension.
+  Upgrade step: if you opened such a cube to a new group before, check what that group sees.
+- Removing a cube keeps the views written in its file, and removing a cube or a join works when the
+  first metric Cube would run is hidden. Upgrade step: none.
+- A cube can move to another mart or table when its key dimension isn't named after its column, and
+  can go back to a key of several columns it had before. Upgrade step: none.
+- When Cube's reply is cut off or takes too long, Dipper asks again or says so, not that the reply
+  couldn't be read. Upgrade step: none.
+- `dipper.tables.find` and `app.table.find` match a column that holds a list or an object only when all
+  of it equals the filter. In Postgres, a list that only contained the filter's values matched too.
+  Upgrade step: none.
+- Saving a record or a preference that Postgres can't keep, such as text that ends in half of an emoji,
+  now says so instead of failing as an error in Dipper. Upgrade step: none.
+- A custom app's checks no longer take words on a page, such as `Change from "old" to "new"`, for an
+  import. They say which table file has an alias that can't be read, and which file is too large.
+  Upgrade step: none.
+- A file with a long blank stretch after `import` no longer makes Dipper stop answering while it checks
+  a custom app or component. Upgrade step: none.
+- Comparing with the same period last year no longer drops February 28 when the range ends the day before a leap day. Upgrade step: none.
+- A question that puts metrics from several cubes on one shared calendar no longer widens a range or filter with a time of day to whole days. It says the metrics can't be combined that way instead. Upgrade step: none.
+- Dipper now sees that a dbt model reads another one when the SQL has `--` or `/*` inside a comment or quoted text, or names a version in `ref()`, so lineage shows it and the model it reads can't be removed by mistake. Upgrade step: none.
+- A segment's preview works out the share of rows it keeps from the cube's count of every row, not from a count with a filter or of one column's values that comes first. A cube with no count of every row still uses its first count. Upgrade step: none.
+- On Snowflake, a metric, dimension or segment can hold text with a backslash escape, such as `'O\'Brien'`, and a subquery hidden behind one, or behind a colon in quoted text, is refused. Upgrade step: none.
+- Dipper now refuses a drafted dbt model or macro that hides a second SQL statement behind quotes,
+  comments, a dbt block or a macro, such as `select '--' as a; drop table x`. Upgrade step: none.
+- `dbt.remove` and `dbt.cleanup` now see a model that reads another only through a comment dbt
+  follows, such as `-- depends_on: {{ ref('fct_orders') }}`, so neither deletes a table it needs.
+  Upgrade step: none.
+- Drafting a new dbt model no longer replaces a YAML file that already has the model's name. Its
+  entry is added to that file. Upgrade step: none.
+- A YAML file of seeds or snapshots that can't be read is named when you draft any dbt model, instead
+  of Dipper reporting a fault of its own. Upgrade step: none.
+- `dbt.cleanup` leaves a removed model's name alone once a seed or a snapshot has it, and
+  `dbt.cleanup.list` no longer lists it. Upgrade step: none.
+- A group of dbt drafts can hold a model that reads the one it is grouped under. It was refused as
+  two models that read each other. Upgrade step: none.
+- `schedule.status` no longer says the retention pass deletes a custom app's leftover draft records,
+  and says it deletes functions' runs after 7 days. Upgrade step: none.
+- Your drafts stay yours when an admin changes the case of your email in `access.yaml`. Editing a cube, a Cube view, or a dbt file accepts version 0 to start a draft, as other drafts do, and undoing a change always shows the draft as the undo left it. Upgrade step: none.
+- A filter says that its values are loading, or why they couldn't load, instead of showing an empty
+  list or "No matching values". Upgrade step: none.
+- `dipper host update` puts a client's old versions back when the new ones don't come up, even if
+  the client's repo changed meanwhile. When it can't commit the new versions, it leaves the repo as it was. Upgrade step: none.
+- `dipper host backup` leaves no half-made copy behind when it is stopped. Upgrade step: none.
+- `dipper host restart` and `dipper host update` find a client by name in `DIPPER_CLIENTS_DIR`, as
+  the other `dipper host` commands do. Upgrade step: none.
+- `dipper host feedback-setup` leaves no copy of the token behind when a step fails. Upgrade step: none.
+- Inbox keeps Undo for your last move when an earlier one fails, and a row always opens from the
+  keyboard. Upgrade step: none.
+- Holding down a shortcut for search, chat, or the shortcuts list opens it once, where it opened
+  and closed over and over. While you edit an app, Alt, Ctrl, or ⌘ with an arrow key goes to the
+  browser, so Alt+Left goes back and no longer moves or resizes a component. Upgrade step: none.
+- `load.history.start` no longer starts a second history load of the same load when Dagster can't say whether one is running, and it returns the history load it started even when Dagster can't read it back. `load.history` and its preview report the failure instead of saying the load has no past days or no history loads. Upgrade step: none.
+- `load.history.cancel` says so when it couldn't find the queued and running runs to stop. Upgrade step: none.
+- `run.logs` gives the real last lines of a run with more than 20,000 events, where it gave lines from the middle. It refuses a log of more than 100,000 events. Upgrade step: none.
+- `run.list` says a queued run can't start while Dagster's limit on runs is 0, where it said the run was next. Upgrade step: none.
+- `source.pipe.remove` is refused while a dbt snapshot watches one of the pipe's raw tables, as `source.remove` already is. Upgrade step: none.
+- For someone without the `pii` scope, AI models no longer get customer emails with accented letters,
+  such as `rené@acme.com`, or ones a result uses as names, as in totals by email. Upgrade step: none.
+- Run logs now mask quoted secrets that hold spaces or commas, secrets in escaped JSON, and passwords in
+  addresses with no user, as Redis writes them. Masking a very long log line no longer holds up the
+  server. Upgrade step: none.
+- The Metrics page opens the metric you pick in search even while a draft is open, keeps unlisted
+  metrics in the list while you click through them from a link to one, and no longer leaves you on
+  an empty area after you hide them. Upgrade step: none.
+- Editing a metric's wording clears the note about a shared title once the title is its own, and
+  keeps an alias that has a comma in it whole. Upgrade step: none.
+- An admin who opens someone else's routine reads that only its owner can see its runs, in place of
+  an error. Upgrade step: none.
+- `web.read` gives up within seconds on a page built to be slow to read, which could hold up the whole server for minutes before. Upgrade step: none.
+- A saved function's result of several megabytes is read in a fraction of a second, where one of 32 MB could hold up the server for several seconds. Upgrade step: none.
+- A saved function keeps the first and last periods of dates written with a time, such as `2026-08-01T00:00:00.000` to `2026-10-31T23:59:59.999`. They were left out as unfinished. Upgrade step: none.
+- A connection refuses a path that climbs out of its address through an encoded slash, such as `..%2Fadmin`. Upgrade step: none.
+- A routine's report or an alert whose text holds a zero byte or half of an emoji now reaches Inbox.
+  Before, Postgres refused it, so a run that had worked counted as failed. A routine with a check
+  no longer starts its work again while an earlier run of it still goes. A schedule for a day that
+  never comes, such as February 30, is refused instead of kept and never run. `run.history` refuses
+  an `until` it can't read instead of leaving it out. Upgrade step: none.
+- Settings says an invite was sent again only once it went, so you can retry one that failed.
+  Upgrade step: none.
+- Adding a person, group or access token keeps what you type for the next one while the first saves.
+  Upgrade step: none.
+- Pressing Escape no longer hides why a spending limit didn't save. Upgrade step: none.
+- Your profile shows a role an admin changed after you saved your name. Upgrade step: none.
+- A number in a chat answer keeps its card when a word such as "bookings" or "months" follows it.
+  Dipper used to read the word's first letter as billion or million. Upgrade step: none.
+- `theme.series.set` changes or clears a color whose value `colors.yaml` writes without quotes, such
+  as `true` or `2026`. It used to say it had, and left the old one in place. Upgrade step: none.
+- `skill.save` refuses a name a workspace skill has even while that skill's file has a mistake in it,
+  since the saved skill could never run. A skill's blank description or title is now a mistake too,
+  which `dipper validate` names in a workspace skill. Upgrade step: none.
+- `skill.switch` keeps the format of the file it changes. Upgrade step: none.
+- `ai.ask` takes blank text from the AI model as an empty cell, and refuses a date that isn't on the
+  calendar, such as February 30. Upgrade step: none.
+- Editing a slide by hand no longer loses work: a click inside a text box keeps it open, Backspace in
+  the chat leaves the selected element alone, no key deletes one the slide grid hides, and two
+  pictures added one after the other are both saved. Upgrade step: none.
+- On a slide, pulling a resize handle too far keeps the opposite edge still, moving a thin line keeps
+  its height, text grows from the size it shows, and a comment box can be let go outside the slide.
+  Upgrade step: none.
+- One Esc leaves a full-screen presentation, and its controls fade without a mouse move. The deck
+  toolbar's menus close with Esc or a click outside, and it says when a slide link wasn't copied.
+  Upgrade step: none.
+- Saving a slide layout named without Latin letters, or after a built-in one, no longer replaces
+  another layout. Upgrade step: none.
+- A slide deck's PowerPoint file matches its slides more closely. Pictures keep their shape or are
+  cropped as the slide sets, instead of being stretched. Lines are thin and in their own color, and
+  clear shapes stay clear. Horizontal bars run in the same order, and series that don't add up,
+  such as averages, are no longer stacked. A deck whose text or data holds a stray control
+  character now opens, and one with an SVG address holding a percent sign now exports.
+  Upgrade step: none.
+- In a spreadsheet, a formula that fills several cells, such as `=SEQUENCE(3)`, now counts in all of
+  them. Dipper reads each cell's result, and a change that reaches a protected range through those
+  cells waits for review instead of publishing at once. Upgrade step: none.
+- A spreadsheet formula that is true or false now reads as true or false, not 1 or 0. Upgrade step: none.
+- Chat can repair a spreadsheet that has a circular reference, as long as it has no named ranges and
+  no draft. Upgrade step: none.
+- Deleting a spreadsheet row or column whose cells differ in the draft now stays in the draft, and so
+  does changing such a cell in the same edit that moves it. Undoing either used to publish the draft's
+  values. Upgrade step: none.
+- A named range still counts as used when the formula also names a tab with a double quote in it.
+  Upgrade step: none.
+- `explain_factors` no longer calls a factor a clear link because of rounding, when the outcome
+  never changes or is an exact sum of other columns. Upgrade step: none.
+- `predict_outcome` takes true and false for a yes or no column, and shows the sign of numbers
+  below zero when a scenario goes past the data. Upgrade step: none.
+- `trend`, `anomaly`, `explain_factors` and `predict_outcome` stop on a row with no period. Before,
+  they read it as the latest period. Upgrade step: none.
+- `test_difference` and `cluster` work on tables stacked with `pd.concat`. Upgrade step: none.
+- Very small numbers in a statistic's summary show their real size: 1.2e-10 read as 1.2e-1.
+  Upgrade step: none.
+- A length of time in a code run's table is text, such as `3 days 00:00:00`, not a broken date, and a
+  function's table with no rows keeps each column's type. Upgrade step: none.
+- A code run that a cancelled task or another non-standard exception stops now reports the error.
+  Before, it looked like it had finished. Upgrade step: none.
+- `trend` stops with a clear message when `season_length` is below 1. Before, 0 found the length, as
+  leaving it out still does. Upgrade step: leave `season_length` out instead of giving 0.
+- `anomaly` works without a period on a table with a column named like one it adds, such as `group`.
+  Upgrade step: none.
+- Reviewing a custom app's draft no longer shows an empty list under "Changes to what it saves"
+  when publishing would refuse a change to its tables. Upgrade step: none.
+- A table sorted by a column puts its empty cells last in both directions. In a column of numbers
+  they used to sort as zero. Text now always sorts the same way, whether or not it starts with a
+  capital letter. Upgrade step: none.
+- Text typed in an edit box while an earlier change to it is still being saved is no longer lost, and a
+  column width that isn't a number leaves the width as it was. Upgrade step: none.
+- A reference line or axis bound typed as `1,5` is refused, as an alert's threshold already is,
+  instead of being read as 15. Upgrade step: none.
+- An alert's preview no longer shows for a condition changed while it was being worked out.
+  Upgrade step: none.
+- "8 hours ago" under a KPI is right across a change to or from summer time. Upgrade step: none.
+- Screen readers and voice control name a chart option, such as "Target" or "Linear", by the words on
+  its button, and the search box in a driver tree's split menu has a name. Upgrade step: none.
+- Removing an app or another file that was copied into the client repo and never committed works. Dipper commits the file first, so git keeps it. Before, Dipper undid the removal and said Git couldn't commit it. Upgrade step: none.
+- A `warehouse.query` or `warehouse.export` row that holds a NaN or an infinite number keeps its text as it is. Before, the word NaN or Infinity in that row's text could turn into null. Upgrade step: none.
+- A spreadsheet with warehouse data stays open, with its unsaved edits, when its draft is published
+  or discarded elsewhere, when a window on Home shows the published copy, and when a check of your
+  access fails for a passing reason. It still closes when you lose access. Upgrade step: none.
+- Leaving a spreadsheet while a cell can't be finished says so, without marking the sheet as not
+  saved. A second editable copy of a data tab gets a name of its own. Upgrade step: none.
+- A workspace file with a YAML alias that has no anchor, such as `*total`, or a bad merge is named with its problem. Before, Dipper itself broke on it. Upgrade step: none.
+- Copying a chart into an app that already uses its dataset's name no longer breaks SQL in which an
+  alias or a `WITH` query has that same name. Upgrade step: none.
+- Dipper still knows your own work when `access.yaml` changes the case of your email address: a plain
+  undo of an app change, writing to a custom app's owner-only table, what your saved checks saw, and
+  the preview a deletion needs. Publishing a dbt model no longer calls your own drafts someone
+  else's. Upgrade step: none.
+- Run logs and errors now mask email addresses with accented, Greek or Cyrillic letters in full.
+  Upgrade step: none.
+- A code run that prints or answers with half a split character, such as part of an emoji, keeps its
+  result, with � in that place. Before, the whole run was lost. Upgrade step: none.
+- A code run's table takes NumPy's long numbers, and shows NumPy dates in plain rows as dates, not
+  huge numbers. Upgrade step: none.
+- Inbox keeps Undo for an item you moved twice when its first move fails. Upgrade step: none.
+- Your profile stays open while your name saves, so you see why if it fails. Upgrade step: none.
+- `dipper mcp --as` answers the requests it has already been sent when the agent closes its input.
+  Before, it dropped them and stopped, as `dipper mcp` without `--as` never did. Upgrade step: none.
+- Dipper now refuses a drafted macro with `{{`, `{%` or `{#` inside a `{% raw %}` block, which could
+  hide a second SQL statement from its checks. Upgrade step: none.
+- Lineage and the checks before a source or table is removed now see a model or source that dbt
+  follows from an SQL comment, such as `-- depends_on: {{ ref('fct_orders') }}`, as `dbt.remove`
+  does. Upgrade step: none.
+- Alt, Ctrl, or ⌘ with an arrow key goes to the browser from the edge of the chat, a spreadsheet's
+  tabs, and a presentation too, so Alt+Left goes back. You can open a comment on a slide with the
+  keyboard. When the chat can't be read after a new run, it no longer offers to send an older
+  message again. Upgrade step: none.
+- An app, hub or pipe file that uses a YAML alias with no anchor, such as `title: *t`, is listed with its
+  problem instead of breaking the pages that read it. An app edit or a setting that would take out a value
+  the file uses again by its anchor is refused, and says so. Upgrade step: none.
+- A change to settings goes by what you may do when it is made, not when you asked. Upgrade step: none.
+- The first change saved to a client repo that Git has no index for yet works. Upgrade step: none.
+
 ## 0.19.0
 
 - Breaking: An app's draft is now read, undone, discarded and published with the same commands as every other draft: `draft.get`, `draft.undo`, `draft.discard` and `draft.publish`, with `kind: app` and the app's id as `name`. They replace `app.draft.get`, `app.draft.undo`, `app.discard` and `app.publish`. `draft.list` now lists app drafts too. Upgrade step: none for your drafts. Change any script, and any routine without AI that publishes an app, to use the new commands.

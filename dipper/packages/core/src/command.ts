@@ -172,6 +172,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly checkCode?: CodeChecker | undefined;
   /** Compiles the code of a custom app or component into an isolated browser bundle. */
   readonly bundleCustomApp?: CustomBundler | undefined;
+  /** Fetches and inlines custom fonts as sanitized @font-face CSS. */
+  readonly loadFonts?: ((specs: readonly string[]) => Promise<string>) | undefined;
   /**
    * Starts code runs for code.run, code.read, and function.run. Unset where there is no sandbox, and
    * they say so.

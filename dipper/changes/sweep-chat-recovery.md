@@ -1,3 +1,0 @@
-- When Dipper restarted just as it told a chat that a run had ended, and its person had reached a spending limit since, the chat could stop hearing about its other runs. It now carries on from the message already there. Upgrade step: none.
-- A chat reply no longer disappears from the page while the agent works when the connection falls behind. Upgrade step: none.
-- A chat title, preview or routine summary that is cut short no longer ends in half an emoji. Upgrade step: none.

@@ -135,6 +135,7 @@ export async function bundleCustomPackage(
     id: pkg.id,
     entry: pkg.app.custom.entry,
     files: pkg.files,
+    ...(pkg.app.custom.fonts === undefined ? {} : { fonts: pkg.app.custom.fonts }),
     ...(test === undefined ? {} : { test }),
   });
   return {
