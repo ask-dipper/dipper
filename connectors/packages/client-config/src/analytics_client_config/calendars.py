@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from itertools import pairwise
 from typing import cast
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.lanes import Cadence
 from analytics_client_config.reader import Reader
@@ -161,19 +160,6 @@ def _too_fast(rules: tuple[Window, ...], minimum: int) -> bool:
     return False
 
 
-def _zone(reader: Reader) -> str | None:
-    if not reader.has("zone"):
-        return None
-    zone = reader.text("zone")
-    try:
-        if zone != "UTC" and ("/" not in zone or zone.startswith(("posix/", "right/"))):
-            raise ValueError
-        _ = ZoneInfo(zone)
-    except (ValueError, ZoneInfoNotFoundError):
-        raise reader.error("use an IANA time zone", "zone") from None
-    return zone
-
-
 def _pause(reader: Reader) -> datetime | None:
     if not reader.has("pauseUntil"):
         return None
@@ -225,7 +211,7 @@ def calendar(parent: Reader, minimum: int) -> Calendar | None:
         raise reader.error("shift explicit rules by at most one week", "offsetMinutes")
     return Calendar(
         rules if reader.has("rules") else None,
-        _zone(reader),
+        reader.time_zone("zone") if reader.has("zone") else None,
         _excluded(reader),
         _pause(reader),
         _parents(reader, minimum),
