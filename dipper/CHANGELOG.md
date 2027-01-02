@@ -7,6 +7,14 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.19.3
+
+- A developer can keep the tables a dbt check built for up to 14 days with `draft.check.keep`. With the
+  new `dbt.drop_expired_checks` setting on, Dipper Connectors deletes them a day after the check ends,
+  so an open draft no longer holds storage for good. Upgrade step: upgrade Dipper Connectors to the
+  release with `dbt_check_sweep`, read its first report in Dagster, then turn the setting on.
+- Added a Skills page (`/skills`, linked from the account menu and search) for browsing, inspecting, running, and managing workspace, personal, and built-in skills. Upgrade step: none.
+
 ## 0.19.2
 
 - On a tall screen, a deck's slide sits in the middle of the page instead of at the top. Upgrade step: none.
