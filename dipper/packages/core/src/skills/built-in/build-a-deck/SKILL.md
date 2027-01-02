@@ -26,6 +26,8 @@ quality pass before presenting.
    `table_commentary`, `callout`, `section`, `blank`) using `slide.add` or
    `slide.apply_layout`, then place or adjust typed elements (`text`, `component`,
    `shape`, `image`) freely with `slide.element.add` and `slide.element.update`.
+   For a photo on the web, copy it in with `app.slides.images.fetch` and name the id it returns
+   as `asset`. Never link to it with `src`: it would be blank in screenshots and downloads.
 5. **Keep slides crisp and scannable.** Leave generous margins (at least 72px), keep body
    text at 18–24px, never pack more than one primary chart and three short bullets per
    slide, and write concise speaker notes for each slide.

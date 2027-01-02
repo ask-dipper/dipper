@@ -78,6 +78,7 @@ Every item on a slide is a typed element. Typing elements — rather than genera
 
 - **Inline metric tokens (Stage 2).** Text elements can reference a dataset cell (for example, `{{headline.net_revenue}}`) so narrative sentences stay in sync with charts when the period refreshes, and show a metric hover card in view mode. Stage 1 keeps text plain and updates copy through the agent or hand edits.
 - **Brand assets and images.** Images uploaded to a deck or saved as workspace brand assets (such as logos) live in the client repo (within Dipper's file-size limits) or workspace asset storage, referenced by ID so the agent can place them reliably across slides.
+- **Pictures from the web.** Dipper copies a PNG, JPEG or SVG of up to 3 MB from its address into the deck, after [asking about a new site](agent-runtime.md#untrusted-content). An image can also link to an address, but the headless browser [loads nothing from outside hosts](apps.md#images-and-links), so a linked picture is blank in screenshots and downloaded files, and the check warns about it.
 - **Governed by default.** Charts, numbers, and tables reuse Dipper's existing chart renderer, series color mapping (`colors.yaml`), good/bad colors, and metric hover cards.
 
 ## Layouts, presets, and brand styling

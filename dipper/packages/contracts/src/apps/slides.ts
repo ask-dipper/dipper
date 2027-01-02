@@ -191,13 +191,15 @@ export const ImageElement = Type.Object(
     at: SlideBox,
     asset: Type.Optional({
       ...AssetId,
-      description: "A picture added to this deck, by the id app.slides.images.add gave it.",
+      description:
+        "A picture added to this deck, by the id app.slides.images.add or app.slides.images.fetch gave it.",
     }),
     src: Type.Optional(
       Type.String({
         minLength: 1,
         maxLength: 2048,
-        description: "The picture's web address, in place of asset.",
+        description:
+          "The picture's web address, in place of asset. It is blank in screenshots and downloaded files, so copy it in with app.slides.images.fetch and use asset instead.",
       }),
     ),
     alt: Type.String({ maxLength: 200 }),

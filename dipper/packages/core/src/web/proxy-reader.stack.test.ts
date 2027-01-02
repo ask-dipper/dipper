@@ -28,5 +28,8 @@ describe("web.read through Smokescreen", () => {
     "http://10.0.0.1/",
   ])("refuses %s", async (url) => {
     expect((await rejectionOf(reader.read(url))).message).toMatch(refused(new URL(url).href));
+    expect((await rejectionOf(reader.picture(url, 1000))).message).toMatch(
+      refused(new URL(url).href),
+    );
   });
 });

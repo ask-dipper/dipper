@@ -1,5 +1,5 @@
-// The web reader web.read uses (concept/agent-runtime.md#untrusted-content). Every request goes to
-// Smokescreen, the stack's outbound proxy, which looks up the host name itself and refuses private
+// The web reader web.read and app.slides.images.fetch use
+// (concept/agent-runtime.md#untrusted-content). Every request goes to Smokescreen, the stack's outbound proxy, which looks up the host name itself and refuses private
 // and internal addresses. This module never looks up or connects to a page's host: with the proxy
 // down, a read fails. It uses node:http, whose agents take a proxy, and sends only a plain GET.
 import { Agent as HttpAgent, request as httpRequest, type IncomingMessage } from "node:http";
@@ -27,6 +27,12 @@ interface Agents {
   readonly https: HttpsAgent;
 }
 
+/** What a read asks for, and what it makes of a successful reply. */
+interface Wanted<T> {
+  readonly accept: string;
+  readonly take: (at: URL, response: IncomingMessage) => Promise<T>;
+}
+
 interface Reply {
   readonly response: IncomingMessage;
   readonly status: number;
@@ -46,11 +52,8 @@ function proxyAnswer(url: string, status: unknown, cause?: unknown): CommandErro
 }
 
 /** Sends one GET through the proxy, with no cookies, sign-in, or body. */
-async function send(at: URL, agents: Agents, signal: AbortSignal): Promise<Reply> {
-  const headers = {
-    accept: "text/html, text/plain, application/json, */*;q=0.5",
-    "user-agent": USER_AGENT,
-  };
+async function send(at: URL, accept: string, agents: Agents, signal: AbortSignal): Promise<Reply> {
+  const headers = { accept, "user-agent": USER_AGENT };
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     const outgoing =
       at.protocol === "https:"
@@ -62,9 +65,10 @@ async function send(at: URL, agents: Agents, signal: AbortSignal): Promise<Reply
   return { response, status: response.statusCode ?? 0 };
 }
 
-/** The reply's first MAX_BYTES bytes, and whether it had more. */
+/** The reply's first `max` bytes, and whether it had more. */
 async function bodyOf(
   response: IncomingMessage,
+  max: number,
 ): Promise<{ readonly bytes: Buffer; readonly cut: boolean }> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -73,12 +77,12 @@ async function bodyOf(
   for await (const chunk of body) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size > MAX_BYTES) {
+    if (size > max) {
       response.destroy();
       break;
     }
   }
-  return { bytes: Buffer.concat(chunks).subarray(0, MAX_BYTES), cut: size > MAX_BYTES };
+  return { bytes: Buffer.concat(chunks).subarray(0, max), cut: size > max };
 }
 
 /** The bytes as text, in the character set the reply names, or UTF-8. */
@@ -98,7 +102,7 @@ function decoded(bytes: Buffer, contentType: string): string {
 /** The page a successful reply holds, cut to the limits. */
 async function pageOf(at: URL, response: IncomingMessage): Promise<WebPage> {
   const contentType = response.headers["content-type"] ?? "";
-  const { bytes, cut } = await bodyOf(response);
+  const { bytes, cut } = await bodyOf(response, MAX_BYTES);
   const text = pageText(decoded(bytes, contentType), contentType, at);
   if (text === undefined) {
     return fail(`${at.href} isn't a page of text (${contentType.split(";")[0] ?? ""}).`);
@@ -110,6 +114,24 @@ async function pageOf(at: URL, response: IncomingMessage): Promise<WebPage> {
   const note = `[Dipper cut the page here, at ${String(kept.length)} characters.]`;
   return { url: at.href, text: `${kept}\n\n${note}` };
 }
+
+const PAGE: Wanted<WebPage> = {
+  accept: "text/html, text/plain, application/json, */*;q=0.5",
+  take: pageOf,
+};
+
+const pictureUpTo = (maxBytes: number): Wanted<Buffer> => ({
+  // Many image hosts answer with WebP or AVIF unless the request leaves them out.
+  accept: "image/png, image/jpeg, image/svg+xml",
+  take: async (at, response) => {
+    const { bytes, cut } = await bodyOf(response, maxBytes);
+    return cut
+      ? fail(
+          `${at.href} is over ${String(Math.round(maxBytes / 1_000_000))} MB. Use the address of a smaller version.`,
+        )
+      : bytes;
+  },
+});
 
 /**
  * Where a redirect leads. One to another site stops the read: the person allowed this host only,
@@ -127,10 +149,15 @@ function redirected(at: URL, response: IncomingMessage): URL {
   return next;
 }
 
-async function follow(start: URL, agents: Agents, signal: AbortSignal): Promise<WebPage> {
+async function follow<T>(
+  start: URL,
+  wanted: Wanted<T>,
+  agents: Agents,
+  signal: AbortSignal,
+): Promise<T> {
   let at = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const { response, status } = await send(at, agents, signal);
+    const { response, status } = await send(at, wanted.accept, agents, signal);
     if (response.headers[PROXY_ERROR] !== undefined) {
       response.resume();
       throw proxyAnswer(at.href, status);
@@ -138,7 +165,7 @@ async function follow(start: URL, agents: Agents, signal: AbortSignal): Promise<
     if (REDIRECTS.has(status)) {
       at = redirected(at, response);
     } else if (status >= 200 && status < 300) {
-      return pageOf(at, response);
+      return await wanted.take(at, response);
     } else {
       response.resume();
       return fail(`${at.href} answered with status ${String(status)}.`);
@@ -157,38 +184,40 @@ function failure(url: string, error: unknown): CommandError {
     return proxyAnswer(url, error.statusCode, error);
   }
   if (code === "ECONNREFUSED") {
-    const message = "Dipper's outbound proxy isn't running, so it can't read web pages.";
+    const message = "Dipper's outbound proxy isn't running, so it can't read from the web.";
     return new CommandError("upstream", message, { cause: error });
   }
   return new CommandError("upstream", `Dipper couldn't read ${url}.`, { cause: error });
 }
 
-/** Reads pages through the outbound proxy at `proxyUrl`, and no other way. */
+/** Reads pages and pictures through the outbound proxy at `proxyUrl`, and no other way. */
 export function proxyWebReader(proxyUrl: string): WebReader {
   const proxyEnv = { HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl };
   const agents = { http: new HttpAgent({ proxyEnv }), https: new HttpsAgent({ proxyEnv }) };
+  const get = async <T>(url: string, wanted: Wanted<T>, signal?: AbortSignal): Promise<T> => {
+    const start = URL.parse(url);
+    if (start === null || (start.protocol !== "https:" && start.protocol !== "http:")) {
+      return fail(`${url} isn't an http or https address.`);
+    }
+    // A name and password in the address would go out as a sign-in.
+    start.username = "";
+    start.password = "";
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
+    const stop = signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
+    try {
+      return await follow(start, wanted, agents, stop);
+    } catch (error) {
+      if (error instanceof CommandError || signal?.aborted === true) {
+        throw error;
+      }
+      if (timeout.aborted) {
+        return fail(`${start.href} took too long to answer.`, error);
+      }
+      throw failure(start.href, error);
+    }
+  };
   return {
-    read: async (url, signal) => {
-      const start = URL.parse(url);
-      if (start === null || (start.protocol !== "https:" && start.protocol !== "http:")) {
-        return fail(`${url} isn't an http or https address.`);
-      }
-      // A name and password in the address would go out as a sign-in.
-      start.username = "";
-      start.password = "";
-      const timeout = AbortSignal.timeout(TIMEOUT_MS);
-      const stop = signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
-      try {
-        return await follow(start, agents, stop);
-      } catch (error) {
-        if (error instanceof CommandError || signal?.aborted === true) {
-          throw error;
-        }
-        if (timeout.aborted) {
-          return fail(`${start.href} took too long to answer.`, error);
-        }
-        throw failure(start.href, error);
-      }
-    },
+    read: async (url, signal) => get(url, PAGE, signal),
+    picture: async (url, maxBytes, signal) => get(url, pictureUpTo(maxBytes), signal),
   };
 }

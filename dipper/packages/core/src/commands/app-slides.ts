@@ -30,7 +30,7 @@ import {
   changeSlideThread,
   readSlideComments,
 } from "../apps/slides-comments.ts";
-import { addSlideImage, readSlideImage } from "../apps/slides-images.ts";
+import { addSlideImage, fetchSlideImage, readSlideImage } from "../apps/slides-images.ts";
 import { feedsModel } from "../surface.ts";
 
 const COMMENTS_RESULT = Type.Object({ threads: Type.Array(SlideCommentThread) }, strict);
@@ -148,6 +148,14 @@ async function capturedLayout(
   return captureSlideAsLayout(slide, capture);
 }
 
+/** Refuses anyone who can't change the deck's draft, and an app that isn't a deck. */
+async function openDeckToChange(context: Context, id: string): Promise<void> {
+  const { app } = await openAppDraft(context, id, { change: true });
+  if (app.slides === undefined) {
+    throw notADeck(id);
+  }
+}
+
 export const appSlidesImagesAdd = defineCommand({
   name: "app.slides.images.add",
   description:
@@ -162,11 +170,29 @@ export const appSlidesImagesAdd = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, name, dataUrl }, context) => {
-    const { app: deck } = await openAppDraft(context, app, { change: true });
-    if (deck.slides === undefined) {
-      throw notADeck(app);
-    }
+    await openDeckToChange(context, app);
     return { result: await addSlideImage(context, app, { name, dataUrl }) };
+  },
+});
+
+export const appSlidesImagesFetch = defineCommand({
+  name: "app.slides.images.fetch",
+  description:
+    "Copies a PNG, JPEG or SVG picture of up to 3 MB from a web address into a slide deck and returns its id, which an image element names as asset. Use it for any picture on the web: one that a slide only links to with src is blank in screenshots and downloaded files.",
+  input: Type.Object(
+    { app: AppId, url: Type.String({ pattern: "^https://[^\\s/]+", maxLength: 2048 }) },
+    strict,
+  ),
+  // Without the picture itself, which would fill the AI model's context.
+  output: Type.Object({ id: AssetId, name: SlideImage.properties.name }, strict),
+  effects: "write",
+  mcp: false,
+  draft: true,
+  role: "editor",
+  run: async ({ app, url }, context) => {
+    await openDeckToChange(context, app);
+    const { id, name } = await fetchSlideImage(context, app, url);
+    return { result: { id, name } };
   },
 });
 

@@ -97,6 +97,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   ],
   "app.slides.comments.resolve": ["Changed a comment on a deck", "Changing a comment on a deck"],
   "app.slides.images.add": ["Added a picture to a deck", "Adding a picture to a deck"],
+  "app.slides.images.fetch": ["Copied a picture into a deck", "Copying a picture into a deck"],
   "app.slides.images.get": ["Read a deck's picture", "Reading a deck's picture"],
   "app.slides.layouts": ["Read the slide layouts", "Reading the slide layouts"],
   "app.component.get": ["Read a component's code", "Reading a component's code"],

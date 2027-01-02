@@ -7,7 +7,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppCheck } from "../apps/check-result.ts";
 import { DraftView } from "../apps/drafts/schema.ts";
-import type { runCommand } from "../registry.ts";
+import { runCommand } from "../registry.ts";
 import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
 
@@ -189,6 +189,38 @@ it("refuses a component whose dataset isn't there", async () => {
   });
   expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   expect(JSON.stringify(refused)).toContain("nowhere");
+});
+
+it("copies a picture from the web into the deck, and warns of one only linked", async () => {
+  const url = "https://shop.example/photos/blanket.png?width=900";
+  const fetchFrom = async (bytes: Buffer) =>
+    runCommand(
+      "app.slides.images.fetch",
+      { app: DECK, url },
+      {
+        ...repo.as(LI),
+        web: {
+          read: async () => Promise.reject(new Error("Not a page.")),
+          picture: async () => Promise.resolve(bytes),
+        },
+      },
+    );
+  const png = Buffer.from(PNG.split(",")[1] ?? "", "base64");
+  const { id } = await ok(Type.Object({ id: Type.String() }), fetchFrom(png));
+  expect(await call(LI, "app.slides.images.get", { id })).toMatchObject({
+    ok: true,
+    result: { name: "blanket.png", dataUrl: PNG },
+  });
+  expect(await fetchFrom(Buffer.from("<html><svg></svg></html>"))).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+
+  const at = { x: 900, y: 240, w: 200, h: 100 };
+  const photo = { id: "photo", kind: "image", at, src: url, alt: "Blanket" };
+  await edit({ op: "slide.element.add", slide: "s1", element: photo });
+  const check = async () => JSON.stringify(await ok(ANY, call(LI, "app.check", { draft: true })));
+  expect(await check()).toContain("app.slides.images.fetch");
 });
 
 it("keeps a deck's pictures for the people who can open it, and copies them with it", async () => {

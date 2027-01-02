@@ -89,6 +89,7 @@ import {
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
+  appSlidesImagesFetch,
   appSlidesImagesGet,
 } from "./commands/app-slides.ts";
 import { appFilters } from "./commands/app-filters.ts";
@@ -334,6 +335,7 @@ export const commands: readonly Command[] = [
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
   appSlidesImagesAdd,
+  appSlidesImagesFetch,
   appSlidesImagesGet,
   hubList,
   hubGet,
