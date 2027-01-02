@@ -115,7 +115,7 @@ function AddSlideMenu({
               }}
               className="group flex min-w-0 flex-col gap-1.5 rounded-md text-left"
             >
-              <div className="w-full rounded-md group-hover:ring-2 group-hover:ring-ring/50">
+              <div className="w-full rounded-md group-hover:ring-2 group-hover:ring-line-strong">
                 {preview}
               </div>
               <span className="w-full text-caption break-words text-fg-2 group-hover:text-foreground">

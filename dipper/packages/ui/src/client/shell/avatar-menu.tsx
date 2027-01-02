@@ -35,6 +35,7 @@ import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 
 const AVATAR_PAGES: readonly TopPageId[] = [
   "metrics",
+  "skills",
   "data-health",
   "routines",
   "settings",

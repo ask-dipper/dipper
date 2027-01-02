@@ -63,6 +63,9 @@ const { View: HelpPage } = pageView(async () => (await import("./pages/help/help
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 );
+const { View: SkillsPage } = pageView(
+  async () => (await import("./pages/skills/skills.tsx")).SkillsPage,
+);
 const { View: NewAppPage } = pageView(
   async () => (await import("./pages/new-app/new-app.tsx")).NewAppPage,
 );
@@ -190,6 +193,7 @@ export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "
     page("/hubs/:hub/:app", ({ hub = "", app }) => <HubPage hub={hub} app={app} />),
     ...dataRoutes(session),
     page("/metrics", () => <MetricsPage />),
+    page("/skills", () => <SkillsPage session={session} />),
     page("/data-health", () =>
       session.sampleDataHealth === true ? (
         <AcmeDataHealthPage />

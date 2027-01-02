@@ -108,6 +108,7 @@ export function pageActions(session: Session, go: (path: string) => void = navig
     TOP_PAGE_ACTION("apps", "Browse apps", ["all apps"], go),
     ...(canBrowseData(session) ? [DATA_ACTION(go)] : []),
     TOP_PAGE_ACTION("metrics", "Browse metrics", ["definitions"], go),
+    TOP_PAGE_ACTION("skills", "Browse skills", ["playbooks", "commands", "slash"], go),
     TOP_PAGE_ACTION(
       "data-health",
       "Open data health",
