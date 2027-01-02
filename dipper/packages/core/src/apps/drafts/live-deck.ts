@@ -130,21 +130,39 @@ export async function changeLiveDeck(
   throw new CommandError("conflict", `Others keep changing what ${id} reads. Try again.`);
 }
 
-/** Saves a new deck for its owner alone, until it is shared. An id already taken is a conflict. */
+/** The app a new deck's file holds, checked as an edit's is. Throws what stops it from opening. */
+function checkedNew(context: Context, app: App, text: string): App {
+  const opened = { app, text: undefined, code: {}, stored: { version: 0, draft: undefined } };
+  const state = stateOf(context, opened, started(context, app.id, { text, hash: null }));
+  if (state.app === undefined || state.problems.length > 0) {
+    throw new CommandError("invalid_input", `The deck wasn't made: ${state.problems.join(" ")}`);
+  }
+  return state.app;
+}
+
+/**
+ * Saves a new deck for its owner alone, until it is shared. An id already taken is a conflict, and
+ * a deck that wouldn't open is refused. Cube isn't asked: a new deck reads nothing, and a copy
+ * only what its source already does. `keep` saves what belongs beside the file, once it has passed.
+ */
 export async function createDeck(
   context: Context,
   id: string,
   make: () => Promise<App>,
+  { keep }: { readonly keep?: (deck: App) => Promise<void> } = {},
 ): Promise<SavedDeck> {
   return changeRepoFile(context, appFile(id), async (before) => {
     if (before !== undefined || (await context.drafts?.get(id))?.draft !== undefined) {
       throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
     }
-    const app = await make();
+    const made = await make();
+    const text = stringify(made, { ...WRITTEN_OUT, lineWidth: 100 });
+    const app = checkedNew(context, made, text);
     const message = `Create slide deck "${app.title}"`;
     await context.beforeEffect?.();
+    await keep?.(app);
     return {
-      text: stringify(app, { ...WRITTEN_OUT, lineWidth: 100 }),
+      text,
       message,
       result: saved(context, app, { message }),
     };
@@ -162,7 +180,7 @@ export async function copyDeck(
   context: Context,
   { from, app: id, title }: Copy,
 ): Promise<SavedDeck> {
-  return createDeck(context, id, async () => {
+  const make = async (): Promise<App> => {
     const source = await openApp(context, from);
     if (source.slides === undefined) {
       throw new CommandError("conflict", `${from} changed since you read it. Read it again.`);
@@ -174,7 +192,10 @@ export async function copyDeck(
       archived: _archived,
       ...rest
     } = source;
-    await copySlideImages(context, from, id, source.slides);
     return { ...thawed({ ...rest, id, title }), owner: context.person.email };
+  };
+  return createDeck(context, id, make, {
+    keep: async ({ slides }) =>
+      slides === undefined ? undefined : copySlideImages(context, from, id, slides),
   });
 }

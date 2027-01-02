@@ -15,6 +15,7 @@ import {
 import { buildLayoutElements, idPrefix, SLIDE_LAYOUTS } from "./slides-layouts.ts";
 import { compareDataset } from "./kinds/kpi.ts";
 import { contrastRatio } from "./slides-check.ts";
+import { markMissingTokens } from "./slides-tokens.ts";
 
 /** The most layouts a theme holds, and the most the company shares beside its themes. */
 export const MAX_LAYOUTS = 40;
@@ -215,7 +216,9 @@ export function starterSlides(
     version: 1,
     theme: startingTheme(library),
     ...(themeId === undefined ? {} : { themeId }),
-    slides: [createSlideFromWorkspaceLayout("s1", "title", { library, themeId, title })],
+    slides: [
+      createSlideFromWorkspaceLayout("s1", "title", { library, themeId, title, datasets: [] }),
+    ],
   };
 }
 
@@ -267,6 +270,16 @@ const readsOnly = (component: ComponentElement["component"], datasets: readonly 
     (name) => name === undefined || datasets.includes(name),
   );
 
+/** The element without what a deck with only these datasets can't read, for a person to fill. */
+function readable(element: SlideElement, datasets: readonly string[]): SlideElement {
+  if (element.kind === "text") {
+    return { ...element, content: markMissingTokens(element.content, datasets) };
+  }
+  return element.kind === "component" && !readsOnly(element.component, datasets)
+    ? emptyCard(element)
+    : element;
+}
+
 function cloneElementsFor(
   elements: readonly SlideElement[],
   slideId: string,
@@ -278,11 +291,7 @@ function cloneElementsFor(
       id: `${idPrefix(slideId)}_el_${String(index + 1)}`,
       at: { ...el.at },
     };
-    return copy.kind === "component" &&
-      datasets !== undefined &&
-      !readsOnly(copy.component, datasets)
-      ? emptyCard(copy)
-      : copy;
+    return datasets === undefined ? copy : readable(copy, datasets);
   });
 }
 
@@ -321,7 +330,10 @@ interface LayoutUse {
   /** Whose layout is meant, where two share an id. The theme's comes first otherwise. */
   readonly from?: SlideLayoutSource | undefined;
   readonly title?: string | undefined;
-  /** The deck's datasets. With them, a chart that reads any other becomes an empty card. */
+  /**
+   * The deck's datasets. With them, a chart that reads any other becomes an empty card, and a live
+   * number from any other a "…".
+   */
   readonly datasets?: readonly string[] | undefined;
 }
 

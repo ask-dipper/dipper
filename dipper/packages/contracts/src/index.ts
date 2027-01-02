@@ -425,7 +425,12 @@ export {
 } from "./apps/slides-brand-files.ts";
 export { SLIDE_LAYOUTS, buildLayoutElements } from "./apps/slides-layouts.ts";
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
-export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
+export {
+  markMissingTokens,
+  tokenDatasets,
+  resolveMetricSegments,
+  type SlideResults,
+} from "./apps/slides-tokens.ts";
 export {
   CommentRegion,
   CommentAnchor,
