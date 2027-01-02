@@ -16,6 +16,10 @@ describe("redacted", () => {
     ["GET /orders?password=hunter2&page=3", "GET /orders?password=(masked)&page=3"],
     ["key sk-live_0123456789abcdefXYZ used", "key (masked) used"],
     ["row for jane.doe+x@example.com failed", "row for (masked) failed"],
+    ["row for josé.nuñez@example.com failed", "row for (masked) failed"],
+    ["row for jose\u0301@müller.de failed", "row for (masked) failed"],
+    ["row for иван@пример.рф failed", "row for (masked) failed"],
+    ["联系jane@example.com谢谢", "联系(masked)谢谢"],
     ["hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "hash (masked)"],
     ['password="two words, or; three" kept', 'password="(masked)" kept'],
     ['{"client_secret": "a,b\\"c d", "page": 2}', '{"client_secret": "(masked)", "page": 2}'],
@@ -46,7 +50,7 @@ describe("redacted", () => {
 
   it("reads a long run of text in time that grows with its length", () => {
     const started = performance.now();
-    for (const part of ["x", "a-", "a.", "token-", "http://a:"]) {
+    for (const part of ["x", "a-", "a.", "é", "a@", "a@a.", "token-", "http://a:"]) {
       redacted(part.repeat(50_000 / part.length));
     }
     expect(performance.now() - started).toBeLessThan(2000);

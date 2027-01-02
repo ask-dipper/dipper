@@ -283,6 +283,15 @@ describe("app.table.*", () => {
       record: { quarter: "Q4", goal: 500_000 },
     });
     expect(ownerAllowed.ok).toBe(true);
+
+    // The owner stays the owner when access.yaml changes the case of their address.
+    const omar = repo.as("omar@acme.com");
+    const recased = await runCommand(
+      "app.table.insert",
+      { app: "retention-crm", table: "executive_targets", record: { quarter: "Q1", goal: 1 } },
+      { ...omar, person: { ...omar.person, email: "Omar@Acme.com" }, customState },
+    );
+    expect(recased.ok).toBe(true);
   });
 });
 

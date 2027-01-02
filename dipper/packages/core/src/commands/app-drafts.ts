@@ -9,6 +9,7 @@ import type { KeptKind } from "../drafts/kind.ts";
 import { appPublishStep } from "./app-publish.ts";
 import Type from "typebox";
 import { appDraftKind } from "./app-draft-kind.ts";
+import { changedByCaller } from "../drafts/versioned.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import { entriesOf, partway, withEntries, withoutEntry } from "../apps/drafts/draft.ts";
@@ -248,8 +249,8 @@ export const appEdit = defineCommand({
 });
 
 /** The id of the person's most recent change, which a plain undo takes out. */
-function lastChangeBy(entries: readonly DraftEntry[], email: string): string {
-  const last = entries.findLast(({ by }) => by === email);
+function lastChangeBy(context: Context, entries: readonly DraftEntry[]): string {
+  const last = entries.findLast((entry) => changedByCaller(context, entry));
   if (last === undefined) {
     throw new CommandError("not_found", "You have no change in this draft to undo.");
   }
@@ -288,12 +289,7 @@ export const appKept: KeptKind = {
       context,
       app,
       (draft, { code }) =>
-        withoutEntry(
-          context,
-          draft,
-          change ?? lastChangeBy(draft.entries, context.person.email),
-          code,
-        ),
+        withoutEntry(context, draft, change ?? lastChangeBy(context, draft.entries), code),
       expected,
     ),
   retire: async ({ drafts }, person, former) => retireOwner(drafts, person, former),

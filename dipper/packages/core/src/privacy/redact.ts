@@ -1,6 +1,7 @@
 // Masks what looks like a secret or a person's email in text from outside Dipper, such as a run's
 // log lines, before it reaches a person or the AI model. It errs toward masking: a log line with a
 // masked id still reads, and a key in a chat never comes back.
+import { LETTERS } from "./mask.ts";
 
 const MASKED = "(masked)";
 
@@ -21,7 +22,10 @@ const URL_LOGIN = /(:\/\/)[^\s/:@]*:[^\s/]+@/g;
 const PEM = /-----BEGIN [A-Z ]+-----[\s\S]*?(?:-----END [A-Z ]+-----|$)/g;
 const PREFIXED =
   /\b(?:sk|pk|rk)[-_][\w-]{16,}|\b(?:shp[a-z]{2}|gh[pousr]|xox[a-z])[-_][\w-]{10,}|\bAKIA[A-Z0-9]{16}\b/g;
-const EMAIL = /[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+/g;
+const EMAIL = new RegExp(
+  String.raw`[${LETTERS}\w.+-]{1,64}@[${LETTERS}\w-]+(?:\.[${LETTERS}\w-]+)+`,
+  "gu",
+);
 /** A long run of letters and digits with no spaces: a key, a token, or a hash. */
 const OPAQUE = /[\w+/=-]{32,}/g;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

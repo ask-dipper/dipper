@@ -9,7 +9,7 @@ import { HIDDEN_CODE, type App, type AppCan } from "@dipper/contracts";
 /** The settings of an app that decide who sees and changes it. */
 export type Shared = Pick<App, "owner" | "locked" | "archived" | "access" | "analysis">;
 
-function isOwner(app: Shared, person: Person): boolean {
+export function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
 }
 

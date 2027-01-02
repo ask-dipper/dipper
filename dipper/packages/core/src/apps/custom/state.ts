@@ -8,6 +8,7 @@ import type { Context } from "../../command.ts";
 import { Day } from "../../dates/calendar.ts";
 import { CommandError, required } from "../../errors.ts";
 import { readPackage, type AppPackage } from "../package.ts";
+import { isOwner } from "../permissions.ts";
 import type {
   CustomAppStateStore,
   CustomRecord,
@@ -81,7 +82,7 @@ function assertWriteAccess(app: App, schema: CustomTableSchema, person: Person):
     return;
   }
   if (policy === "owner") {
-    if (person.admin || app.owner === person.email) {
+    if (person.admin || isOwner(app, person)) {
       return;
     }
     throw new CommandError(

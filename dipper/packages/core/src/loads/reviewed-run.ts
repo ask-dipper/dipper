@@ -1,5 +1,6 @@
 // What every deletion that works as preview, review and apply reads of its Dipper Connectors runs:
 // the run itself, one step's report, the rows it counted, and whether the caller just reviewed it.
+import { personKey, personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { OneRun } from "./run-reader.ts";
@@ -41,6 +42,10 @@ export function removedRows(fields: Readonly<Record<string, string>>): Record<st
 export function reviewedByCaller(context: Context, run: OneRun, mode: string | undefined): boolean {
   const age = context.now().getTime() - Date.parse(run.endedAt ?? "");
   return (
-    run.startedBy === context.person.email && mode === "preview" && age >= 0 && age <= REVIEW_MS
+    run.startedBy !== undefined &&
+    personKey(run.startedBy) === personOf(context) &&
+    mode === "preview" &&
+    age >= 0 &&
+    age <= REVIEW_MS
   );
 }

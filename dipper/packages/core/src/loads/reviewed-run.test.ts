@@ -32,6 +32,10 @@ test("a preview stands for 15 minutes", () => {
   expect(reviewedByCaller(context, going, "preview")).toBe(false);
 });
 
+test("a preview stays the caller's when access.yaml changes the case of their address", () => {
+  expect(reviewedByCaller(context, ended(0, { startedBy: "Omar@Acme.com" }), "preview")).toBe(true);
+});
+
 test("only the caller's own preview counts", () => {
   expect(reviewedByCaller(context, ended(0, { startedBy: "sam@acme.com" }), "preview")).toBe(false);
   expect(reviewedByCaller(context, ended(0), "apply")).toBe(false);

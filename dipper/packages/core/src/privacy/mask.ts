@@ -6,7 +6,7 @@
  * The letters of the scripts that put spaces between words, accents included. Text in others, such
  * as Chinese, can touch an address without being part of it.
  */
-const LETTERS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{M}`;
+export const LETTERS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{M}`;
 const LOCAL_CHAR = new RegExp(`[${LETTERS}0-9._%+\\-]`, "u");
 const DOMAIN = new RegExp(
   `@[${LETTERS}0-9\\-]+(?:\\.[${LETTERS}0-9\\-]+)*\\.[${LETTERS}]{2,}`,

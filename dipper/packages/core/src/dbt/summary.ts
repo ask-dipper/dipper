@@ -1,6 +1,6 @@
 // What publishing a dbt model's draft does, in Dipper's own words, for whoever is asked to allow
 // it (concept/commands.md, "The in-app agent asks before a write").
-import { codeSummaryOf, UNDESCRIBED } from "../drafts/versioned.ts";
+import { changedByCaller, codeSummaryOf, UNDESCRIBED } from "../drafts/versioned.ts";
 import { chainFiles } from "./below.ts";
 import { DBT_DRAFTS } from "./stored.ts";
 
@@ -23,7 +23,7 @@ export const dbtDraftSummary = codeSummaryOf(
     });
     return {
       summary: `Publishes the dbt model ${name}, version ${String(version)}, in one commit with these drafts: ${carried.join(", ")}.`,
-      othersEdit: below.some(({ kept }) => kept.by !== context.person.email),
+      othersEdit: below.some(({ kept }) => !changedByCaller(context, kept)),
     };
   },
 );

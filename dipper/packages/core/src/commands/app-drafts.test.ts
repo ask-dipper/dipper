@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import { startFakeCube, type FakeCube, type FakeCubeOptions } from "../cube/fake.ts";
+import { runCommand } from "../registry.ts";
 import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
 
@@ -148,6 +149,18 @@ it("counts a long draft's later changes in the question, and describes every one
     described: "Add One, add Two, add Three, add Four, add Five, add Six.",
   });
   expect(await draftSummary(repo.as("li@acme.com"), "sales", version + 1)).toBeUndefined();
+});
+
+it("undoes the person's own change when access.yaml changes the case of their address", async () => {
+  const repo = await salesOn();
+  const renamed = { op: "component.update", id: "orders", set: { title: "Orders" } };
+  expect(await repo.run("li@acme.com", "app.edit", edit(renamed))).toMatchObject({ ok: true });
+  const li = repo.as("li@acme.com");
+  const recased = { ...li, person: { ...li.person, email: "Li@Acme.com" } };
+  expect(await runCommand("draft.undo", { kind: "app", name: "sales" }, recased)).toMatchObject({
+    ok: true,
+    result: { changes: [] },
+  });
 });
 
 it("refuses to publish a published app's draft with no changes left, but not a new empty app", async () => {
