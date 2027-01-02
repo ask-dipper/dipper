@@ -251,6 +251,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "slide.remove": "remove slide",
   "slide.reorder": "reorder slides",
   "slide.apply_layout": "apply layout to slide",
+  "slide.layout.set": "apply layout to slide",
   "slide.theme.set": "change deck theme",
   "slide.element.add": "add element to slide",
   "slide.element.update": "change element on slide",

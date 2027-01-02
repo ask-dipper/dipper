@@ -32,12 +32,9 @@ describe("slide decks", () => {
     });
     expect(created.ok).toBe(true);
 
-    const s2 = createSlideFromWorkspaceLayout(
-      "s2",
-      "chart_takeaway",
-      undefined,
-      "Paid social drove 68% of the lift",
-    );
+    const s2 = createSlideFromWorkspaceLayout("s2", "chart_takeaway", {
+      title: "Paid social drove 68% of the lift",
+    });
     const edited = await repo.run("li@acme.com", "app.edit", {
       app: "october-review",
       ops: [
@@ -118,7 +115,9 @@ describe("slide decks", () => {
   });
 
   it("finds every element intersecting a dragged comment region", () => {
-    const slide = createSlideFromWorkspaceLayout("s2", "chart_takeaway", undefined, "Channel lift");
+    const slide = createSlideFromWorkspaceLayout("s2", "chart_takeaway", {
+      title: "Channel lift",
+    });
     const hit = intersectingElementIds({ x: 1050, y: 210, w: 470, h: 580 }, slide.elements);
     expect(hit).toContain("s2_takeaway_card");
     expect(hit).toContain("s2_takeaway_head");
@@ -132,12 +131,9 @@ describe("slide decks", () => {
       validateWorkspaceTheme({ background: "#ffffff", ink: "#e2e8f0" }).length,
     ).toBeGreaterThan(0);
 
-    const customSource = createSlideFromWorkspaceLayout(
-      "src",
-      "big_number",
-      undefined,
-      "Company Hero",
-    );
+    const customSource = createSlideFromWorkspaceLayout("src", "big_number", {
+      title: "Company Hero",
+    });
     const override = captureSlideAsLayout(customSource, {
       id: "title",
       label: "Acme Title",
@@ -158,11 +154,11 @@ describe("slide decks", () => {
     const resolved = resolveWorkspaceLayouts(library);
     const titleMeta = resolved.find((l) => l.id === "title");
     const customMeta = resolved.find((l) => l.id === "quarterly_scorecard");
-    expect(titleMeta?.customized).toBe(true);
+    expect(titleMeta).toMatchObject({ from: "company", overrides: "title" });
     expect(titleMeta?.label).toBe("Acme Title");
-    expect(customMeta?.custom).toBe(true);
+    expect(customMeta?.from).toBe("company");
 
-    const created = createSlideFromWorkspaceLayout("s9", "quarterly_scorecard", library);
+    const created = createSlideFromWorkspaceLayout("s9", "quarterly_scorecard", { library });
     expect(created.id).toBe("s9");
     expect(created.elements.length).toBe(customSource.elements.length);
   });

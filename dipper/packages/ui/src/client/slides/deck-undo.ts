@@ -85,10 +85,15 @@ export function undoIn(now: Slides, before: Slides, after: Slides): Slides {
     { now: now.slides, before: before.slides, after: after.slides },
     undoSlide,
   );
-  const { theme } = now;
+  const lookOf = ({ theme, themeId }: Slides): object => ({ theme, themeId });
+  const { themeId: _id, ...rest } = now;
   const themed =
-    !sameJson(before.theme, after.theme) && sameJson(theme, after.theme)
-      ? { ...now, theme: before.theme ?? {} }
+    !sameJson(lookOf(before), lookOf(after)) && sameJson(lookOf(now), lookOf(after))
+      ? {
+          ...rest,
+          theme: before.theme ?? {},
+          ...(before.themeId === undefined ? {} : { themeId: before.themeId }),
+        }
       : now;
   // A deck always keeps a slide.
   return { ...themed, slides: slides.length === 0 ? now.slides : slides };

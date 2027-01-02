@@ -3,10 +3,12 @@ import {
   MIN_READABLE_FONT_SIZE,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
+  type ShapeElement,
   type Slide,
   type SlideBox,
   type SlideCheckIssue,
   type SlideElement,
+  type SlideTheme,
   type Slides,
   type TextElement,
 } from "./slides.ts";
@@ -72,10 +74,60 @@ export function contrastRatio(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** The shapes that are only a line, which nothing is drawn on. */
+const LINES = new Set<ShapeElement["shape"]>(["line", "divider", "arrow"]);
+
+const contains = (outer: SlideBox, inner: SlideBox): boolean =>
+  outer.x <= inner.x &&
+  outer.y <= inner.y &&
+  outer.x + outer.w >= inner.x + inner.w &&
+  outer.y + outer.h >= inner.y + inner.h;
+
+/** Lowest layer first, as the page draws them. */
+const layersOf = (elements: readonly SlideElement[]): SlideElement[] =>
+  elements.toSorted((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
+
+/** The color the shape is filled with, or undefined when only the workspace's theme says. */
+const fillOf = ({ fill, shape }: ShapeElement, theme: SlideTheme): string | undefined =>
+  fill ?? (shape === "pill" ? theme.accent : theme.surface);
+
+/** Whether the element can be behind the text. Other text, a line and a clear shape never hide what is. */
+const isBehind = (element: SlideElement, text: TextElement): boolean =>
+  overlapArea(element.at, text.at) > 0 &&
+  element.kind !== "text" &&
+  (element.kind !== "shape" || (!LINES.has(element.shape) && element.opacity !== 0));
+
+/** The one color the element shows, or undefined for a picture, a chart or a see-through shape. */
+const colorOf = (element: SlideElement, theme: SlideTheme): string | undefined =>
+  element.kind === "shape" && (element.opacity ?? 1) === 1 ? fillOf(element, theme) : undefined;
+
+/**
+ * Each color the text may be drawn on, or none when that can't be told: a picture or a chart behind
+ * it, a see-through shape, or a color only the workspace's theme knows.
+ */
+function surfacesBehind(text: TextElement, slide: Slide, theme: SlideTheme): readonly string[] {
+  if (text.background !== undefined) {
+    return [text.background];
+  }
+  const layers = layersOf(slide.elements);
+  const below = layers
+    .slice(0, layers.indexOf(text))
+    .filter((element) => isBehind(element, text))
+    .toReversed();
+  const covers = below.findIndex((element) => contains(element.at, text.at));
+  const colors =
+    covers === -1
+      ? [...below.map((each) => colorOf(each, theme)), slide.background ?? theme.background]
+      : below.slice(0, covers + 1).map((each) => colorOf(each, theme));
+  const known = colors.filter((color) => color !== undefined);
+  return known.length === colors.length ? known : [];
+}
+
 function checkTextElement(
   slideId: string,
   element: TextElement,
-  slideBackground: string | undefined,
+  /** The colors it may be drawn on. */
+  surfaces: readonly string[],
 ): SlideCheckIssue[] {
   const issues: SlideCheckIssue[] = [];
   const size = fontSizeOf(element);
@@ -97,8 +149,14 @@ function checkTextElement(
       message: `Text "${element.id}" likely overflows its box (${String(Math.round(element.at.w))}×${String(Math.round(element.at.h))}).`,
     });
   }
-  const bg = element.background ?? slideBackground;
-  if (element.color !== undefined && bg !== undefined && contrastRatio(element.color, bg) < 4.5) {
+  const { color } = element;
+  // Where it may be on any of several, it is faint for certain only when it is on all of them.
+  const [bg] = surfaces;
+  if (
+    color !== undefined &&
+    bg !== undefined &&
+    surfaces.every((surface) => contrastRatio(color, surface) < 4.5)
+  ) {
     issues.push({
       slideId,
       elementId: element.id,
@@ -142,11 +200,12 @@ function checkTokenRefs(
 const isLinked = (src: string | undefined): boolean => /^https?:/iu.test(src ?? "");
 
 function checkElement(
-  slideId: string,
+  slide: Slide,
   element: SlideElement,
-  slideBackground: string | undefined,
+  theme: SlideTheme,
   columnsOf: SlideColumns,
 ): SlideCheckIssue[] {
+  const slideId = slide.id;
   const issues: SlideCheckIssue[] = [];
   if (isOutOfBounds(element.at)) {
     issues.push({
@@ -159,7 +218,7 @@ function checkElement(
   }
   if (element.kind === "text") {
     issues.push(
-      ...checkTextElement(slideId, element, slideBackground),
+      ...checkTextElement(slideId, element, surfacesBehind(element, slide, theme)),
       ...checkTokenRefs(slideId, element, columnsOf),
     );
   }
@@ -210,14 +269,9 @@ function checkOverlaps(slide: Slide): SlideCheckIssue[] {
 }
 
 /** Runs static layout, overflow, overlap, contrast, and binding checks on one slide. */
-function checkSlide(
-  slide: Slide,
-  defaultBackground: string | undefined,
-  columnsOf: SlideColumns,
-): SlideCheckIssue[] {
-  const bg = slide.background ?? defaultBackground;
+function checkSlide(slide: Slide, theme: SlideTheme, columnsOf: SlideColumns): SlideCheckIssue[] {
   return [
-    ...slide.elements.flatMap((element) => checkElement(slide.id, element, bg, columnsOf)),
+    ...slide.elements.flatMap((element) => checkElement(slide, element, theme, columnsOf)),
     ...checkOverlaps(slide),
   ];
 }
@@ -230,5 +284,5 @@ export function checkSlideDeck(
   deck: Slides,
   columnsOf: SlideColumns = () => null,
 ): SlideCheckIssue[] {
-  return deck.slides.flatMap((slide) => checkSlide(slide, deck.theme?.background, columnsOf));
+  return deck.slides.flatMap((slide) => checkSlide(slide, deck.theme ?? {}, columnsOf));
 }
