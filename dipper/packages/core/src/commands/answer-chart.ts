@@ -187,6 +187,13 @@ function numericColumn(column: Column | undefined): Column {
 
 type Fields = ReturnType<typeof chartFields>;
 
+/**
+ * When a date column's value is. One that names no time zone is read in UTC, since a server's own
+ * could skip an hour, and give two rows one place on the chart.
+ */
+const instantOf = (value: string): number =>
+  Date.parse(/[T ][\d:.]+$/.test(value) ? `${value.replace(" ", "T")}Z` : value);
+
 function category(value: unknown, column: Column, canSeeContacts: boolean): string {
   if (typeof value !== "string" || value.trim() === "") {
     throw new CommandError("invalid_input", `Every row needs a value for ${column.title}.`);
@@ -200,7 +207,7 @@ function category(value: unknown, column: Column, canSeeContacts: boolean): stri
     }
     return value;
   }
-  const time = Date.parse(value);
+  const time = instantOf(value);
   if (!/^\d{4}-\d{2}-\d{2}($|[T ])/.test(value) || !Number.isFinite(time)) {
     throw new CommandError("invalid_input", `${column.title} contains a value that is not a date.`);
   }

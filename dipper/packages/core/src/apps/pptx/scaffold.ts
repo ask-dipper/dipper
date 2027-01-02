@@ -1,5 +1,5 @@
 // OOXML package scaffold, Office theme, masters, layouts, and docProps for PowerPoint (.pptx) export.
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type SlideTheme } from "@dipper/contracts";
+import { SLIDE_HEIGHT, SLIDE_WIDTH, type SlideBox, type SlideTheme } from "@dipper/contracts";
 import { DEFAULT_PALETTE, OTHER, type Palette } from "../../theme/palette.ts";
 import { textZipEntry, type ZipEntry } from "./zip.ts";
 
@@ -12,6 +12,12 @@ export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 export const GRP_SP_PR =
   '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
 export const EMU_PER_PX = 7620;
+
+/** A place on the slide, in the units PowerPoint measures in. */
+export function xfrmXml(tag: "a" | "p", { x, y, w, h }: Omit<SlideBox, "z">): string {
+  const emu = (px: number): string => String(Math.round(px * EMU_PER_PX));
+  return `<${tag}:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></${tag}:xfrm>`;
+}
 
 export interface PptxPalette {
   readonly bg: string;
@@ -30,8 +36,13 @@ export interface PptxPalette {
   readonly bodyFont: string;
 }
 
+/** Every character but those XML can hold, such as the vertical tab text pasted from Word has. */
+const NOT_XML = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
+
+/** Text as XML holds it. PowerPoint opens no file with a character that isn't XML's. */
 export function xmlEscape(text: string): string {
   return text
+    .replaceAll(NOT_XML, " ")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

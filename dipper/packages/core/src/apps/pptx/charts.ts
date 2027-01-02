@@ -6,6 +6,7 @@ import {
   formatsOf,
   columnLabel,
   numberFormatOf,
+  percentStackProblem,
   settledLevels,
   styleOf,
   withLabels,
@@ -23,7 +24,7 @@ import { scatterData } from "../charts/scatter.ts";
 import { chartData, measuresOf, type ChartData, type ChartSeries } from "../charts/series.ts";
 import { stackOf } from "../charts/stack.ts";
 import type { SlotMap } from "../../theme/result.ts";
-import { EMU_PER_PX, xmlEscape, type PptxPalette } from "./scaffold.ts";
+import { EMU_PER_PX, xfrmXml, xmlEscape, type PptxPalette } from "./scaffold.ts";
 
 /** An element with its place on the slide. */
 export interface PlacedElement {
@@ -137,27 +138,44 @@ function seriesKind(type: SeriesChart["type"]): "line" | "area" | "bar" {
   return type.endsWith("area") ? "area" : "bar";
 }
 
-const isStacked = ({ type }: SeriesChart): boolean =>
-  type === "stacked_bar" || type === "stacked_area";
-
-function groupingOf(component: SeriesChart): PlotSpec["grouping"] {
-  if (component.percent === true) {
-    return "percentStacked";
+/**
+ * The chart as its page draws it. One whose series don't add up isn't stacked, but drawn as bars
+ * side by side or as lines, and one with a value below zero shows no shares of a total.
+ */
+function drawnAs(
+  { type, percent }: SeriesChart,
+  { series, rows }: ChartData,
+): Pick<PlotSpec, "grouping"> & Pick<PlotSeries, "kind"> {
+  if (type !== "stacked_bar" && type !== "stacked_area") {
+    return { kind: seriesKind(type), grouping: "clustered" };
   }
-  return isStacked(component) ? "stacked" : "clustered";
+  if (!stackOf(series).stacked) {
+    return { kind: type === "stacked_area" ? "line" : "bar", grouping: "clustered" };
+  }
+  const shares =
+    percent === true &&
+    percentStackProblem(
+      rows,
+      series.map(({ key }) => key),
+    ) === undefined;
+  return { kind: seriesKind(type), grouping: shares ? "percentStacked" : "stacked" };
 }
 
 /** A chart's reference lines, each drawn as a series that holds one value all along. */
 function levelSeries(
-  component: SeriesChart,
-  lines: Parameters<typeof referenceMarks>[0] | undefined,
-  { data, truncated }: { readonly data: ChartData; readonly truncated: boolean },
+  lines: Parameters<typeof referenceMarks>[0],
+  data: ChartData,
+  {
+    grouping,
+    horizontal,
+    truncated,
+  }: Pick<PlotSpec, "grouping" | "horizontal"> & { readonly truncated: boolean },
   pal: PptxPalette,
 ): PlotSeries[] {
-  if (lines === undefined || component.horizontal === true || component.percent === true) {
+  if (horizontal || grouping === "percentStacked") {
     return [];
   }
-  const stacked = isStacked(component) && stackOf(data.series).stacked;
+  const stacked = grouping === "stacked";
   return referenceMarks(lines, data, { truncated, stacked }).map(({ text, value }, at) => ({
     key: `level${String(at)}`,
     label: text,
@@ -183,23 +201,24 @@ function seriesPlot(
   if (data === null) {
     return null;
   }
-  const { percent = false, horizontal = false } = component;
-  const kind = seriesKind(component.type);
+  const { kind, grouping: stack } = drawnAs(component, data);
+  const horizontal = kind === "bar" && component.horizontal === true;
+  const percent = stack === "percentStacked";
   const levels = levelsIn(component, results);
-  const { truncated } = result.current;
+  const drawn = { grouping: stack, horizontal, truncated: result.current.truncated };
   const [first] = data.series;
   return {
     title: component.title ?? titleOfMeasures(component.y, result, component.labels),
     rows: data.rows,
     series: [
       ...data.series.map((each) => plotted(each, kind, pal)),
-      ...(isStacked(component) ? [] : comparisons(data, kind, pal)),
-      ...levelSeries(component, levels.reference_lines, { data, truncated }, pal),
+      ...(stack === "clustered" ? comparisons(data, kind, pal) : []),
+      ...levelSeries(levels.reference_lines, data, drawn, pal),
     ],
-    grouping: groupingOf(component),
+    grouping: stack,
     horizontal,
     format: percent ? "0%" : formatCode(first?.column, first?.format),
-    ends: levels.y_axis,
+    ends: percent ? undefined : levels.y_axis,
     ...rightFormat(data.series),
     secondaryEnds: levels.right_axis,
   };
@@ -380,6 +399,8 @@ interface AxisSpec {
   readonly log?: boolean | undefined;
   readonly grid?: boolean | undefined;
   readonly hidden?: boolean | undefined;
+  /** Whether it runs from the top down, as a horizontal chart's names do. */
+  readonly down?: boolean | undefined;
   /** Whether it crosses the other axis at its far end, as the right axis does. */
   readonly far?: boolean | undefined;
 }
@@ -387,8 +408,8 @@ interface AxisSpec {
 const endXml = (tag: "max" | "min", end: unknown): string =>
   typeof end === "number" ? `<c:${tag} val="${String(end)}"/>` : "";
 
-const scalingXml = ({ log, ends }: AxisSpec): string =>
-  `<c:scaling>${log === true ? `<c:logBase val="10"/>` : ""}<c:orientation val="minMax"/>${endXml("max", ends?.max)}${endXml("min", ends?.min)}</c:scaling>`;
+const scalingXml = ({ log, ends, down }: AxisSpec): string =>
+  `<c:scaling>${log === true ? `<c:logBase val="10"/>` : ""}<c:orientation val="${down === true ? "maxMin" : "minMax"}"/>${endXml("max", ends?.max)}${endXml("min", ends?.min)}</c:scaling>`;
 
 /** The end of an axis, which differs between one of names and one of numbers. */
 function axisTailXml(tag: "catAx" | "valAx", { position, log }: AxisSpec): string {
@@ -427,10 +448,18 @@ function axesXml(spec: PlotSpec, pal: PptxPalette): string {
       axisXml("valAx", { ...value, position: "l", log: spec.logY === true }, pal),
     ].join("");
   }
-  const main = [
-    axisXml("catAx", { id: x, crosses: y, position: spec.horizontal ? "l" : "b" }, pal),
-    axisXml("valAx", { ...value, position: spec.horizontal ? "b" : "l" }, pal),
-  ];
+  const names = { id: x, crosses: y };
+  // PowerPoint puts a horizontal chart's first name at the bottom, and the page at the top. Turned
+  // around, the names end at the bottom, which is where the values' labels then go.
+  const main = spec.horizontal
+    ? [
+        axisXml("catAx", { ...names, position: "l", down: true }, pal),
+        axisXml("valAx", { ...value, position: "b", far: true }, pal),
+      ]
+    : [
+        axisXml("catAx", { ...names, position: "b" }, pal),
+        axisXml("valAx", { ...value, position: "l" }, pal),
+      ];
   if (!spec.series.some(({ secondary }) => secondary === true)) {
     return main.join("");
   }
@@ -474,20 +503,32 @@ export function buildChartPartXml(spec: PlotSpec, pal: PptxPalette): string {
   ].join("");
 }
 
-/** Builds a slide graphicFrame referencing a chart relationship ID. */
-export function buildChartFrameXml(shapeId: number, element: PlacedElement, relId: string): string {
-  const x = Math.round(element.at.x * EMU_PER_PX);
-  const y = Math.round(element.at.y * EMU_PER_PX);
-  const cx = Math.round(element.at.w * EMU_PER_PX);
-  const cy = Math.round(element.at.h * EMU_PER_PX);
+/** A chart or a table in its place on a slide. */
+function graphicFrameXml(
+  shapeId: number,
+  { id, at }: PlacedElement,
+  kind: "chart" | "table",
+  content: string,
+): string {
   return [
-    `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(element.id)}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>`,
-    `<p:xfrm><a:off x="${String(x)}" y="${String(y)}"/><a:ext cx="${String(cx)}" cy="${String(cy)}"/></p:xfrm>`,
-    `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">`,
-    `<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${relId}"/>`,
-    `</a:graphicData></a:graphic></p:graphicFrame>`,
+    `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(id)}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>`,
+    `${xfrmXml("p", at)}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/${kind}">`,
+    `${content}</a:graphicData></a:graphic></p:graphicFrame>`,
   ].join("");
 }
+
+/** Builds a slide graphicFrame referencing a chart relationship ID. */
+export const buildChartFrameXml = (
+  shapeId: number,
+  element: PlacedElement,
+  relId: string,
+): string =>
+  graphicFrameXml(
+    shapeId,
+    element,
+    "chart",
+    `<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${relId}"/>`,
+  );
 
 function tableCellXml(
   text: string,
@@ -527,8 +568,6 @@ export function buildTableFrameXml(
   const formats = component.type === "table" ? component : formatsOf({ ...component, id: "" });
   const fits = Math.max(1, Math.min(TABLE_ROWS, Math.floor(element.at.h / ROW_PX) - 1));
   const rows = result.current.rows.slice(0, fits);
-  const x = Math.round(element.at.x * EMU_PER_PX);
-  const y = Math.round(element.at.y * EMU_PER_PX);
   const cx = Math.round(element.at.w * EMU_PER_PX);
   const cy = Math.round(element.at.h * EMU_PER_PX);
   const colW = Math.max(100000, Math.round(cx / Math.max(1, columns.length)));
@@ -550,11 +589,10 @@ export function buildTableFrameXml(
       ),
     ),
   );
-  return [
-    `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(element.id)}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>`,
-    `<p:xfrm><a:off x="${String(x)}" y="${String(y)}"/><a:ext cx="${String(cx)}" cy="${String(cy)}"/></p:xfrm>`,
-    `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">`,
+  return graphicFrameXml(
+    shapeId,
+    element,
+    "table",
     `<a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${columns.map(() => `<a:gridCol w="${String(colW)}"/>`).join("")}</a:tblGrid>${[header, ...body].map(rowXml).join("")}</a:tbl>`,
-    `</a:graphicData></a:graphic></p:graphicFrame>`,
-  ].join("");
+  );
 }

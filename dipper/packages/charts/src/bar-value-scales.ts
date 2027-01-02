@@ -28,7 +28,7 @@ function barDomains({ data, series, isHorizontal, stacked }: BarValueScaleOption
     if (!stacked && !isHorizontal && min === 0 && max === 0) {
       return [0, 110];
     }
-    const upper = max === 0 && (stacked || min === 0) ? 100 : max;
+    const upper = min === 0 && max === 0 ? 100 : max;
     return [min * 1.1, upper * 1.1];
   };
   return isHorizontal
