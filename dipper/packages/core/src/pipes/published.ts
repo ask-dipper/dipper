@@ -11,6 +11,7 @@ import { parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { repoText } from "../repo/files.ts";
 import { ifMissing } from "../errors.ts";
+import { readDocument } from "../parse.ts";
 import { redacted } from "../privacy/redact.ts";
 import { PIPES_FOLDER, pipeCodeFile, pipeFile, pipeProblems } from "./draft.ts";
 import { PipeDraft, secretsOf } from "./schema.ts";
@@ -35,8 +36,9 @@ export interface Published {
 function parsed(text: string): { written: unknown; description?: string } {
   const document = parseDocument(text);
   const description = document.commentBefore?.trim();
+  const read = readDocument(document);
   return {
-    written: document.errors.length > 0 ? undefined : document.toJS(),
+    written: "problems" in read ? undefined : read.value,
     ...(description === undefined || description === "" ? {} : { description }),
   };
 }

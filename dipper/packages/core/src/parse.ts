@@ -1,6 +1,6 @@
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { parse } from "yaml";
+import { parse, type Document } from "yaml";
 import { describeErrors } from "./schema/describe.ts";
 
 /** Markdown with YAML front matter: captures the header and the remaining body. */
@@ -19,6 +19,21 @@ export const hasConflictMarkers = (text: string): boolean => /^(?:<{7}|>{7})(?: 
 export function readYaml(text: string): Checked<unknown> {
   try {
     return { value: parse(text) };
+  } catch (error) {
+    if (error instanceof Error) {
+      return { problems: [error.message] };
+    }
+    throw error;
+  }
+}
+
+/** The value a parsed document holds, or its problems, as readYaml gives them for text. */
+export function readDocument(document: Document): Checked<unknown> {
+  if (document.errors.length > 0) {
+    return { problems: document.errors.map((error) => error.message) };
+  }
+  try {
+    return { value: document.toJS() };
   } catch (error) {
     if (error instanceof Error) {
       return { problems: [error.message] };

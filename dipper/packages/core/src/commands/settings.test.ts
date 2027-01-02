@@ -127,12 +127,39 @@ test("Only whoever hosts Dipper changes the plan's fair use.", async () => {
   }
   const onHost = { ...admin, surface: { name: "cli", via: "operator", scope: "write" } as const };
   expect(await set(onHost, { "usage.fair_use": 60 })).toMatchObject({ ok: true });
+  const access = join(repoDir, "access.yaml");
+  const listed = "people:\n  - { email: help@dipper.dev, role: developer, support: true }\n";
+  await writeFile(access, (await readFile(access, "utf8")).replace("people:\n", listed));
   const support = {
     ...admin,
     person: { ...admin.person, email: "help@dipper.dev", admin: false, support: true } as const,
   };
   expect(await set(support, { "usage.fair_use": 70 })).toMatchObject({ ok: true });
   expect(await configOf(repoDir)).toContain("usage: { fair_use: 70, ceiling: 150 }");
+});
+
+test("A change goes by what the caller may do when it is made, not when they asked.", async () => {
+  const { context, clientYaml, repoDir } = await setUp();
+  const config = "week_start: monday\n";
+  await writeFile(join(repoDir, "dipper.config.yaml"), config);
+  const before = `reporting_time_zone: UTC\nwarehouse: snowflake\n${await clientYaml()}`;
+  await writeFile(join(repoDir, "client.yaml"), before);
+  const maya = as(repoDir, "maya@acme.com");
+  const developer = { ...context, sources: undefined };
+  // Both could change settings when they asked, and can't by the time the lock is theirs.
+  const access = join(repoDir, "access.yaml");
+  const people = [maya, developer].map(
+    ({ person }) => `  - { email: ${person.email}, role: viewer }\n`,
+  );
+  await writeFile(access, `people:\n${people.join("")}`);
+  for (const [who, settings] of [
+    [maya, { week_start: "sunday" }],
+    [developer, { "dbt.build_after_loads": true }],
+  ] as const) {
+    expect(await set(who, settings)).toMatchObject(refusal("is for", "forbidden"));
+  }
+  expect(await configOf(repoDir)).toBe(config);
+  expect(await clientYaml()).toBe(before);
 });
 
 test("Settings that need more than a value name the command that changes them.", async () => {

@@ -1,5 +1,6 @@
 // Changes single values in a settings file and leaves the rest, comments included, as it was.
 import {
+  type Alias,
   type Document,
   isCollection,
   isMap,
@@ -93,6 +94,25 @@ function put(doc: Document, path: readonly string[], value: unknown): void {
   doc.setIn(path, node);
 }
 
+/** Refuses a change that took out a value the file uses again by its anchor, which can't be written. */
+function mustKeepAnchors(doc: Document): void {
+  const lost: Alias[] = [];
+  visit(doc, {
+    Alias(_key, alias) {
+      if (alias.resolve(doc) === undefined) {
+        lost.push(alias);
+      }
+    },
+  });
+  const [first] = lost;
+  if (first !== undefined) {
+    throw new CommandError(
+      "conflict",
+      `The file uses a value this changes again, as *${first.source}. Write that value out where *${first.source} is, then try again.`,
+    );
+  }
+}
+
 /** Sets each dotted key in the document, or takes it out for undefined, as withValues does. */
 export function setValues(doc: Document, values: ReadonlyMap<string, unknown>, kept = 0): void {
   for (const [key, value] of values) {
@@ -103,6 +123,7 @@ export function setValues(doc: Document, values: ReadonlyMap<string, unknown>, k
       put(doc, path, value);
     }
   }
+  mustKeepAnchors(doc);
 }
 
 /**

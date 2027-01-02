@@ -17,6 +17,7 @@ import {
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
+import { readDocument } from "../../parse.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { listed } from "../../listed.ts";
 import { interactionProblems } from "./interaction.ts";
@@ -61,20 +62,11 @@ function parseTableFile(
   content: string,
 ): { readonly table?: CustomTableSchema; readonly problems: readonly string[] } {
   const expected = tableNameFromPath(path);
-  const doc = parseDocument(content);
-  if (doc.errors.length > 0) {
-    return { problems: doc.errors.map((error) => `${path}: ${error.message}`) };
+  const read = readDocument(parseDocument(content));
+  if ("problems" in read) {
+    return { problems: read.problems.map((problem) => `${path}: ${problem}`) };
   }
-  let value: unknown;
-  try {
-    value = doc.toJS();
-  } catch (error) {
-    // An alias with no anchor, or too many of them.
-    if (!(error instanceof ReferenceError)) {
-      throw error;
-    }
-    return { problems: [`${path}: ${error.message}`] };
-  }
+  const { value } = read;
   if (!Value.Check(CustomTableSchema, value)) {
     return { problems: [`${path}: ${describeErrors(CustomTableSchema, value)}`] };
   }

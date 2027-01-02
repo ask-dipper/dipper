@@ -138,7 +138,11 @@ export async function withCleanIndex(
   }
   try {
     // Open the index only after taking the lock: another process may have replaced it.
-    await copyFile(index, lock);
+    // A new repo has none until its first add or commit, which git reads as an empty one.
+    const held = await copyFile(index, lock).then(() => true, ifMissing(false));
+    if (!held) {
+      await git(repoDir, ["read-tree", "--empty"], { GIT_INDEX_FILE: lock });
+    }
     const status = ["--no-optional-locks", "status", "--porcelain", "--", ...files];
     if (await git(repoDir, status, { GIT_INDEX_FILE: lock })) {
       throw new CommandError(

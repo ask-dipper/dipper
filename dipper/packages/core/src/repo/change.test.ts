@@ -54,3 +54,12 @@ it("commits the removal of the files git has beside one it never had", async () 
   const kept = "Keep apps/new/app.yaml before its removal";
   expect(await messages(repoDir)).toEqual(["Remove both", kept, "Add old"]);
 });
+
+it("saves the first file of a repo git has no index for yet", async () => {
+  const repoDir = await mkdtemp(join(tmpdir(), "dipper-change-"));
+  await git(repoDir, ["init", "--quiet"]);
+  const first = [{ file: "client.yaml", before: undefined, text: "sources: {}\n" }];
+  await applyRepoChanges({ repoDir, person }, first, "Add client.yaml", true, true);
+  expect(await messages(repoDir)).toEqual(["Add client.yaml"]);
+  expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
+});
