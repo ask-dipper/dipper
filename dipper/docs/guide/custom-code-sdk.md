@@ -395,6 +395,33 @@ URLs, CSS `@import`, `import.meta.url`, `import.meta.glob`, `fetch`, `WebSocket`
 `localStorage`, `sessionStorage`, `document.cookie`, `window.parent`, and `eval`
 are blocked.
 
+## Custom fonts
+
+Code can use up to 8 fonts that Dipper doesn't have. The code can't load one itself, so
+list them in `fonts` and Dipper's server puts them in the frame. A custom app's list goes in
+`app.create` or `app.custom.edit`. A component's goes on its card:
+
+```json
+[
+  {
+    "op": "component.update",
+    "id": "channels",
+    "set": { "fonts": ["Playfair Display", "Space Grotesk:wght@400;700"] }
+  }
+]
+```
+
+Each entry is one of these:
+
+- A Google Fonts family, with its weights after a colon if you need certain ones.
+- An HTTPS address of a font stylesheet, or of a `.woff2`, `.woff`, `.ttf` or `.otf` file of up
+  to 512 KB. A file's family is its name without the ending, so `BrandSans.woff2` is `BrandSans`.
+  Addresses outside Google Fonts need the proxy that lets Dipper read web pages.
+
+Then name the family in CSS, with a fallback: `font-family: "Playfair Display", serif`. To
+change all the text at once, set `--theme-font`. A font that can't be fetched shows the
+fallback and no error, so check a picture of the draft.
+
 ## Design tokens
 
 These are all the names, with the value each has in light and dark mode. Use them as

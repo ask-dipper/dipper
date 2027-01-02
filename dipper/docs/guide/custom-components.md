@@ -29,7 +29,7 @@ can use its custom components.
    it with real data. One that doesn't draw can't be published.
 
 Components match Dipper's colors, fonts and dark mode by default. Ask for something else, such as
-your brand's colors, if you want it.
+your brand's colors or a Google font, if you want it.
 
 ## Change its settings
 

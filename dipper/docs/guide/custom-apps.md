@@ -42,7 +42,7 @@ edits to the owner and admins).
    without another AI call.
 3. Ask for adjustments in plain words: add a shared table for team notes or
    saved scenarios, wire in a Python Monte Carlo calculation, or change the
-   visual theme. Draft previews read and write isolated preview storage
+   colors or the font, which can be one from Google Fonts. Draft previews read and write isolated preview storage
    so experiments never touch live team records. A line above the preview marks
    it as [preview data](#what-you-enter-in-a-draft-is-deleted).
 4. When you’re ready to share or keep it, open the app page and choose
