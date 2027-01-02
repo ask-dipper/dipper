@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { clientsFolder } from "@dipper/core";
 import { git, REPO, ROOT } from "../checks/files.ts";
 import { NOTHING_DUE, placesOf } from "../host-setup/layout.ts";
 import { thisMachine } from "../host-setup/machine.ts";
@@ -56,7 +57,7 @@ Then run: pnpm dipper host update ${client} ${names}`;
 }
 
 async function updateHere(client: string, reviewed: readonly string[], due: boolean) {
-  const beside = resolve(REPO, "../clients", client);
+  const beside = resolve(ROOT, clientsFolder("../../clients"), client);
   const dir = [resolve(ROOT, client), beside].find((each) => existsSync(`${each}/dipper.env`));
   if (dir === undefined) {
     throw new Error(`${client} is not a client's folder, and there is no ${beside}.`);

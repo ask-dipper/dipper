@@ -79,7 +79,8 @@ export const SANDBOX_SOCKET = "/run/dipper-sandbox/docker.sock";
 export const REGISTRY = "/etc/dipper-host";
 export const CREDENTIALS = "/etc/credstore.encrypted";
 const UNITS = "/etc/systemd/system";
-const PATH = "/usr/local/bin:/usr/bin:/bin";
+/** Where the client's programs are looked up. */
+export const PATH = "/usr/local/bin:/usr/bin:/bin";
 
 export type Secret = "warehouse-key" | "dagster" | "source-key" | "web" | "offsite" | "tunnel";
 

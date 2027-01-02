@@ -1,10 +1,7 @@
 // Runs programs as the client's own account. It has no Docker access of its own, so a step that
 // needs its group gets it for that one program.
-import { GIVES_WAY, placesOf } from "./layout.ts";
+import { GIVES_WAY, PATH, placesOf } from "./layout.ts";
 import type { Machine, RunOptions } from "./machine.ts";
-
-/** Where the client's programs are looked up. */
-export const PATH = "/usr/local/bin:/usr/bin:/bin";
 
 export interface Account {
   readonly uid: number;
