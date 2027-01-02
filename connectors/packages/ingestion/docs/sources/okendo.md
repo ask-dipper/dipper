@@ -28,6 +28,11 @@ read takes every review and replaces the table, and the window is ignored. A
 review deleted in Okendo leaves `reviews` with the next load; nothing else
 records it.
 
+A review moderated during a read moves from one status's list to another.
+Pending reviews are read first, so one approved or rejected during the read
+is not missed. A review found in two lists loads once, as first read, and the
+next load brings its new status.
+
 Okendo allows two requests a second. dlt retries rate limits and server
 errors with a timeout on each request, and the table is replaced only once
 every page has been read, so a failed run leaves the last load in place.

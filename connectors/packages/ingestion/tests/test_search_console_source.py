@@ -100,3 +100,19 @@ def test_a_window_reads_every_report_page_for_its_pacific_days(
             datetime(2026, 7, 1, 12, tzinfo=UTC),
         )
     ]
+
+
+def test_a_long_report_reads_every_page_beside_short_ones(
+    tmp_path: Path,
+    throttled_adapter: ThrottledAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """dlt reads the reports in turns, so each keeps its own place."""
+    monkeypatch.setattr(gsc, "PAGE_SIZE", 2)
+    _ = FakeSearchConsole(rows_per_day=1, queries_per_day=9).install(throttled_adapter)
+
+    report = load(write_settings(tmp_path), START, END)
+
+    assert report["query_daily_rows"] == 9
+    assert report["site_daily_rows"] == report["page_daily_rows"] == 1
+    assert report["search_appearance_daily_rows"] == 1
