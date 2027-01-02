@@ -44,9 +44,12 @@ export function keyHeader(header: string, key: string): readonly [name: string, 
 /** A path with no slash at its end, so /reports and /reports/ are one. */
 const trimmed = (path: string): string => path.replace(/\/+$/u, "");
 
+/** A `..` beside a slash or a backslash that is encoded, which a URL leaves and some servers follow. */
+const CLIMBS = /(?:\/|%2f|%5c)(?:\.|%2e){2}(?:\/|%2f|%5c|$)/iu;
+
 /**
  * The address a request goes to, or undefined for one outside the connection's. A URL settles any
- * `..` in the path first, so it can't climb out.
+ * plain `..` in the path first, so it can't climb out.
  */
 function addressOf({ url }: Connection, path: string): { at: URL; under: string } | undefined {
   const base = new URL(url);
@@ -57,7 +60,7 @@ function addressOf({ url }: Connection, path: string): { at: URL; under: string 
   if (at === null || at.origin !== base.origin || at.username !== "" || at.password !== "") {
     return undefined;
   }
-  return at.pathname === root || at.pathname.startsWith(`${root}/`)
+  return !CLIMBS.test(at.pathname) && (at.pathname === root || at.pathname.startsWith(`${root}/`))
     ? { at, under: at.pathname.slice(root.length) }
     : undefined;
 }

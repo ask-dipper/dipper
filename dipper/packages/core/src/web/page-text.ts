@@ -1,6 +1,7 @@
 // A fetched page as the text web.read returns (concept/agent-runtime.md#untrusted-content): an HTML page's words
 // without its markup, scripts, or styles, and a text file, such as an OpenAPI description, as is.
-import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { Parser, type DefaultTreeAdapterMap } from "parse5";
+import { CommandError } from "../errors.ts";
 
 type Node = DefaultTreeAdapterMap["node"];
 
@@ -17,6 +18,33 @@ const BLOCKS = new Set(
 /** Text file types besides text/*: JSON, XML, and YAML, alone or as a suffix such as +json. */
 const TEXT_TYPE = /^(?:text\/.+|application\/(?:.+\+)?(?:json|xml|yaml|x-yaml|javascript))$/u;
 const HTML_TYPES = new Set(["", "text/html", "application/xhtml+xml"]);
+
+/**
+ * How many characters of a page are parsed at a time, and how long all of them may take. Much smaller
+ * pieces are slow over a picture held in the page itself, and much larger ones can overrun the time.
+ */
+const PIECE = 8 * 1024;
+const PARSE_MS = 3000;
+
+/**
+ * The page's elements. Parsing holds up the whole server, and a page of tags nested without end, or
+ * of one tag with attributes without end, would take it minutes, so one that is slow is given up on.
+ */
+function documentOf(body: string, at: URL): DefaultTreeAdapterMap["document"] {
+  const parser = new Parser<DefaultTreeAdapterMap>();
+  const until = performance.now() + PARSE_MS;
+  for (let from = 0; from < body.length; from += PIECE) {
+    if (performance.now() > until) {
+      throw new CommandError(
+        "upstream",
+        `Dipper couldn't read ${at.href}: its HTML takes too long to work through.`,
+      );
+    }
+    parser.tokenizer.write(body.slice(from, from + PIECE), false);
+  }
+  parser.tokenizer.write("", true);
+  return parser.document;
+}
 
 /** Collects a page's paragraphs: text runs together until an element ends the paragraph. */
 class Paragraphs {
@@ -35,7 +63,8 @@ class Paragraphs {
   /** Ends the open paragraph and adds one as written, for code samples. */
   verbatim(text: string): void {
     this.end();
-    this.#keep(text.replaceAll(/^\n+|\s+$/gu, ""));
+    // A pattern for the spaces at the end would take forever over a long run of them elsewhere.
+    this.#keep(text.replace(/^\n+/u, "").trimEnd());
   }
 
   text(): string {
@@ -113,7 +142,7 @@ export function pageText(body: string, contentType: string, at: URL): string | u
   const type = (contentType.split(";")[0] ?? "").trim().toLowerCase();
   if (HTML_TYPES.has(type)) {
     const paragraphs = new Paragraphs();
-    walk(parse(body), at, paragraphs);
+    walk(documentOf(body, at), at, paragraphs);
     return paragraphs.text();
   }
   return TEXT_TYPE.test(type) ? body.trim() : undefined;

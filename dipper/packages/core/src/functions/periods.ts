@@ -97,9 +97,13 @@ function isComplete(day: string, unit: Unit, today: string, range: Range): boole
   if (range === undefined || typeof range === "string") {
     return true;
   }
-  return (
-    day >= range[0] &&
-    addUnits(day, 1, unit) <=
-      (/^\d{4}-\d{2}-\d{2}$/.test(range[1]) ? addDays(range[1], 1) : range[1])
-  );
+  return day >= firstDay(range[0]) && addUnits(day, 1, unit) <= dayAfter(range[1]);
 }
+
+/** Where a range starts: its day, when it starts with the day, or else the time it was given. */
+const firstDay = (from: string): string =>
+  /^\d{4}-\d{2}-\d{2}[T ]00:00(?::00(?:\.0+)?)?$/.test(from) ? from.slice(0, 10) : from;
+
+/** The day after a range that ends with a whole day, or else the time it was given. */
+const dayAfter = (to: string): string =>
+  /^\d{4}-\d{2}-\d{2}(?:[T ]23:59:59(?:\.9+)?)?$/.test(to) ? addDays(to.slice(0, 10), 1) : to;
