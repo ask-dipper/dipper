@@ -2,7 +2,7 @@
 // load's job (loads/history.ts, docs/dagster-conventions.md#history). client.ts asks; this file says
 // what to ask and reads the reply.
 import Type, { type Static } from "typebox";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifRefused } from "../errors.ts";
 import {
   historyGoing,
   type HistoryLoad,
@@ -344,6 +344,34 @@ function historyVariables(job: Startable) {
   };
 }
 
+/** The job's day keys. Only a job whose tables aren't kept by day has none. */
+function keysOf(
+  jobName: string,
+  keys: Static<typeof HistoryDays>["pipelineOrError"]["partitionKeysOrError"],
+): string[] {
+  if (keys?.partitionKeys === undefined) {
+    throw new CommandError(
+      "upstream",
+      `Dagster couldn't read the days of ${jobName} (${keys?.__typename ?? "no reply"}).`,
+    );
+  }
+  return keys.partitionKeys;
+}
+
+/** The job's newest history loads. Only a job with no days has no partition set to keep them. */
+function backfillsIn<T>(
+  jobName: string,
+  { __typename, backfills }: { readonly __typename: string; readonly backfills?: T[] },
+): T[] {
+  if (backfills === undefined && __typename !== "PartitionSetNotFoundError") {
+    throw new CommandError(
+      "upstream",
+      `Dagster couldn't list the history loads of ${jobName} (${__typename}).`,
+    );
+  }
+  return backfills ?? [];
+}
+
 function past(
   jobName: string,
   { assetNodes, pipelineOrError: found }: Static<typeof HistoryDays>,
@@ -356,7 +384,7 @@ function past(
   }
   const tables = assetNodes.filter(({ partitionDefinition }) => partitionDefinition !== null);
   const daily = tables.length > 0 && tables.every(isDaily);
-  const keys = daily ? (found.partitionKeysOrError?.partitionKeys ?? []) : [];
+  const keys = daily ? keysOf(jobName, found.partitionKeysOrError) : [];
   return {
     keys,
     loaded: loadedDays(keys, tables.map(loadedSpansOf)),
@@ -367,11 +395,12 @@ function past(
 
 async function read(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
   const result = await ask({ query: HISTORY, variables: historyVariables(job), signal }, History);
-  const { keys, loaded, perRun } = past(job.selector.jobName, result);
+  const { jobName } = job.selector;
+  const { keys, loaded, perRun } = past(jobName, result);
   const history: LoadHistory = {
     load: job.load.name,
     ...(keys.length > 0 ? { days: daysOf(keys, loaded, perRun) } : {}),
-    historyLoads: (result.partitionSetOrError.backfills ?? []).map(historyLoadOf),
+    historyLoads: backfillsIn(jobName, result.partitionSetOrError).map(historyLoadOf),
   };
   return history;
 }
@@ -391,6 +420,23 @@ async function one(ask: Ask, id: string, signal: AbortSignal | undefined): Promi
     "upstream",
     `Dagster couldn't read history load ${id} (${found.__typename}).`,
   );
+}
+
+/** A history load Dagster has just taken, as it stands before its first run. */
+function justStarted({
+  id,
+  days,
+  startedBy,
+}: {
+  readonly id: string;
+  readonly days: readonly string[];
+  readonly startedBy: string | undefined;
+}): HistoryLoad {
+  return {
+    ...{ id, status: "running", from: days[0] ?? "", to: days.at(-1) ?? "", days: days.length },
+    ...{ loaded: 0, failed: 0, canceled: 0, startedAt: new Date().toISOString() },
+    ...(startedBy === undefined ? {} : { startedBy }),
+  };
 }
 
 /** What Dagster answered a launch with, as the new history load's id or why it started none. */
@@ -418,10 +464,11 @@ async function beforeStart(ask: Ask, job: Startable, signal: AbortSignal | undef
     { query: BEFORE_START, variables: historyVariables(job), signal },
     BeforeStart,
   );
-  const busy = result.partitionSetOrError.backfills
-    ?.map(({ id, status }) => ({ id, status: STATUSES[status] ?? "running" }))
+  const { jobName } = job.selector;
+  const busy = backfillsIn(jobName, result.partitionSetOrError)
+    .map(({ id, status }) => ({ id, status: STATUSES[status] ?? "running" }))
     .find(historyGoing);
-  return { ...past(job.selector.jobName, result), busy };
+  return { ...past(jobName, result), busy };
 }
 
 async function plan(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
@@ -487,7 +534,11 @@ async function start(
   };
   const launched = await ask({ query: LAUNCH, variables: { params }, signal }, Launched);
   const id = launchedId(load, launched);
-  return { historyLoad: await one(ask, id, signal), alreadyLoaded, runs: runsFor(places, perRun) };
+  // It runs whether or not it can be read back, so never answer as if it hadn't started.
+  const historyLoad = await one(ask, id, signal).catch(
+    ifRefused(justStarted({ id, days, startedBy: tags[STARTED_BY_TAG] }), "upstream"),
+  );
+  return { historyLoad, alreadyLoaded, runs: runsFor(places, perRun) };
 }
 
 async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
@@ -517,7 +568,13 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
     { query: UNFINISHED, variables: { id }, signal },
     Unfinished,
   );
-  const ids = (unfinished.unfinishedRuns ?? []).map(({ runId }) => runId);
+  if (unfinished.unfinishedRuns === undefined) {
+    throw new CommandError(
+      "upstream",
+      `History load ${id} starts no more runs, but Dagster couldn't list those queued or running to stop them (${unfinished.__typename}).`,
+    );
+  }
+  const ids = unfinished.unfinishedRuns.map(({ runId }) => runId);
   if (ids.length > 0) {
     // Dagster refuses to stop a run its launcher hasn't picked up yet. That refusal is left be.
     const { terminateRuns } = await ask({ query: STOP, variables: { ids }, signal }, Stopped);

@@ -48,19 +48,23 @@ async function fetchGraphQL<T extends TSchema>(
   { query, variables, signal, timeoutMs = TIMEOUT_MS }: Question,
   schema: T,
 ): Promise<Static<T>> {
+  const lost = (error: unknown) => noReply(dagsterUpstream(url, timeoutMs), error, signal);
   const response = await fetch(`${url}/graphql`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ query, variables }),
     signal: within(timeoutMs, signal),
   }).catch((error: unknown) => {
-    throw noReply(dagsterUpstream(url, timeoutMs), error, signal);
+    throw lost(error);
   });
   if (!response.ok) {
     throw new CommandError("upstream", said("dagsterFailed", { status: String(response.status) }));
   }
   const reply: unknown = await response.json().catch((error: unknown) => {
-    throw new CommandError("upstream", said("dagsterNotJson"), { cause: error });
+    // A reply can also stop partway, as when Dagster restarts or the time runs out.
+    throw error instanceof SyntaxError
+      ? new CommandError("upstream", said("dagsterNotJson"), { cause: error })
+      : lost(error);
   });
   const data = Value.Check(Envelope, reply) ? reply.data : undefined;
   if (!Value.Check(schema, data)) {

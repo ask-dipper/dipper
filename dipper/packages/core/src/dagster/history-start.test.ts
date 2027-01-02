@@ -1,5 +1,6 @@
 // The days and tables a launch asks Dagster to load, and the checks before it starts.
 import { expect, it, onTestFinished } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { dagsterAsk } from "./client.ts";
 import { startFakeDagster } from "./fake.ts";
 import { historiesThrough } from "./history.ts";
@@ -157,4 +158,86 @@ it("can stop a history load that is failing, as its runs may still be going", as
     }),
   );
   expect(await histories.cancel("busy")).toMatchObject({ status: "canceling" });
+});
+
+/** A load kept by day, with its keys and history loads as Dagster answers, or fails to. */
+const listing = (answers: { keys?: object; backfills?: object }) => ({
+  body: {
+    data: {
+      assetNodes: [table("orders", first)],
+      pipelineOrError: {
+        __typename: "Pipeline",
+        partitionKeysOrError: answers.keys ?? {
+          __typename: "PartitionKeys",
+          partitionKeys: [first, last],
+        },
+      },
+      partitionSetOrError: answers.backfills ?? { __typename: "PartitionSet", backfills: [] },
+    },
+  },
+});
+const start = { load: "orders", tags: {}, reload: false };
+const failed = { __typename: "PythonError", message: "The database is locked." };
+
+it("starts nothing while Dagster can't say whether a history load already runs", async () => {
+  const { fake, histories } = await setup();
+  fake.replyTo = () => listing({ backfills: failed });
+  const refusal = {
+    code: "upstream",
+    message: "Dagster couldn't list the history loads of orders (PythonError).",
+  };
+  expect(await rejectionOf(histories.start(start))).toMatchObject(refusal);
+  expect(await rejectionOf(histories.plan("orders"))).toMatchObject(refusal);
+  expect(await rejectionOf(histories.read("orders"))).toMatchObject(refusal);
+  expect(fake.received.filter(({ query }) => query.startsWith("mutation"))).toEqual([]);
+});
+
+it("never says a load kept by day has no days when Dagster can't read them", async () => {
+  const { fake, histories } = await setup();
+  fake.replyTo = () => listing({ keys: { __typename: "PartitionSubsetDeserializationError" } });
+  expect(await rejectionOf(histories.plan("orders"))).toMatchObject({
+    code: "upstream",
+    message: "Dagster couldn't read the days of orders (PartitionSubsetDeserializationError).",
+  });
+});
+
+it("gives the history load it started even when Dagster can't read it back", async () => {
+  const { fake, histories } = await setup();
+  fake.replies.push(
+    listing({}),
+    {
+      body: {
+        data: {
+          launchPartitionBackfill: { __typename: "LaunchBackfillSuccess", backfillId: "one" },
+        },
+      },
+    },
+    { status: 503, body: {} },
+  );
+  expect(await histories.start(start)).toMatchObject({
+    historyLoad: { id: "one", status: "running", from: last, to: last, days: 1, loaded: 0 },
+    alreadyLoaded: 1,
+    runs: 1,
+  });
+});
+
+it("says so when it can't find the runs of a history load it stopped", async () => {
+  const { fake, histories } = await setup();
+  const going = {
+    ...{ id: "busy", status: "REQUESTED", numPartitions: 1, partitionNames: [first] },
+    ...{ timestamp: 1, endTimestamp: null, hasCancelPermission: true, tags: [] },
+    runs: [{ status: "STARTED", hasTerminatePermission: true, tags: [] }],
+  };
+  fake.replies.push(
+    ...[
+      { partitionBackfillOrError: { __typename: "PartitionBackfill", ...going } },
+      { cancelPartitionBackfill: { __typename: "CancelBackfillSuccess" } },
+      { partitionBackfillOrError: failed },
+    ].map((data) => ({ body: { data } })),
+  );
+  expect(await rejectionOf(histories.cancel("busy"))).toMatchObject({
+    code: "upstream",
+    message:
+      "History load busy starts no more runs, but Dagster couldn't list those queued or running to stop them (PythonError).",
+  });
 });

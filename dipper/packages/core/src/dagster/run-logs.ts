@@ -10,7 +10,7 @@ import { Nullable } from "./reply.ts";
 
 /** How many events one request reads, and how many requests one read makes at most. */
 const PAGE = 1000;
-const MAX_PAGES = 20;
+const MAX_PAGES = 100;
 /** Where a line is cut. A line with an error keeps the error, itself cut at MAX_REASON. */
 const MAX_MESSAGE = 600;
 
@@ -101,7 +101,10 @@ function lineOf(event: Static<typeof Event>): RunEvent {
   };
 }
 
-/** The run's last `limit` log lines, or undefined when Dagster has no such run. */
+/**
+ * The run's last `limit` log lines, or undefined when Dagster has no such run. Refuses a log whose
+ * end is past the events Dipper reads, rather than give lines from its middle as the last.
+ */
 export async function runLog(
   ask: Ask,
   { id, limit }: { readonly id: string; readonly limit: number },
@@ -126,10 +129,13 @@ export async function runLog(
     kept = [...kept, ...logs.events].slice(-limit);
     after = logs.cursor;
     if (logs.hasMore !== true) {
-      break;
+      return { events: kept.map(lineOf), earlier: seen > kept.length };
     }
   }
-  return { events: kept.map(lineOf), earlier: seen > kept.length };
+  throw new CommandError(
+    "upstream",
+    "The run's log is too long for Dipper to reach its latest lines.",
+  );
 }
 
 /**
