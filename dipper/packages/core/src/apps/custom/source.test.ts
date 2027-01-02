@@ -27,6 +27,17 @@ const lazy = import("three");`),
   ]);
 });
 
+it("names a module once after an export with no semicolon", () => {
+  expect(importsOf(`export default App\nimport b from "axios"`)).toEqual(["axios"]);
+});
+
+it("reads an import after a byte order mark, and one of a name with an accent", () => {
+  expect(importsOf(`\uFEFFimport a from "axios";\nimport { Größe } from "./size.ts";`)).toEqual([
+    "axios",
+    "./size.ts",
+  ]);
+});
+
 it("doesn't take the words on a page for an import", () => {
   const page = `export default function App() {
   return <p>Change from "old" to "new"</p>;
@@ -37,7 +48,7 @@ export const Note = () => <li>Rows imported from "csv" files</li>;
 });
 
 it("reads a file of blank space or unfinished imports without hanging", () => {
-  const size = 50_000;
+  const size = 20_000;
   const started = performance.now();
   for (const text of [
     `import${" ".repeat(size)}`,

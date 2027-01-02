@@ -2,12 +2,14 @@
 // compiler and the frame's own limits enforce the same rules; this says so early, in plain words.
 import { importProblem } from "@dipper/contracts";
 
-const STATEMENT = /(?:^|;)[ \t]*(?:import|export)\b/gm;
+/** A file some editors save starts with a byte order mark. */
+const STATEMENT = /(?:^|;)[ \t\uFEFF]*(?:import|export)\b/gm;
 /**
  * What follows, up to the module it names: only names, braces and comments, so words on a page such
  * as from "old" aren't an import.
  */
-const FROM = /^(?:(?:[\w$*{},\s]|\/\/.*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*?\bfrom)?\s*["']([^"']+)["']/;
+const FROM =
+  /^(?:(?:[\p{ID_Continue}$*{},\s]|\/\/.*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*?\bfrom)?\s*["']([^"']+)["']/u;
 /** How far after the word to look, so a file of unfinished imports stays quick to read. */
 const LONGEST_STATEMENT = 4000;
 const DYNAMIC = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
@@ -40,13 +42,15 @@ const UNSAFE: readonly { readonly pattern: RegExp; readonly message: string }[] 
   },
 ];
 
-/** Every module the file imports, by the name it uses. */
+/** Every module the file imports, once each, by the name it uses. */
 export function importsOf(content: string): string[] {
   const statements = [...content.matchAll(STATEMENT)].map(({ index, 0: { length } }) => {
     const start = index + length;
     return FROM.exec(content.slice(start, start + LONGEST_STATEMENT));
   });
-  return [...statements, ...content.matchAll(DYNAMIC)].flatMap((match) => match?.[1] ?? []);
+  // Without semicolons, what follows an export can reach into the next line's import.
+  const named = [...statements, ...content.matchAll(DYNAMIC)].flatMap((match) => match?.[1] ?? []);
+  return [...new Set(named)];
 }
 
 const isRelative = (specifier: string): boolean =>
