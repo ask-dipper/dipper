@@ -218,4 +218,3 @@ async function tickAudit(source: string): Promise<void> {
     ]);
   });
 }
-
