@@ -37,6 +37,12 @@ describe("CustomFont contract and helpers", () => {
     expect(fontNameFromUrl("https://cdn.example.com/my-font_v2.otf")).toBe("my-font_v2");
   });
 
+  it("names the family a Google stylesheet URL loads, not its file", () => {
+    const url =
+      "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&display=swap";
+    expect(primaryFontFamily(url)).toBe("Playfair Display");
+  });
+
   it("identifies system fonts and normalizes customFontsFrom", () => {
     expect(isSystemFont("Helvetica Neue")).toBe(true);
     expect(isSystemFont("'Georgia', serif")).toBe(true);

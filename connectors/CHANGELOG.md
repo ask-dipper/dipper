@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- The separate load worker marks a request it refuses, such as one made before it
+  is switched on, so Dipper can say why. Upgrade step: rebuild the load worker's
+  image, if you run one.
+
 ## 13.1.0
 
 - A dbt draft that changes only a description, a personal-data mark or other

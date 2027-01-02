@@ -3,7 +3,6 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   CUSTOM_CALCULATION,
-  primaryFontFamily,
   resolveMetricSegments,
   slideComponent,
   type ComponentElement,
@@ -14,6 +13,7 @@ import {
   type SlideTheme,
   type TextElement,
 } from "@dipper/core/browser";
+import { cssFontFamily } from "./use-slide-fonts.ts";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { TextArea } from "../components/text-area.tsx";
 import { loadedValue } from "../components/dataset.ts";
@@ -110,7 +110,7 @@ function fontFamilyValue(spec: string | undefined): string | undefined {
   if (spec === undefined || spec.trim() === "") {
     return undefined;
   }
-  return primaryFontFamily(spec);
+  return cssFontFamily(spec);
 }
 
 function textFontFamilyOf(role: TextElement["role"], theme?: SlideTheme): string | undefined {
