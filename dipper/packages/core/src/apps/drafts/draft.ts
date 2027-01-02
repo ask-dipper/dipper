@@ -195,7 +195,23 @@ export async function openAppDraft(
   return withDraftRecovery(context, id, async () => readAppDraft(context, id, change), held);
 }
 
+/** A deck saves live (live-deck.ts). Only a draft from before it did is still one to open. */
+export const savesLive = ({ app, stored }: Pick<DraftBase, "app" | "stored">): boolean =>
+  app.slides !== undefined && stored.draft === undefined;
+
+/** Refuses a draft's commands on a deck that has none, and says what to run instead. */
+function refuseLiveDeck(opened: DraftBase): void {
+  if (savesLive(opened)) {
+    const { id, title } = opened.app;
+    throw new CommandError(
+      "not_found",
+      `${title} is a slide deck, so it has no draft: each change is saved live, and there is nothing to publish, undo or discard. Change it with app.edit, read it with app.get {"app":"${id}"}, or with any other command without draft: true, and take back a change with version.restore.`,
+    );
+  }
+}
+
 function draftIn(opened: OpenedAppDraft): DraftBody {
+  refuseLiveDeck(opened);
   const { draft } = opened.stored;
   if (draft === undefined) {
     throw new CommandError("not_found", `${opened.app.title} has no draft.`);
@@ -203,12 +219,13 @@ function draftIn(opened: OpenedAppDraft): DraftBody {
   return draft;
 }
 
-interface ReviewedState extends DraftState {
+export interface ReviewedState extends DraftState {
   /** What the app's cards may do besides draw. Unset when they only draw. */
   readonly cards?: CustomReview;
 }
 
-function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): ReviewedState {
+/** The app the draft's changes leave, and every problem that stops saving it. */
+export function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): ReviewedState {
   const state = draftState(draft, opened, context.weekStart);
   if (state.app === undefined) {
     return state;
@@ -262,7 +279,7 @@ const capabilityFiles = ({ capabilities = {} }: CustomComponent): string[] => [
 ];
 
 /** The components the draft changed, with those whose code it changed. */
-function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string[] {
+export function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string[] {
   const changed = new Set(changedComponents(state.published, state.app, placedBy(draft)));
   const folders = changedFolders(code, state.files);
   const differs = (path: string): boolean => code[path] !== state.files[path];
@@ -362,7 +379,7 @@ async function draftToRead(
 }
 
 /** A draft with no changes yet, on this base. */
-function started(context: Context, id: string, base: DraftBody["base"]): DraftBody {
+export function started(context: Context, id: string, base: DraftBody["base"]): DraftBody {
   const now = context.now().toISOString();
   return {
     app: id,
@@ -433,6 +450,7 @@ async function withEditableDraft<T>(
     context.repoDir,
     async (held) => {
       const opened = await openAppDraft(context, id, { change: true, held });
+      refuseLiveDeck(opened);
       mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "draft.get" });
       return change(opened);
     },
@@ -637,7 +655,7 @@ function requireChanges({ app, text }: OpenedAppDraft, draft: DraftBody): void {
   }
 }
 
-const isCodeChange = (entry: DraftEntry): boolean =>
+export const isCodeChange = (entry: DraftEntry): boolean =>
   entry.kind === "op" && (entry.op.op === "component.code" || entry.op.op === "app.code");
 
 /** Refuses a draft that holds only code no card uses, since a publish would save none of it. */
@@ -696,6 +714,7 @@ export async function prepareAppPublish(
   { over = context }: PublishChoices = {},
 ): Promise<AppPublication> {
   const checked = await openAppDraft(context, id, { change: true });
+  refuseLiveDeck(checked);
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "draft.get" });
   const draft = draftIn(checked);
   requireChanges(checked, draft);

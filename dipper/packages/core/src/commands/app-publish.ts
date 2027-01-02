@@ -1,5 +1,5 @@
 // Publishing an app's draft, which commits it in the client repo as the person, and the app's
-// earlier versions, which version.restore puts in the draft (concept/edit-lifecycle.md).
+// earlier versions, which version.restore puts in the draft, or saves over a slide deck (concept/edit-lifecycle.md).
 import { randomUUID } from "node:crypto";
 import { withWriteLock } from "../repo/lock.ts";
 import { currentViewer } from "../access/file.ts";
@@ -9,7 +9,7 @@ import { withEntries } from "../apps/drafts/draft.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
 import { restoredFiles } from "../apps/custom/restored-tables.ts";
 import { codeAt } from "../apps/components/files.ts";
-import { DraftView, Published, type DraftEntry } from "../apps/drafts/schema.ts";
+import { DraftView, Published, SavedDeck, type DraftEntry } from "../apps/drafts/schema.ts";
 import type { VersionKind } from "../drafts/version-kind.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { mustRestore } from "../apps/permissions.ts";
@@ -19,7 +19,7 @@ import { summarize } from "../apps/summary.ts";
 import type { DraftStep } from "../drafts/kind.ts";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { editAndPreview } from "./app-cube-drafts.ts";
+import { saveChange } from "./app-cube-drafts.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 
 const Acknowledge = Type.Array(CustomSavedPath, {
@@ -60,7 +60,7 @@ async function versionAt(repoDir: string, id: string, commit: string): Promise<s
 export const appVersionKind: VersionKind = {
   noun: "app",
   name: AppId,
-  output: DraftView,
+  output: Type.Union([DraftView, SavedDeck]),
   list: async (context, id) =>
     withWriteLock(
       context.repoDir,
@@ -75,7 +75,7 @@ export const appVersionKind: VersionKind = {
     if ("restore" in kind) {
       return kind.restore(context, id, requested, replace, version);
     }
-    const result = await editAndPreview(
+    return saveChange(
       context,
       id,
       async (draft, { app, text: now, code }) => {
@@ -109,6 +109,5 @@ export const appVersionKind: VersionKind = {
       },
       version,
     );
-    return result;
   },
 };

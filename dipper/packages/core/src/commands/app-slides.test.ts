@@ -17,12 +17,12 @@ import { AppCheck } from "../apps/check-result.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
+import { draftsRepo, leaveDeckDraft, salesCube } from "../test/drafts-repo.ts";
 
 describe("slide decks", () => {
   const cube = salesCube();
 
-  it("creates a slide deck draft, edits slides and elements, and runs visual QA", async () => {
+  it("creates a slide deck, edits slides and elements, and runs visual QA", async () => {
     const repo = await draftsRepo(cube.cube);
 
     const created = await repo.run("li@acme.com", "app.create", {
@@ -32,12 +32,9 @@ describe("slide decks", () => {
     });
     expect(created.ok).toBe(true);
 
-    const s2 = createSlideFromWorkspaceLayout(
-      "s2",
-      "chart_takeaway",
-      undefined,
-      "Paid social drove 68% of the lift",
-    );
+    const s2 = createSlideFromWorkspaceLayout("s2", "chart_takeaway", {
+      title: "Paid social drove 68% of the lift",
+    });
     const edited = await repo.run("li@acme.com", "app.edit", {
       app: "october-review",
       ops: [
@@ -72,7 +69,6 @@ describe("slide decks", () => {
 
     const checked = await repo.run("li@acme.com", "app.check", {
       app: "october-review",
-      draft: true,
     });
     const slidesOf = (reply: typeof checked) =>
       reply.ok ? Value.Parse(AppCheck, reply.result).slides : undefined;
@@ -93,7 +89,7 @@ describe("slide decks", () => {
         },
       ],
     });
-    const input = { app: "october-review", draft: true };
+    const input = { app: "october-review" };
     expect(slidesOf(await repo.run("li@acme.com", "app.check", input))).toMatchObject([
       { slideId: "s2", elementId: "aside", code: "text_overflow", severity: "warning" },
     ]);
@@ -119,7 +115,9 @@ describe("slide decks", () => {
   });
 
   it("finds every element intersecting a dragged comment region", () => {
-    const slide = createSlideFromWorkspaceLayout("s2", "chart_takeaway", undefined, "Channel lift");
+    const slide = createSlideFromWorkspaceLayout("s2", "chart_takeaway", {
+      title: "Channel lift",
+    });
     const hit = intersectingElementIds({ x: 1050, y: 210, w: 470, h: 580 }, slide.elements);
     expect(hit).toContain("s2_takeaway_card");
     expect(hit).toContain("s2_takeaway_head");
@@ -133,12 +131,9 @@ describe("slide decks", () => {
       validateWorkspaceTheme({ background: "#ffffff", ink: "#e2e8f0" }).length,
     ).toBeGreaterThan(0);
 
-    const customSource = createSlideFromWorkspaceLayout(
-      "src",
-      "big_number",
-      undefined,
-      "Company Hero",
-    );
+    const customSource = createSlideFromWorkspaceLayout("src", "big_number", {
+      title: "Company Hero",
+    });
     const override = captureSlideAsLayout(customSource, {
       id: "title",
       label: "Acme Title",
@@ -159,11 +154,11 @@ describe("slide decks", () => {
     const resolved = resolveWorkspaceLayouts(library);
     const titleMeta = resolved.find((l) => l.id === "title");
     const customMeta = resolved.find((l) => l.id === "quarterly_scorecard");
-    expect(titleMeta?.customized).toBe(true);
+    expect(titleMeta).toMatchObject({ from: "company", overrides: "title" });
     expect(titleMeta?.label).toBe("Acme Title");
-    expect(customMeta?.custom).toBe(true);
+    expect(customMeta?.from).toBe("company");
 
-    const created = createSlideFromWorkspaceLayout("s9", "quarterly_scorecard", library);
+    const created = createSlideFromWorkspaceLayout("s9", "quarterly_scorecard", { library });
     expect(created.id).toBe("s9");
     expect(created.elements.length).toBe(customSource.elements.length);
   });
@@ -209,8 +204,18 @@ describe("slide decks", () => {
   it("keeps a discarded deck's draft when what it stored couldn't be cleared", async () => {
     const repo = await draftsRepo(cube.cube);
     const deck = { kind: "app", name: "october-review" };
-    const start = { app: "october-review", title: "October review", kind: "slides" };
-    expect(await repo.run("li@acme.com", "app.create", start)).toMatchObject({ ok: true });
+    const file = {
+      id: "october-review",
+      title: "October review",
+      owner: "li@acme.com",
+      layout: [],
+    };
+    await leaveDeckDraft(repo, {
+      app: "october-review",
+      by: "li@acme.com",
+      ops: [],
+      deck: JSON.stringify({ ...file, slides: starterSlides("October review") }),
+    });
     const clearApp = async () => Promise.reject(new CommandError("upstream", "No database."));
     const away = { ...repo.as("li@acme.com"), customState: { ...memoryCustomState(), clearApp } };
     expect(await runCommand("draft.discard", deck, away)).toMatchObject({

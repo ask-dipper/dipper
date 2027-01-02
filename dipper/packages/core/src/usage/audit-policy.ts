@@ -35,14 +35,15 @@ const DEFERRED = new Set([
   "function.apply",
   // As function.apply, before it leaves its result for the load (function-write.ts).
   "function.write",
+  // A private draft's edit is recorded nowhere, and a saved deck's as it is saved (live-deck.ts).
   "app.edit",
+  "app.copy",
   "app.custom.edit",
   "app.add_answer",
 ]);
 const PRIVATE = new Set([
-  // Creating a private draft, offline checks and sandbox calls (children pass through
-  // the registry). The command's draft flag alone does not guarantee privacy.
-  "app.copy",
+  // Offline checks and sandbox calls (children pass through the registry). The command's draft
+  // flag alone does not guarantee privacy.
   "source.pipe.test",
   "code.run",
   // Personal state and conversations. Changes to approval settings still need audit.
@@ -89,8 +90,8 @@ function needsAudit({ name, effects }: Effect, input: unknown): boolean {
     return !analysisDraft(input);
   }
   if (name === "app.create") {
-    // A new spreadsheet is saved at once. Every other kind starts as a private draft.
-    return fieldsOf(input).get("kind") === "spreadsheet";
+    // A new spreadsheet or deck is saved at once. Every other kind starts as a private draft.
+    return ["spreadsheet", "slides"].includes(String(fieldsOf(input).get("kind")));
   }
   if (name === "skill.save") {
     return !newSkill(input);

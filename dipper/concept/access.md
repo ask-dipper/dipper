@@ -132,7 +132,7 @@ An app of any kind can be shared with a person in `access.yaml` by name, at one 
 
 - **View:** opens the app. Someone who only has this can't comment, and an editor who only has this can't edit.
 - **Comment:** comments on it too, where the app takes comments, which only slide decks do today.
-- **Edit:** changes its draft and publishes it too, whatever their role. This is the one place sharing gives more than a role does, and it reaches that app alone. A viewer still can't make an app, or rename, share, archive, or delete this one, so they can't pass it on. A lock stops them as it stops editors. A notebook still takes the developer role or the `warehouse` scope to edit.
+- **Edit:** changes its draft and publishes it too, or changes a [slide deck](slides.md#saving) at once, whatever their role. This is the one place sharing gives more than a role does, and it reaches that app alone. A viewer still can't make an app, or rename, share, archive, or delete this one, so they can't pass it on. A lock stops them as it stops editors. A notebook still takes the developer role or the `warehouse` scope to edit.
 
 Sharing never changes what data a person sees: their own groups and scopes decide that, and `app.set` says which metrics and dimensions they will see as "Restricted". A custom app with shared tables can't be shared with someone who can't see everything it reads, as with a group. Taking a person off `access.yaml` takes their name off every app, so the next person at that address gets nothing.
 

@@ -130,7 +130,7 @@ it("sends an edit still waiting when the page closes", () => {
       {...SETTING}
       title="Review"
       app={app(slide("s1", "Old"))}
-      draft={{ view, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      draft={{ view, actions: { ...DRAFT_ACTIONS, edit } }}
       editable
       api={fakeApi(READS)}
     />,
@@ -156,7 +156,7 @@ it("keeps a reply that wasn't saved, and names who wrote each comment", async ()
       {...SETTING}
       title="Review"
       app={app(slide("s1", ""))}
-      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      draft={{ view: undefined, actions: DRAFT_ACTIONS }}
       editable
       api={fakeApi({
         ...READS,
@@ -227,7 +227,7 @@ it("freezes the numbers with the filters the page shows, and sends no rows", asy
       {...SETTING}
       title="Review"
       app={app(slide("s1", ""))}
-      draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      draft={{ view: undefined, actions: { ...DRAFT_ACTIONS, edit } }}
       editable
       api={fakeApi(READS)}
     />,
@@ -245,7 +245,7 @@ it("says a number is restricted in its place, and draws the rest of the deck", a
       {...SETTING}
       title="Review"
       app={app(slide("s1", ""))}
-      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      draft={{ view: undefined, actions: DRAFT_ACTIONS }}
       editable={false}
       api={fakeApi({
         ...READS,
@@ -267,7 +267,7 @@ it("adds a picked picture to the slide by the id the server kept it under", asyn
       {...SETTING}
       title="Review"
       app={app(slide("s1", ""))}
-      draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+      draft={{ view: undefined, actions: { ...DRAFT_ACTIONS, edit } }}
       editable
       api={fakeApi({ ...READS, addSlideImage })}
     />,
@@ -298,7 +298,7 @@ const brandPage = (api: Parameters<typeof fakeApi>[0]) => {
       {...SETTING}
       title="Review"
       app={app(slide("s1", ""))}
-      draft={{ view: undefined, show: () => undefined, actions: DRAFT_ACTIONS }}
+      draft={{ view: undefined, actions: DRAFT_ACTIONS }}
       editable
       api={fakeApi({ ...READS, ...api })}
     />,

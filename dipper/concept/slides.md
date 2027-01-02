@@ -19,13 +19,25 @@ Not built:
 
 ## The finished experience
 
-A person opens **Apps → New app → Slides** (or asks in chat for a deck). Dipper asks what the deck is for, picks a presentation method and layouts, queries governed datasets, builds a draft, and checks each slide visually before showing it.
+A person opens **Apps → New app → Slides** (or asks in chat for a deck). Dipper asks what the deck is for, picks a presentation method and layouts, queries governed datasets, builds the deck, and checks each slide visually before showing it.
 
 1. **Every slide is a 16:9 canvas.** Agents and editors place text, charts, numbers, tables, shapes, and images freely, or start from a layout preset and adjust from there.
-2. **Every figure is governed.** Charts, numbers, tables, and inline metric values read the workspace's Cube model under the viewer's access rules. A published deck can stay live or freeze its numbers for an approved edition.
+2. **Every figure is governed.** Charts, numbers, tables, and inline metric values read the workspace's Cube model under the viewer's access rules. A deck can stay live or freeze its numbers for an approved edition.
 3. **Presenting feels native.** True full screen, keyboard navigation, live chart tooltips, and a synced presenter view with speaker notes.
-4. **Feedback lands where it belongs.** Anyone who can see the deck can pin a comment to an element or drag a box over a region. Editors can aim comments straight at Dipper to apply changes in the draft.
+4. **Feedback lands where it belongs.** Anyone who can see the deck can pin a comment to an element or drag a box over a region. Editors can aim comments straight at Dipper to change the deck.
 5. **Decks travel.** Export to one-slide-per-page PDF, editable PowerPoint (`.pptx`), or Google Slides. Dipper doesn't bring in a PowerPoint or PDF file: describe the deck in chat, and set the company's colors, fonts and layouts once under Brand and layouts.
+
+## Saving
+
+A deck is one live document, as in Google Slides. There is no draft and nothing to publish.
+
+- **Every change saves at once,** from the page, chat, the CLI or MCP, and everyone who can open the deck sees it. A new or copied deck is saved at once too, where only its owner and admins see it until it is shared, as a new [spreadsheet](spreadsheets.md) is.
+- **A batch is all or nothing.** It is applied to the newest saved deck, so two people changing different elements both keep their changes, and it is one commit in the client repo as the person. A batch that doesn't apply, or would leave the deck invalid, is refused with the reason and the saved deck stays as it was. The checks are the ones [publish](edit-lifecycle.md#app-drafts) makes. Cube is asked only when the batch changes what the deck reads, so moving a box doesn't wait for it.
+- **The page says how saves stand:** Saving, Saved, or Couldn't save with the reason. It keeps trying while it can't reach the server, and the person's edits stay on the page meanwhile.
+- **Open decks keep up.** A viewer's page and an editor's both show others' changes within five seconds, and keep what is being typed, the slide shown, and a presentation on its slide.
+- **Undo** takes back the person's own edits since they opened the page, newest first. It leaves anything someone else has changed since, and edits made by chat. Freezing has its own button to turn it off. [History](edit-lifecycle.md#history-and-restore) lists every saved change, and Restore saves an earlier version as a new one, so it can be taken back the same way.
+- **Who may change it** is as for any app: [role, sharing by name](access.md#sharing-with-one-person), Lock and archive. Sharing, owner, Lock, archive and deletion still [ask first](commands.md) in chat. Creating and editing a deck don't.
+- **A draft from before decks saved live** stays with its Draft mark, Review, Publish and Discard, and viewers don't see it. Changes to that deck join the draft. Once someone publishes or discards it, the deck saves live, and no new draft starts.
 
 ## The deck file
 
@@ -86,40 +98,42 @@ Layouts and presentation skills are separate. **Layouts** define how a single sl
 
 - **Built-in layouts:** Title, Section divider, Executive summary, Big number (1–3 KPIs), Chart + takeaway, Two-column comparison, Metric grid, Table + commentary, Quote / callout, and Blank canvas.
 - **Presets are starting points, not cages.** Choosing a layout places named slots on the canvas with balanced margins, type scale, and spacing. Both the agent and an editor can move, resize, add, or remove any element afterward without breaking the slide.
-- **Workspace brand themes.** A company can define one or more brand themes in `slides-brand.yaml` in the client repo, over the workspace [theme](themes.md): slide background, card, text, quiet text, accent, good and bad colors, up to 8 chart colors, title and body fonts, a logo in one corner, and a footer with slide numbers. Charts, tables and KPIs on a slide take them too, on the page and in PowerPoint. Text needs 4.5:1 contrast on the background, and quiet text and chart colors 3:1, or the theme can't be saved. Applying a theme replaces the deck's look, and keeps the deck's own footer when the theme has none.
-- **Default theme.** An admin picks the theme each new deck starts with, whether a person or Dipper makes it. A new deck's first slide uses the company's title layout when there is one. Decks made before keep their look.
+- **Workspace brand themes.** A company can define one or more brand themes in `slides-brand.yaml` in the client repo, over the workspace [theme](themes.md): slide background, card, text, quiet text, accent, good and bad colors, up to 8 chart colors, title and body fonts, a logo in one corner, and a footer with slide numbers. Charts, tables and KPIs on a slide take them too, on the page and in PowerPoint. Text needs 4.5:1 contrast on the background, and quiet text and chart colors 3:1, or the theme can't be saved. A footer's text has a size and color of its own, which needs 3:1 too. Applying a theme replaces the deck's look, and keeps the deck's own footer when the theme has none. It never changes what is on a slide, where it sits, or a style set on an element.
+- **Default theme.** An admin picks the theme each new deck starts with, whether a person or Dipper makes it. A new deck's first slide uses the theme's title layout, or else the company's. Changing a theme or the default never changes a deck already made.
 - **Logos and fonts.** A logo (PNG, JPEG or SVG) or font (WOFF2, WOFF, TTF or OTF) of up to 3 MB is kept in Dipper's database under an id that themes, layouts and decks name, since the client repo holds text alone. Anyone signed in can read one. Font files group into families by their names, such as `AcmeSans-Bold.woff2`. Any editor can add a logo to a deck. Only admins add to the company's fonts, themes and layouts. A slide can also name any Google font, which Dipper's server fetches; a company font of the same name comes first. Replacing a logo adds a new file, so a deck already made keeps the one it has until its theme is applied again. Saving a slide as a layout copies its pictures to the brand, so they show in every deck.
-- **Editable company layouts and custom presets.** A workspace can **override and customize any built-in layout preset** (for example, adjusting Title, Executive summary, or Chart + takeaway to match its master slides) and **add its own custom layout presets** in the client repo. Customized and workspace layouts appear in the **Add slide** picker and are used automatically by the agent.
+- **Editable company layouts and custom presets.** A workspace can **override and customize any built-in layout preset** (for example, adjusting Title, Executive summary, or Chart + takeaway to match its master slides) and **add its own custom layout presets** in the client repo.
+- **Theme layouts.** A theme holds layouts of its own, and the company can also share some with every deck. A deck copies its theme's look and records its id, which decides the layouts it lists: the theme's, then the company's, then Dipper's, where a version of a built-in layout takes its place. **Add slide** and the agent both follow that order. The list draws each layout's own elements in the deck's look, and reads no data. A slide keeps the elements it was given, so a later change to a layout, or a deleted theme, never changes a deck. A deck that records no theme lists the last two.
+- **Building a set.** An admin saves several slides of a deck to a theme as layouts at once, in one commit or none, and can move shared layouts into a theme.
 
 ## Skills and templates
 
 In keeping with Dipper's core/template split, general presentation craft ships in Dipper core while business-specific deck types live in `templates/` or the client repo.
 
 - **Built-in skills (in `dipper/`):**
-  - `build-a-deck` — the core workflow: clarify audience and goal, query governed data, outline action titles, pick layouts, assemble slides, run automated visual checks, and inspect rendered slides before presenting the draft.
+  - `build-a-deck` — the core workflow: clarify audience and goal, query governed data, outline action titles, pick layouts, assemble slides, run automated visual checks, and inspect rendered slides before presenting the deck.
   - Universal presentation methods that apply to any company, such as `pyramid-principle` (answer-first structure, SCQA opening, action titles that state the takeaway, MECE supporting slides) and `review-a-deck` (full slide quality review: title-only story flow, chart-to-claim alignment, typos and copy polish, layout/overflow/overlap checks via `app.check`, and number validation).
 - **Templates (in `templates/`):** business-specific starting points on the **New app** page — such as Monthly business review, Investor update, Board deck, and Promotion recap — each with its own `SKILL.md` and preview images.
 - **Workspace skills (in the client repo):** a team can save its own recurring deck method (for example, "Monday leadership deck") as a [skill](skills.md) so anyone can run it and get the same structure every time.
 
-## Visual checks before showing a draft
+## Visual checks before showing a deck
 
 Free canvas placement makes clipped text and accidental overlaps easy to create. Before the agent finishes building or editing a deck, Dipper runs an automated layout check on every changed slide:
 
 - **Overflow and clipping:** detects text boxes or tables whose rendered content overflows their bounds.
 - **Unintended overlaps:** flags text overlapping charts, tables, or other text (while allowing intentional backgrounds, cards, and badges).
-- **Readability:** checks minimum font size, contrast against the slide background, and empty/errored datasets.
-- **Visual inspection:** renders slide screenshots in headless Chromium so the agent can inspect hierarchy, whitespace, and alignment and fix issues before handing the draft to the person.
+- **Readability:** checks minimum font size, contrast against what is drawn behind the text (its own background, the shape it sits on, or the slide), saying nothing where a picture or part of a shape makes that unclear, and empty/errored datasets.
+- **Visual inspection:** renders slide screenshots in headless Chromium so the agent can inspect hierarchy, whitespace, and alignment and fix issues before handing the deck to the person.
 
 ## Live and frozen numbers
 
 Recurring decks need live numbers; approved decks need stability.
 
 - **Live by default.** Opening a deck queries its datasets using the viewer's groups, row policies, and `pii` scope, and the deck's current input values (such as date range). Changing the period updates every live chart, table, number, and inline metric token.
-- **Refresh for a new period.** An editor can switch the deck's period (or duplicate the deck for a new month) and ask Dipper to update the narrative takeaways and speaker notes to match the new numbers, reviewing every change in the draft.
-- **Freeze numbers.** An editor can freeze a deck's numbers at publish time (for example, "Q3 Board Deck — frozen Oct 5").
+- **Refresh for a new period.** An editor can switch the deck's period (or duplicate the deck for a new month) and ask Dipper to update the narrative takeaways and speaker notes to match the new numbers.
+- **Freeze numbers.** An editor can freeze a deck's numbers as they are now (for example, "Q3 Board Deck — frozen Oct 5").
   - Frozen slides display the exact values and charts captured at freeze time, with a quiet badge showing the freeze timestamp and a hover link to each metric's definition.
   - **Access still holds.** A frozen deck never exposes restricted metrics or `pii` values to viewers who lack the required groups or scopes. Restricted elements render as locked for those viewers, matching [notebooks](notebooks.md#sharing) and [access](access.md).
-  - An editor can unfreeze or re-freeze in a new draft.
+  - An editor can unfreeze or re-freeze at any time.
 
 ## Editing by hand
 
@@ -128,7 +142,7 @@ Asking an agent to fix a typo or nudge a chart ten pixels is slow. Editors get q
 - **Inline text editing:** click any text element to edit copy, bold/italic, bullets, alignment, and font size.
 - **Canvas manipulation:** drag to move, drag handles to resize, snap to alignment guides and slide margins, nudge with arrow keys, reorder layers (bring forward / send back), duplicate, and delete.
 - **Slide management:** add slide from layout, duplicate, reorder in the thumbnail rail or grid overview, hide/skip slide, and edit speaker notes.
-- **Same op log and undo.** Every hand edit sends the same typed op the agent uses, landing in the shared draft with full undo, Review diff highlighting, and publish history.
+- **Same ops.** Every hand edit sends the same typed op the agent uses and [saves at once](#saving), with Undo and History.
 
 ## Navigation and presenting
 
@@ -152,8 +166,8 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Drag a rectangle anywhere on the slide to attach a comment to a canvas region `(x, y, w, h)` along with the elements intersecting that box.
 - **Direct comments to Dipper:**
   - Any editor can ask Dipper inside a comment thread (for example, "Tighten this headline to one line", "Break this chart out by channel", or "Balance the spacing in this box").
-  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed, with a link to each element it changed. It [posts that reply without asking](commands.md), unless it names someone. Resolving the thread is left to the person. The work itself shows in the chat.
-  - **Batch address:** an editor can leave comments across multiple slides and ask Dipper to address all open comments in one pass, then review every change together in Review before publishing.
+  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, changes the deck, and replies in the thread summarizing what changed, with a link to each element it changed. It [posts that reply without asking](commands.md), unless it names someone. Resolving the thread is left to the person. The work itself shows in the chat.
+  - **Batch address:** an editor can leave comments across multiple slides and ask Dipper to address all open comments in one pass.
 - **Team threads:**
   - Anyone who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads, unless it is [shared with them by name](access.md#sharing-with-one-person) to view alone.
   - **Mentions:** typing `@` lists everyone who can open the deck. The comment goes to each person named as an [Inbox](inbox.md) item that opens it on its slide. Naming someone who can't open the deck is refused, so a mention never hints at a deck to someone outside it. The Inbox item keeps its copy of the words if the comment is changed or deleted later.
@@ -163,7 +177,7 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Only editors can trigger Dipper edits from a comment; a viewer's comment stays a team review note for an editor to act on.
   - Mentioning a slide or element in the main chat panel uses Dipper's existing pointing behavior — scrolling to the slide and highlighting the element — and selecting an element or region on the canvas can attach it straight to chat.
 - **Who is here:** everyone with the deck open shows by their initials on the toolbar and on the slide they are on, with a frame around what they have selected. Choosing someone on the toolbar goes to their slide. Someone who closes the deck, or whose tab is hidden, is gone within about 15 seconds. It is kept in the server's memory alone, so nothing records who looked at what.
-- **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Before a deck is published, only the editors who can open its draft see or change them. Discarding a deck that was never published, or removing a deck, deletes its comments, so a later deck with the same ID never shows them.
+- **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Removing a deck deletes its comments, so a later deck with the same ID never shows them.
 
 ## Export
 
@@ -181,7 +195,7 @@ All exports run through Dipper's typed `export.app` command (from the UI, chat, 
 
 Everything a person does on the page goes through typed commands, reachable from the CLI, chat, and web UI:
 
-- `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
+- `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze), saved at once.
 - `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
 - `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes, layouts, fonts and default theme.
 - `app.slides.brand.files.add`, `app.slides.brand.fonts.add`, `app.slides.brand.files.get` — the brand's logos and fonts.
@@ -196,7 +210,7 @@ Role rules match the rest of Dipper:
 | View, present, export (within access) | Yes | Yes | Yes |
 | Leave, change, delete and reply to their own comments | Yes | Yes | Yes |
 | Delete anyone's comment | No | The deck's owner | Admin |
-| Draft, edit by hand, ask Dipper via comments, freeze, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
+| Make, edit by hand, ask Dipper via comments, freeze | No | Yes (unless locked) | Yes (admin overrides lock) |
 | Manage workspace deck themes, layouts and fonts, and Google write connector | No | No | Admin |
 
 ## Rollout order
@@ -204,7 +218,7 @@ Role rules match the rest of Dipper:
 Build in self-contained stages, validating each on Acme before moving on:
 
 1. **Usable deck and navigation:** `kind: slides` schema and ops, typed canvas elements (`text`, `chart`, `number`, `table`, `shape`, `image`), core layout presets, basic hand editing (edit text, move, resize, delete), workspace logo/image placement, internal deck/slide sharing links, true full screen with keyboard navigation, `build-a-deck` skill, and automated layout/visual checks.
-2. **PDF export, inline metric tokens, and frozen numbers:** one 16:9 page per slide via `export.app`, inline live metric tokens (`{{dataset.field}}`) in text elements, and frozen numbers for published decks.
+2. **PDF export, inline metric tokens, and frozen numbers:** one 16:9 page per slide via `export.app`, inline live metric tokens (`{{dataset.field}}`) in text elements, and frozen numbers.
 3. **Spatial comments and storytelling skills:** element and region comments, Dipper comment execution (single and batch), `pyramid-principle` and `review-a-deck` built-in skills, and initial business deck templates in `templates/`.
 4. **PowerPoint and Google Slides export:** native `.pptx` generation with editable text/tables/charts and speaker notes, followed by Google Slides export via the person's Google sign-in, plus presenter view.
 
@@ -216,7 +230,7 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
 
 1. **PR 1 — Slides schema, typed ops, and `app.slides.edit`** (`packages/contracts`, `packages/core`, `packages/cli`)
    - Add `kind: slides` to the app schema (`1600 × 900` logical canvas, slide metadata, `notes`, `hidden`, typed elements `text`, `chart`, `number`, `table`, `shape`, `image`, `custom` with `x, y, w, h, z`).
-   - Implement `app.slides.edit` ops (slide CRUD/reorder, element CRUD/move/resize/restyle/layer, set notes) with shared drafts, undo, validation, and YAML round-trip serialization.
+   - Implement `app.slides.edit` ops (slide CRUD/reorder, element CRUD/move/resize/restyle/layer, set notes) with live saving, undo, validation, and YAML round-trip serialization.
    - Wire `kind: slides` into app creation and CLI command parity.
 
 2. **PR 2 — Workspace brand themes and editable company layout presets** (`packages/contracts`, `packages/core`, `packages/ui`)
@@ -235,7 +249,7 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
 
 5. **PR 5 — Direct hand editing on the canvas** (`packages/ui`)
    - Inline text editing (copy, bold/italic, bullets, alignment, font size) and speaker notes editing.
-   - Drag to move, resize handles, alignment guides/margin snapping, arrow-key nudging, layer ordering, duplicate, and delete — all dispatching `app.slides.edit` ops into the shared draft with undo and Review diff highlighting.
+   - Drag to move, resize handles, alignment guides/margin snapping, arrow-key nudging, layer ordering, duplicate, and delete — all dispatching `app.slides.edit` ops that save at once, with undo.
 
 6. **PR 6 — Full-screen presentation mode and keyboard navigation** (`packages/ui`)
    - True browser Fullscreen API with 16:9 letterboxing and auto-hiding bottom controls on mouse move.
@@ -253,10 +267,10 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
    - Add Export → PDF / PNG to the Slides header menu, enforcing caller access and `pii` rules.
 
 9. **PR 9 — Inline metric tokens** (`packages/contracts`, `packages/core`, `packages/ui`)
-   - Support `{{dataset.field}}` tokens inside `text` elements, formatted with the metric's number format, updating on period refresh, showing metric hover cards in view mode, and validating references before publish.
+   - Support `{{dataset.field}}` tokens inside `text` elements, formatted with the metric's number format, updating on period refresh, showing metric hover cards in view mode, and validating references as they are saved.
 
 10. **PR 10 — Frozen numbers and period refresh** (`packages/contracts`, `packages/core`, `packages/server`, `packages/ui`)
-    - Add freeze/unfreeze ops that snapshot dataset results, chart data, numbers, and resolved inline metric tokens into Dipper's database at publish time with a freeze timestamp badge.
+    - Add freeze/unfreeze ops that snapshot dataset results, chart data, numbers, and resolved inline metric tokens into Dipper's database with a freeze timestamp badge.
     - Enforce group, row, and `pii` access strictly so restricted elements render as locked for viewers without access.
     - Support period refresh workflows where changing deck inputs updates live slides and lets the agent draft updated takeaways and notes.
 
@@ -268,7 +282,7 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
     - Add thread UI for viewers and editors (comment, reply, mention, filter open/resolved, resolve/reopen).
 
 12. **PR 12 — Directing comments to Dipper and chat pointing** (`packages/core`, `packages/ui`, `packages/agent`)
-    - Let editors ask Dipper inside a comment thread or run **Address all open comments** in one batch: pass slide YAML, pinned element/region, and slide screenshot to the agent, apply edits in the shared draft, highlight changed elements, and reply in-thread.
+    - Let editors ask Dipper inside a comment thread or run **Address all open comments** in one batch: pass slide YAML, pinned element/region, and slide screenshot to the agent, apply edits to the deck, link changed elements, and reply in-thread.
     - Wire Dipper's existing chat pointing (`pointing.ts`) so mentioning a slide or element navigates to and highlights it, and selecting an element or region attaches it to chat.
 
 13. **PR 13 — Storytelling built-in skills and business deck templates** (`dipper/packages/core/src/skills/built-in/`, `templates/`)
@@ -293,10 +307,10 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
 On Acme's synthetic data:
 
 1. Ask Dipper in chat to build a 6-slide monthly business review using `pyramid-principle`. Verify every number matches Cube, automated visual checks catch and fix any overflow or overlap, and the deck presents cleanly in true full screen with arrow keys and `Esc`.
-2. Make a hand edit to a headline, pin a comment to a chart asking Dipper to split it by channel, and drag a box over a crowded section asking Dipper to tighten spacing. Verify all edits land in the shared draft, review highlights the changed elements, and publish commits clean YAML.
-3. Freeze the published deck, verify a restricted viewer cannot see restricted metrics, and export the deck to PDF and PowerPoint. Open the `.pptx` and verify text, tables, charts, and speaker notes are editable and visually faithful.
+2. Make a hand edit to a headline, pin a comment to a chart asking Dipper to split it by channel, and drag a box over a crowded section asking Dipper to tighten spacing. Verify all edits save live and commit clean YAML.
+3. Freeze the deck, verify a restricted viewer cannot see restricted metrics, and export the deck to PDF and PowerPoint. Open the `.pptx` and verify text, tables, charts, and speaker notes are editable and visually faithful.
 
 ## Open questions
 
 - **Canvas coordinate precision vs. responsive font scaling:** how strictly to lock font metrics between Chromium rendering and PowerPoint (`pptx`) so line wrapping stays identical across the browser, PDF, and PowerPoint.
-- **Scheduled deck refreshes:** once routines support running skills against apps, whether a routine should automatically open a refreshed monthly draft with updated takeaways ready for an editor to review and publish.
+- **Scheduled deck refreshes:** once routines support running skills against apps, whether a routine should automatically make a refreshed copy each month with updated takeaways, for an editor to check and share.

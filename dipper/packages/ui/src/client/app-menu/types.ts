@@ -7,6 +7,7 @@ import {
   type AppSummary,
   type DraftView,
   type PinnedApp,
+  type SavedDeck,
 } from "@dipper/core/browser";
 import type { RefObject } from "react";
 import type { Api } from "../api.ts";
@@ -55,7 +56,11 @@ export type MenuApp = Pick<
   | "workbookRevision"
   | "can"
   | "draft"
->;
+> & { readonly kind?: AppSummary["kind"] };
+
+/** Whether each change to the app is saved for everyone at once, as a slide deck's is. */
+export const savesLive = ({ kind, draft }: MenuApp): boolean =>
+  kind === "slides" && draft === undefined;
 
 /**
  * An app as the menu reads it. A row of app.list says who sees it itself. One that app.get
@@ -73,11 +78,20 @@ interface MenuSource extends Pick<
   readonly archived?: MenuApp["archived"];
   readonly workbookRevision?: MenuApp["workbookRevision"];
   readonly workbook?: App["workbook"];
+  readonly kind?: AppSummary["kind"] | undefined;
+  readonly slides?: App["slides"];
+  readonly draft?: unknown;
 }
 
 function spreadsheet(item: MenuSource) {
   const workbookRevision = item.workbook?.revision ?? item.workbookRevision;
   return workbookRevision === undefined ? {} : { workbookRevision };
+}
+
+/** A deck with a draft from before decks saved live still goes through that draft. */
+function deckKind({ slides, kind, draft }: MenuSource): Pick<MenuApp, "kind"> {
+  const deck = slides !== undefined || kind === "slides";
+  return deck && draft === undefined ? { kind: "slides" } : {};
 }
 
 /** The menu's facts about an app. */
@@ -93,6 +107,7 @@ export function menuOf(item: MenuSource): MenuApp {
     locked: item.locked ?? false,
     can: item.can,
     ...spreadsheet(item),
+    ...deckKind(item),
     ...lookOf(item),
     ...folderOf(item),
     ...(item.owner === undefined ? {} : { owner: item.owner }),
@@ -113,7 +128,7 @@ export interface MenuCallbacks {
   /** The app was archived. The page can show its archived page. */
   readonly onArchived: (app: MenuApp) => void;
   /** An earlier version was restored into the app's draft. The app's page shows the draft. */
-  readonly onDraft?: (draft: DraftView) => void;
+  readonly onDraft?: (draft: DraftView | SavedDeck) => void;
 }
 
 /** Closes the dialog on the change, which shows at once. A refusal takes it back and says why. */

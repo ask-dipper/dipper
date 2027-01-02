@@ -102,9 +102,10 @@ function useCanvasScale(ref: React.RefObject<HTMLDivElement | null>): number {
       return undefined;
     }
     const update = (): void => {
-      const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setScale(Math.min(rect.width / SLIDE_WIDTH, rect.height / SLIDE_HEIGHT));
+      // Its size in the page's own pixels, which a menu still growing open doesn't change.
+      const { offsetWidth, offsetHeight } = node;
+      if (offsetWidth > 0 && offsetHeight > 0) {
+        setScale(Math.min(offsetWidth / SLIDE_WIDTH, offsetHeight / SLIDE_HEIGHT));
       }
     };
     update();
@@ -279,7 +280,13 @@ export function SlideFooter({
       </div>
       <div
         className={`${row} bottom-6`}
-        style={{ color: themePalette(theme).muted, fontFamily: fontFamilyValue(theme.bodyFont) }}
+        style={{
+          color: theme.footerColor ?? themePalette(theme).muted,
+          fontFamily: fontFamilyValue(theme.bodyFont),
+          ...(theme.footerSize === undefined
+            ? {}
+            : { fontSize: `${String(theme.footerSize)}px`, lineHeight: 1.4 }),
+        }}
       >
         <Logo context={context} corner="bottom_left" />
         <span className="flex-1">{theme.footer}</span>
@@ -410,6 +417,10 @@ function useSlideCanvasInteraction(props: SlideCanvasProps, scale: number) {
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [guides, setGuides] = useState<readonly GuideLine[]>([]);
+  // Text let go of closes, so that selecting it again later doesn't open it.
+  if (editingTextId !== null && editingTextId !== selectedId) {
+    setEditingTextId(null);
+  }
   const activeEditingId = editable && selectedId === editingTextId ? editingTextId : null;
   useElementDrag(drag, props.slide.elements, scale, props.onUpdateElement, setGuides, () => {
     setDrag(null);

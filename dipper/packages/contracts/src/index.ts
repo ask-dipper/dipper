@@ -173,7 +173,7 @@ export {
   ComponentCode,
   MAX_APP_EDIT_OPS,
 } from "./apps/ops/schema.ts";
-export type { CopyComponent, Request } from "./apps/ops/schema.ts";
+export type { ApplySlideLayout, CopyComponent, Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
   GAP_PX,
@@ -218,6 +218,7 @@ export {
   FilterChoice,
   segmentOptions,
   LiveApp,
+  SeenDeck,
   Name,
   ComponentId,
   OpenedApp,
@@ -394,6 +395,8 @@ export {
   SlideBox,
   SlideLayoutName,
   SlideTheme,
+  isBoldText,
+  SLIDE_COMPONENT_WORDS,
   TextElement,
   ComponentElement,
   SlideComponent,
@@ -422,7 +425,12 @@ export {
 } from "./apps/slides-brand-files.ts";
 export { SLIDE_LAYOUTS, buildLayoutElements } from "./apps/slides-layouts.ts";
 export { checkSlideDeck, type SlideColumns } from "./apps/slides-check.ts";
-export { tokenDatasets, resolveMetricSegments, type SlideResults } from "./apps/slides-tokens.ts";
+export {
+  markMissingTokens,
+  tokenDatasets,
+  resolveMetricSegments,
+  type SlideResults,
+} from "./apps/slides-tokens.ts";
 export {
   CommentRegion,
   CommentAnchor,
@@ -435,7 +443,7 @@ export {
 export {
   WorkspaceSlideTheme,
   WorkspaceSlideLibrary,
-  type WorkspaceSlideLayout,
+  WorkspaceSlideLayout,
   EMPTY_SLIDE_LIBRARY,
   libraryProblems,
   starterSlides,
@@ -443,6 +451,13 @@ export {
   resolveWorkspaceLayouts,
   createSlideFromWorkspaceLayout,
   captureSlideAsLayout,
+  layoutElements,
+  addLayouts,
+  moveLayouts,
+  removeLayout,
+  freeLayoutId,
+  MAX_LAYOUTS,
+  type SlideLayoutSource,
   themeColorOrDefault,
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";

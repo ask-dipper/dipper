@@ -38,16 +38,11 @@ export const readBrandLibrary = async (repoDir: string): Promise<WorkspaceSlideL
   parsed(await repoText(repoDir, BRAND_FILE));
 
 function checkLibrary(library: WorkspaceSlideLibrary): void {
-  const { themes, layouts } = library;
-  for (const { name, theme } of themes) {
+  for (const { name, theme } of library.themes) {
     const problems = validateWorkspaceTheme(theme);
     if (problems.length > 0) {
       throw new CommandError("invalid_input", `Theme "${name}": ${problems.join(" ")}`);
     }
-  }
-  const empty = layouts.find(({ elements }) => elements.length === 0);
-  if (empty !== undefined) {
-    throw new CommandError("invalid_input", `Layout "${empty.label}" has no elements.`);
   }
   const problems = libraryProblems(library);
   if (problems.length > 0) {

@@ -33,6 +33,12 @@ const refOf = (match: RegExpExecArray): MetricTokenRef => ({
 export const extractMetricTokens = (content: string): MetricTokenRef[] =>
   [...content.matchAll(TOKEN_RE)].map(refOf);
 
+/** The text with "…" in place of each token whose dataset isn't one of these. */
+export const markMissingTokens = (content: string, datasets: readonly string[]): string =>
+  content.replaceAll(TOKEN_RE, (raw: string, dataset: string) =>
+    datasets.includes(dataset) ? raw : "…",
+  );
+
 /** The datasets the deck's texts name, each once. */
 export const tokenDatasets = (deck: Slides): string[] => [
   ...new Set(

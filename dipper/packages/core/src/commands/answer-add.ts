@@ -7,7 +7,7 @@ import { answerOps } from "../apps/add-answer.ts";
 import { AnswerParts } from "../apps/answer.ts";
 import { AppId } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
-import { entriesOf, withEntries } from "../apps/drafts/draft.ts";
+import { entriesOf, openAppDraft, withEntries } from "../apps/drafts/draft.ts";
 import { draftState } from "../apps/drafts/replay.ts";
 import { AddedAnswer, AppTitle } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
@@ -54,13 +54,23 @@ async function targetOf(
   if ((app === undefined) === (title === undefined)) {
     throw new CommandError("invalid_input", "Name an app, or give a title for a new one.");
   }
-  return app ?? createTitled(context, title ?? "");
+  if (app === undefined) {
+    return createTitled(context, title ?? "");
+  }
+  const { app: named } = await openAppDraft(context, app, { change: true });
+  if (named.slides !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `${named.title} is a slide deck, so an answer can't be added to it this way. Ask Dipper in chat to put it on a slide, or add its dataset and chart to the deck with app.edit.`,
+    );
+  }
+  return app;
 }
 
 export const appAddAnswer = defineCommand({
   name: "app.add_answer",
   description:
-    "Adds a chat answer's dataset and component to an app's draft, as a new last row, with the inputs its dataset reads. Name an app, or give a title to start a new app that holds it. Returns the draft and the new component's id. Nothing is published until draft.publish. Any editor who can see the app can, unless it is locked.",
+    "Adds a chat answer's dataset and component to an app's draft, as a new last row, with the inputs its dataset reads. Name an app, or give a title to start a new app that holds it. Returns the draft and the new component's id. Nothing is published until draft.publish. A slide deck has no draft and takes no answer this way: add the dataset and a slide element to it with app.edit. Any editor who can see the app can, unless it is locked.",
   input: Type.Object(
     {
       app: Type.Optional(AppId),
