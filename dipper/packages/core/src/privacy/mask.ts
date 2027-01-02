@@ -61,8 +61,8 @@ function maskEmails(text: string, keep: Kept): string {
 
 /**
  * Keep a detached snapshot of the result. A later change to the original must never add unmasked
- * text to the copy a model reads. A name can be a contact too, as in totals by email. Masked names
- * that read alike are numbered, so none of their values is lost.
+ * text to the copy a model reads. A name can be a contact too, as in totals by email. A masked name
+ * that another one already has is numbered, so none of their values is lost.
  */
 function maskObject(value: object, keep: Kept): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
@@ -71,9 +71,13 @@ function maskObject(value: object, keep: Kept): Record<string, unknown> {
   for (const [name, item] of entries) {
     let key = maskContacts(name, keep);
     if (key !== name) {
-      const count = (alike.get(key) ?? 0) + 1;
-      alike.set(key, count);
-      key = count === 1 ? key : `${key} ${String(count)}`;
+      const contact = key;
+      let count = alike.get(contact) ?? 1;
+      while (Object.hasOwn(value, key) || Object.hasOwn(copy, key)) {
+        count += 1;
+        key = `${contact} ${String(count)}`;
+      }
+      alike.set(contact, count);
     }
     const masked = maskContacts(item, keep);
     if (key === "__proto__") {

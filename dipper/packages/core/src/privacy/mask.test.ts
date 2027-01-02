@@ -50,6 +50,16 @@ it("masks the names an object gives its values, and keeps every value", () => {
   });
 });
 
+it("keeps every value when a name already reads like a masked one", () => {
+  const spent = { "ana@shop.test": 1, "bo@shop.test": 2, "cy@shop.test 2": 3, "[email]": 4 };
+  expect(maskContacts(spent)).toEqual({
+    "[email] 2": 1,
+    "[email] 3": 2,
+    "[email] 2 2": 3,
+    "[email]": 4,
+  });
+});
+
 it("handles long identifiers with and without a trailing address and the shortest phone", () => {
   const id = "x".repeat(10_000);
   expect(maskContacts(id)).toBe(id);
