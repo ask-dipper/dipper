@@ -45,37 +45,38 @@ def _schemas(path: Path) -> set[str]:
     return {str(name) for (name,) in rows if str(name).startswith("local_")}
 
 
-def _allow_drops(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+@pytest.fixture
+def dropping(warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The warehouse, where client.yaml lets the sweep drop."""
     config = tmp_path / "sweep.yaml"
     current = Path(os.environ["ANALYTICS_CLIENT_CONFIG"])
     _ = config.write_text(current.read_text() + "\ndbt: {drop_expired_checks: true}\n")
     monkeypatch.setenv("ANALYTICS_CLIENT_CONFIG", str(config))
+    return warehouse
 
 
 def _ran(
     instance: dg.DagsterInstance,
-    job: str,
     config: dict[str, object],
     status: dg.DagsterRunStatus,
-    *,
     hours: float = 0,
-    tags: dict[str, str] | None = None,
-) -> None:
-    """A run of ``job`` that ended ``hours`` ago, or is still going."""
-    op = {
-        dbt_check.JOB_NAME: "check_dbt_draft",
-        dbt_check_keep.JOB_NAME: "keep_dbt_check",
-    }[job]
+) -> str:
+    """A check, or a request to keep one for ``days``, that ended ``hours`` ago
+    or is still going."""
+    job, op = (
+        (dbt_check_keep.JOB_NAME, "keep_dbt_check")
+        if "days" in config
+        else (dbt_check.JOB_NAME, "check_dbt_draft")
+    )
     run = instance.add_run(
         dg.DagsterRun(
             job_name=job,
             run_config={"ops": {op: {"config": config}}},
             status=STATUS.STARTED,
-            tags=tags or {},
         )
     )
     if status is STATUS.STARTED:
-        return
+        return run.run_id
     event = {
         STATUS.SUCCESS: dg.DagsterEventType.RUN_SUCCESS,
         STATUS.FAILURE: dg.DagsterEventType.RUN_FAILURE,
@@ -86,25 +87,22 @@ def _ran(
         dg.DagsterEvent(event_type_value=event.value, job_name=job),
         update_timestamp=ended,
     )
+    return run.run_id
+
+
+def _check(name: str) -> dict[str, object]:
+    return {"ref": "x", "name": name}
 
 
 def _history(instance: dg.DagsterInstance) -> None:
-    check, keep = dbt_check.JOB_NAME, dbt_check_keep.JOB_NAME
-    _ran(instance, check, {"ref": "x", "name": "old"}, STATUS.SUCCESS, hours=30)
-    _ran(instance, check, {"ref": "x", "name": "fresh"}, STATUS.FAILURE, hours=2)
-    _ran(instance, check, {"ref": "x", "name": "running"}, STATUS.SUCCESS, hours=99)
-    _ran(instance, check, {"ref": "x", "name": "running"}, STATUS.STARTED)
-    _ran(instance, check, {"ref": "x", "name": "held"}, STATUS.SUCCESS, hours=99)
-    _ran(instance, keep, {"name": "held", "days": 7}, STATUS.SUCCESS, hours=98)
-    died = {RUN_FAILURE_REASON_TAG: "RUN_EXCEPTION"}
-    _ran(
-        instance,
-        check,
-        {"ref": "x", "name": "crashed"},
-        STATUS.FAILURE,
-        hours=1,
-        tags=died,
-    )
+    _ = _ran(instance, _check("old"), STATUS.SUCCESS, hours=30)
+    _ = _ran(instance, _check("fresh"), STATUS.FAILURE, hours=2)
+    _ = _ran(instance, _check("running"), STATUS.SUCCESS, hours=99)
+    _ = _ran(instance, _check("running"), STATUS.STARTED)
+    _ = _ran(instance, _check("held"), STATUS.SUCCESS, hours=99)
+    _ = _ran(instance, {"name": "held", "days": 7}, STATUS.SUCCESS, hours=98)
+    died = _ran(instance, _check("crashed"), STATUS.FAILURE, hours=1)
+    instance.add_run_tags(died, {RUN_FAILURE_REASON_TAG: "RUN_EXCEPTION"})
 
 
 def _states(result: dg.ExecuteInProcessResult) -> dict[str, object]:
@@ -136,11 +134,8 @@ def test_the_sweep_only_reports_until_client_yaml_lets_it_drop(
     assert _schemas(warehouse) == before
 
 
-def test_the_sweep_drops_only_what_expired(
-    warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _allow_drops(monkeypatch, tmp_path)
-    before = _schemas(warehouse)
+def test_the_sweep_drops_only_what_expired(dropping: Path) -> None:
+    before = _schemas(dropping)
     with dg.instance_for_test() as instance:
         _history(instance)
         first = module.job.execute_in_process(instance=instance)
@@ -148,14 +143,13 @@ def test_the_sweep_drops_only_what_expired(
 
     assert _states(first)["old"] == _states(first)["crashed"] == "dropped"
     gone = {"local_check_old_marts", "local_check_crashed_marts"}
-    assert _schemas(warehouse) == before - gone
+    assert _schemas(dropping) == before - gone
     assert "old" not in _states(again)
 
 
 def test_a_drop_that_fails_leaves_the_others_dropped_and_fails_the_run(
-    warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    dropping: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _allow_drops(monkeypatch, tmp_path)
     drop = dbt_check_drop.drop_namespace
 
     def broken(env: dict[str, str], namespace: str) -> list[str]:
@@ -169,15 +163,14 @@ def test_a_drop_that_fails_leaves_the_others_dropped_and_fails_the_run(
         with pytest.raises(dg.Failure, match="local_check_crashed"):
             _ = module.job.execute_in_process(instance=instance)
 
-    assert "local_check_old_marts" not in _schemas(warehouse)
-    assert "local_check_crashed_marts" in _schemas(warehouse)
+    assert "local_check_old_marts" not in _schemas(dropping)
+    assert "local_check_crashed_marts" in _schemas(dropping)
 
 
 @pytest.mark.parametrize("state", ["active", "kept"])
 def test_a_check_queued_or_kept_during_the_sweep_keeps_its_build(
-    state: str, warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    state: str, dropping: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _allow_drops(monkeypatch, tmp_path)
     checks = module.checks
     with dg.instance_for_test() as instance:
         _history(instance)
@@ -187,18 +180,16 @@ def test_a_check_queued_or_kept_during_the_sweep_keeps_its_build(
         ) -> module.Checks:
             known = checks(asked, env)
             if state == "active":
-                config: dict[str, object] = {"ref": "x", "name": "old"}
-                _ran(instance, dbt_check.JOB_NAME, config, STATUS.STARTED)
+                _ = _ran(instance, _check("old"), STATUS.STARTED)
             else:
-                config = {"name": "old", "days": 1}
-                _ran(instance, dbt_check_keep.JOB_NAME, config, STATUS.SUCCESS)
+                _ = _ran(instance, {"name": "old", "days": 1}, STATUS.SUCCESS)
             return known
 
         monkeypatch.setattr(module, "checks", queued_after)
         result = module.job.execute_in_process(instance=instance)
 
     assert _states(result)["old"] == state
-    assert "local_check_old_marts" in _schemas(warehouse)
+    assert "local_check_old_marts" in _schemas(dropping)
 
 
 def test_the_latest_request_says_how_long_a_build_is_kept(
