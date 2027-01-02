@@ -88,11 +88,9 @@ export function startOf(day: string, unit: Unit, weekStart: Weekday): string {
       return addDays(day, -((date.getUTCDay() - WEEKDAY_NUMBER[weekStart] + 7) % 7));
     case "month":
     case "quarter":
-    case "year": {
-      const months = MONTHS[unit];
-      const month = Math.floor(date.getUTCMonth() / months) * months;
-      return toDay(new Date(Date.UTC(date.getUTCFullYear(), unit === "year" ? 0 : month, 1)));
-    }
+    case "year":
+      date.setUTCMonth(date.getUTCMonth() - (date.getUTCMonth() % MONTHS[unit]), 1);
+      return toDay(date);
   }
 }
 

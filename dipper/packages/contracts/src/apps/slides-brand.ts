@@ -2,7 +2,7 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
 import { SlideElement, SlideId, SlideLayoutName, SlideTheme, type Slide } from "./slides.ts";
-import { buildLayoutElements, SLIDE_LAYOUTS } from "./slides-layouts.ts";
+import { buildLayoutElements, idPrefix, SLIDE_LAYOUTS } from "./slides-layouts.ts";
 import { contrastRatio } from "./slides-check.ts";
 
 export const WorkspaceSlideTheme = Type.Object(
@@ -135,13 +135,10 @@ export function resolveWorkspaceLayouts(library?: WorkspaceSlideLibrary): Resolv
   return [...builtIns, ...customLayouts];
 }
 
-function cloneElementsWithPrefix(
-  elements: readonly SlideElement[],
-  prefix: string,
-): SlideElement[] {
+function cloneElementsFor(elements: readonly SlideElement[], slideId: string): SlideElement[] {
   return elements.map((el, index) => ({
     ...el,
-    id: `${prefix}_el_${String(index + 1)}`,
+    id: `${idPrefix(slideId)}_el_${String(index + 1)}`,
     at: { ...el.at },
   }));
 }
@@ -156,11 +153,12 @@ function applyTitleText(elements: readonly SlideElement[], title: string | undef
   }
 }
 
+/** The layout by that id, or the last that overrides it, as resolveWorkspaceLayouts lists it. */
 function findCustomLayout(
   layoutId: string,
   library?: WorkspaceSlideLibrary,
 ): WorkspaceSlideLayout | undefined {
-  return library?.layouts.find((item) => item.id === layoutId || item.overrides === layoutId);
+  return library?.layouts.findLast((item) => item.id === layoutId || item.overrides === layoutId);
 }
 
 /** Creates a slide from a workspace custom/overridden layout or built-in preset. */
@@ -174,7 +172,7 @@ export function createSlideFromWorkspaceLayout(
   const builtInMeta = SLIDE_LAYOUTS.find((item) => item.name === layoutId);
   const elements =
     customMatch !== undefined
-      ? cloneElementsWithPrefix(customMatch.elements, slideId)
+      ? cloneElementsFor(customMatch.elements, slideId)
       : buildLayoutElements(builtInMeta?.name ?? "blank", slideId);
   applyTitleText(elements, title);
   const resolvedTitle = title ?? customMatch?.label ?? builtInMeta?.label;

@@ -454,14 +454,16 @@ function checkAddedColumn(
   });
 }
 
+const keyOf = ({ primaryKey = "id" }: CustomTableSchema): string => primaryKey;
+
 function checkTableUpgrade(
   prev: CustomTableSchema,
   next: CustomTableSchema,
   changes: TableMigrationChange[],
   problems: string[],
 ): void {
-  const prevKey = prev.primaryKey ?? "id";
-  const nextKey = next.primaryKey ?? "id";
+  const prevKey = keyOf(prev);
+  const nextKey = keyOf(next);
   if (prevKey !== nextKey) {
     problems.push(`Table ${prev.name} cannot change primaryKey from ${prevKey} to ${nextKey}.`);
   }
@@ -485,7 +487,7 @@ export function checkTableMigrations(
   const changes: TableMigrationChange[] = [];
   const problems: string[] = [];
   for (const [name, prev] of Object.entries(before)) {
-    const next = after[name];
+    const next = Object.hasOwn(after, name) ? after[name] : undefined;
     if (next === undefined) {
       problems.push(`Table ${name} cannot be removed because stored records would be lost.`);
       continue;
@@ -512,6 +514,13 @@ interface MergedTables {
   readonly problems: readonly string[];
 }
 
+/** Whether records saved under the live column may not fit the older one, such as an empty cell. */
+function tightens(table: string, live: CustomColumn, older: CustomColumn): boolean {
+  const problems: string[] = [];
+  checkExistingColumn(table, live, older, [], problems);
+  return problems.length > 0;
+}
+
 function mergeColumns(
   table: string,
   live: CustomTableSchema,
@@ -519,30 +528,30 @@ function mergeColumns(
   preservedColumns: string[],
   problems: string[],
 ): CustomTableSchema {
-  if ((live.primaryKey ?? "id") !== (target.primaryKey ?? "id")) {
+  if (keyOf(live) !== keyOf(target)) {
     problems.push(
-      `Cannot restore table ${table}: primaryKey ${target.primaryKey ?? "id"} conflicts with live ${live.primaryKey ?? "id"}.`,
+      `Cannot restore table ${table}: primaryKey ${keyOf(target)} conflicts with live ${keyOf(live)}.`,
     );
   }
-  const targetByName = new Map(target.columns.map((col) => [col.name, col]));
-  const merged = [...target.columns];
+  const merged = new Map(target.columns.map((col) => [col.name, col]));
   for (const liveCol of live.columns) {
-    const older = targetByName.get(liveCol.name);
-    if (older === undefined) {
-      merged.push(liveCol);
-      preservedColumns.push(`${table}.${liveCol.name}`);
-    } else if (older.type !== liveCol.type) {
+    const older = merged.get(liveCol.name);
+    if (older !== undefined && older.type !== liveCol.type) {
       problems.push(
         `Cannot restore table ${table}: column ${liveCol.name} was ${older.type} but live data uses ${liveCol.type}.`,
       );
+    } else if (older === undefined || tightens(table, liveCol, older)) {
+      merged.set(liveCol.name, liveCol);
+      preservedColumns.push(`${table}.${liveCol.name}`);
     }
   }
-  return { ...target, columns: merged };
+  return { ...target, columns: [...merged.values()] };
 }
 
 /**
- * Preserves live tables and additive columns when restoring an older code version so code rollback
- * never drops stored operational records, while refusing incompatible schema conflicts.
+ * Preserves live tables, additive columns and what a column was later allowed to hold when restoring
+ * an older code version, so code rollback never drops stored operational records or leaves some that
+ * don't fit, while refusing incompatible schema conflicts.
  */
 export function mergePreservedTables(
   live: Readonly<Record<string, CustomTableSchema>>,
@@ -553,7 +562,7 @@ export function mergePreservedTables(
   const preservedColumns: string[] = [];
   const problems: string[] = [];
   for (const [name, schema] of Object.entries(target)) {
-    const existing = live[name];
+    const existing = Object.hasOwn(live, name) ? live[name] : undefined;
     tables[name] =
       existing === undefined
         ? schema

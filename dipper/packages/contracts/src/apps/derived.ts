@@ -196,7 +196,7 @@ export function unexplained(datasets: Datasets, name: string): string[] {
     : [name];
 }
 
-/** Whether a dataset's dates come from a date input: its own dateRange, or one it reads through. */
+/** Whether a date range limits a dataset, from an input or fixed: its own, or one it reads through. */
 export function readsDateRange(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
     if (!isDerived(dataset) && dataset.timeDimension?.dateRange !== undefined) {
@@ -480,7 +480,7 @@ function isCommentOrSpace(raw: string): boolean {
 interface SqlLevel {
   /** Whether it is in the tables of a FROM, where a comma comes before another table. */
   inTables: boolean;
-  /** Whether it is a query, by its first word. The FROM in extract(year FROM day) names no table. */
+  /** Whether it is a query, by its first word or a SELECT. The FROM in extract(year FROM day) names no table. */
   isQuery?: boolean;
 }
 
@@ -554,7 +554,8 @@ function rewriteSqlPiece(
   }
   let text = raw;
   const level = state.levels.at(-1) ?? { inTables: false };
-  level.isQuery ??= /^(?:with|select|from)$/iu.test(raw);
+  // A SELECT makes it one wherever it is, as after (SELECT ...) UNION ALL.
+  level.isQuery = /^select$/iu.test(raw) || (level.isQuery ?? /^(?:with|from)$/iu.test(raw));
   if (parameter !== undefined) {
     const next = inputRenames.get(parameter.toLowerCase());
     text = next === undefined ? raw : `$${next}`;

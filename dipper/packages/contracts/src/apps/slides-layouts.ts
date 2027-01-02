@@ -398,9 +398,12 @@ const BUILDERS: Readonly<Record<SlideLayoutName, (prefix: string) => SlideElemen
   blank: () => [],
 };
 
+/** What a slide's starter element ids begin with: its id, cut to leave room for their own names. */
+export const idPrefix = (slideId: string): string => slideId.slice(0, 24);
+
 /** Builds starter elements for a named layout preset on the 1600x900 canvas. */
-export function buildLayoutElements(layout: SlideLayoutName, prefix: string): SlideElement[] {
-  return BUILDERS[layout](prefix);
+export function buildLayoutElements(layout: SlideLayoutName, slideId: string): SlideElement[] {
+  return BUILDERS[layout](idPrefix(slideId));
 }
 
 /** Creates a new slide from a layout preset. */

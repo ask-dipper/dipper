@@ -78,6 +78,10 @@ describe("rewriteDerivedSql", () => {
         "SELECT extract(year FROM sales), costs FROM costs",
         "SELECT extract(year FROM sales), costs FROM costs_2",
       ],
+      [
+        "(SELECT a FROM sales LIMIT 5) UNION ALL SELECT a FROM costs",
+        "(SELECT a FROM sales_2 LIMIT 5) UNION ALL SELECT a FROM costs_2",
+      ],
     ] as const) {
       expect(renamed(sql)).toBe(expected);
     }
