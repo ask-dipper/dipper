@@ -10,6 +10,9 @@ from analytics_transformations.manifest_values import mapping
 DROPPED = "analytics-dropped "
 # The macro that drops every schema of the namespace it runs in.
 DROP_NAMESPACE = "analytics_drop_namespace"
+# The line the listing macro prints for each schema, and the macro.
+LISTED = "analytics-schema "
+LIST_SCHEMAS = "analytics_list_schemas"
 ACTIVE = [
     dg.DagsterRunStatus.QUEUED,
     dg.DagsterRunStatus.NOT_STARTED,
@@ -38,9 +41,18 @@ def run_setting(run: dg.DagsterRun, op: str, name: str) -> object:
 
 def dropped(output: str) -> list[str]:
     """What a drop macro says it dropped, in order."""
+    return _named(output, DROPPED)
+
+
+def listed(output: str) -> list[str]:
+    """The schemas the macro ``LIST_SCHEMAS`` says there are, in lower case."""
+    return [name.lower() for name in _named(output, LISTED)]
+
+
+def _named(output: str, mark: str) -> list[str]:
     found: list[str] = []
     for line in output.splitlines():
-        _, marked, name = line.partition(DROPPED)
+        _, marked, name = line.partition(mark)
         if marked and name.strip():
             found.append(name.strip())
     return found

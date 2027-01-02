@@ -12,6 +12,12 @@ def test_full_refresh_is_opt_in_and_does_not_start_the_sensor() -> None:
         _ = parse(MINIMAL + "dbt: {full_refresh_after_history: 1}\n")
 
 
+def test_dropping_expired_checks_is_opt_in() -> None:
+    assert not parse(MINIMAL).dbt.drop_expired_checks
+    config = parse(MINIMAL + "dbt: {drop_expired_checks: true}\n")
+    assert config.dbt == Dbt(build_after_loads=False, drop_expired_checks=True)
+
+
 def test_build_after_loads_turns_on_automatic_builds() -> None:
     config = parse(MINIMAL + "dbt:\n  build_after_loads: true\n")
 

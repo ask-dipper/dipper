@@ -11,6 +11,17 @@ const LoadStatus = Type.Enum(["queued", "running", ...EndStatus.enum], {
   description: "How the run stands: queued, running, succeeded, failed, or canceled.",
 });
 
+/** What a run did from one moment until the next, or until it ended. */
+export const RunStage = Type.Object({
+  stage: Type.Enum(["waiting", "loading", "building"], {
+    description:
+      "waiting for its turn, loading the source's data, or building models on what it loaded.",
+  }),
+  at: Type.String({ description: "When this began, as an ISO instant." }),
+  why: Type.Optional(Type.String({ description: "Why it waits, in a sentence." })),
+});
+export type RunStage = Static<typeof RunStage>;
+
 /** One run of a load. */
 export const LoadRun = Type.Object({
   id: Type.String({ description: "The run's id in Dagster." }),
@@ -20,6 +31,12 @@ export const LoadRun = Type.Object({
   ),
   endedAt: Type.Optional(Type.String({ description: "When the run ended, as an ISO instant." })),
   waiting: Type.Optional(Waiting),
+  stages: Type.Optional(
+    Type.Array(RunStage, {
+      description:
+        "What the run did since it started, oldest first. A running run is in the last one, so it can be waiting. Unset where nothing records it.",
+    }),
+  ),
 });
 
 export type LoadRun = Static<typeof LoadRun>;

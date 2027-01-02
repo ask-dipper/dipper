@@ -31,6 +31,8 @@ def test_every_job_but_the_diagnostic_queues_in_a_lane() -> None:
     assert lanes.pop("scaffold_check") is None
     assert lanes.pop("dbt_check") == "check"
     assert lanes.pop("dbt_check_drop") == "check"
+    assert lanes.pop("dbt_check_sweep") == "check"
+    assert lanes.pop("dbt_check_keep") == "rules"
     assert lanes.pop("dbt_rules") == "rules"
     assert lanes.pop("dbt_staging_owners") == "rules"
     assert lanes
@@ -51,6 +53,7 @@ def test_only_the_docs_job_is_ever_run_again() -> None:
     assert {name: tags for name, tags in retries.items() if tags} == {
         "dbt_docs": {"dagster/max_retries": "2"},
         "dbt_check_drop": {"dagster/max_retries": "0"},
+        "dbt_check_sweep": {"dagster/max_retries": "0"},
         "dbt_model_drop": {"dagster/max_retries": "0"},
     }
 
@@ -78,6 +81,7 @@ def test_only_the_rules_check_and_the_diagnostic_leave_the_warehouse_alone() -> 
         if tags.get("analytics/uses-warehouse") != "true"
     }
     assert free == {
+        "dbt_check_keep",
         "dbt_rules",
         "dbt_staging_owners",
         "scaffold_check",

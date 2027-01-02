@@ -132,6 +132,7 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "draft.list": ["Read the drafts", "Reading the drafts"],
   "draft.check": ["Started a check of a draft", "Starting a check of a draft"],
   "draft.check.get": ["Read a draft's check", "Reading a draft's check"],
+  "draft.check.keep": ["Kept a draft's check", "Keeping a draft's check"],
   "draft.preview": ["Previewed a draft", "Previewing a draft"],
   "draft.publish": ["Published a draft", "Publishing a draft"],
   "draft.undo": ["Undid a draft change", "Undoing a draft change"],

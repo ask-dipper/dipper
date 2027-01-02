@@ -39,6 +39,8 @@ export const NON_LOAD_JOBS = {
   source_table_empty: "Confirm an emptied table",
   source_check_drop: "Delete a source check's scratch",
   dbt_check_drop: "Delete a model check's scratch",
+  dbt_check_sweep: "Delete expired model checks",
+  dbt_check_keep: "Keep a model check's scratch",
   dbt_model_drop: "Delete a removed model's table",
   source_history_adopt: "Record copied history",
 } as const satisfies Readonly<Record<string, string>>;

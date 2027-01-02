@@ -295,6 +295,7 @@ const NEEDS: ReadonlyMap<string, Need> = new Map([
   ["dbt.cleanup", dagsterNeed(({ drops }) => drops !== undefined)],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],
+  ["draft.check.keep", dbtChecks],
   ["load", dagsterNeed(offersLoads)],
   ["run", dagsterNeed(({ runs }) => runs !== undefined)],
   ["dagster", dagsterNeed(({ dagster }) => dagster !== undefined)],

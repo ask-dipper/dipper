@@ -27,6 +27,10 @@ def gate(token: str, want: str) -> str:
         return known[token]
 
 
+def mode() -> str:
+    return (FAKE / "mode").read_text() if (FAKE / "mode").exists() else ""
+
+
 def claim(job: dict) -> dict | None:
     if job["source"] == "roster" and gate(job["token"], "claimed") != "claimed":
         return None
@@ -34,7 +38,11 @@ def claim(job: dict) -> dict | None:
         file.write(f"{job['source']} {'audit' if job['audit'] else 'refresh'}\n")
     days = [job.get("first"), job.get("last")]
     part = {"start": "2026-01-01T00:00:00+00:00", "end": "2026-01-02T00:00:00+00:00"}
-    return {"parts": [{**part, "days": days}]}
+    first = {**part, "days": days}
+    if mode() == "parts":
+        # The first part needs no FAKE/go, so a test can act between the two.
+        return {"parts": [{**first, "free": True}, first]}
+    return {"parts": [first]}
 
 
 def read(job: dict) -> dict:
@@ -43,17 +51,17 @@ def read(job: dict) -> dict:
     (FAKE / "pid").write_text(str(pid))
     tries = len(list(FAKE.glob(f"try-{token}-*")))
     (FAKE / f"try-{token}-{tries}").touch()
-    mode = (FAKE / "mode").read_text() if (FAKE / "mode").exists() else ""
-    if mode == "fail" and tries == 0:
+    how = mode()
+    if how == "fail" and tries == 0:
         raise KeyError("a secret the host must never hear")
-    if mode == "refuse":
+    if how == "refuse":
         from settings import Refused
 
         raise Refused("The key needs replacing.")
     with (FAKE / "reads").open("a") as file:
         file.write(f"start {job['source']}\n")
-    while not (FAKE / "go").exists():
-        if real.STOP.is_set() and mode != "deaf":
+    while not (job["part"].get("free") or (FAKE / "go").exists()):
+        if real.STOP.is_set() and how != "deaf":
             raise RuntimeError("stopped")
         with (FAKE / "pages").open("a") as pages:
             pages.write(f"{pid} {time.time()}\n")

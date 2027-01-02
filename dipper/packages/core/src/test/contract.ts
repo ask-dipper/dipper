@@ -9,7 +9,7 @@ import { Value } from "typebox/value";
 import { COVERAGE_COLUMNS } from "../cubes/coverage-file.ts";
 import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { startables } from "../dagster/jobs.ts";
-import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
+import { CHECK_JOB, KEEP_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
 import { intervalOf, minutesBetween, runsAt } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
@@ -46,6 +46,8 @@ export const JOBS_SINCE: Readonly<Record<string, string>> = {
   snowflake_key_check: "10.0.0",
   shopify_connection_check: "11.11.0",
   [RESULTS_JOB]: "12.1.0",
+  dbt_check_sweep: "13.3.0",
+  dbt_check_keep: "13.3.0",
 };
 
 /** The settings Dipper gives a key check. */
@@ -65,6 +67,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [DBT_BUILD_JOB, []],
   [CHECK_JOB, ["ref", "name"]],
   [RULES_JOB, ["ref", "name"]],
+  [KEEP_JOB, ["name", "days"]],
   [PIPE_CHECK_JOB, ["ref", "name"]],
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],

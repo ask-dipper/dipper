@@ -133,6 +133,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "dimension.draft",
   "draft.check",
   "draft.check.get",
+  "draft.check.keep",
   "draft.preview",
   "draft.query",
   "home.mirror.refresh",
