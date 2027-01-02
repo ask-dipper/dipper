@@ -1,6 +1,6 @@
 // Hand edits on a deck's page: what the mouse and keys do to the slide, and what is saved.
 import type { App, Slide, SlideElement, Slides, WorkspaceSlideLibrary } from "@dipper/core/browser";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
 import { CALENDAR, DRAFT_ACTIONS, fakeApi, THEME } from "../../../test/client/fake-api.ts";
 import type { DraftActions } from "../drafts/use-draft.ts";
@@ -223,6 +223,17 @@ it("leaves the presentation when the browser leaves full screen", () => {
   expect(screen.getByRole("dialog", { name: "Presentation mode" })).toBeDefined();
   fireEvent(document, new Event("fullscreenchange"));
   expect(screen.queryByRole("dialog", { name: "Presentation mode" })).toBeNull();
+});
+
+it("leaves the browser's own keys alone while presenting", () => {
+  openDeck([ONE, { ...ONE, id: "s2" }]);
+  fireEvent.click(screen.getByRole("button", { name: "Present" }));
+  const presenting = screen.getByRole("dialog", { name: "Presentation mode" });
+  expect(fireEvent.keyDown(presenting, { key: "ArrowRight", altKey: true })).toBe(true);
+  expect(fireEvent.keyDown(presenting, { key: "g", ctrlKey: true })).toBe(true);
+  expect(within(presenting).getByText("1 / 2")).toBeDefined();
+  fireEvent.keyDown(presenting, { key: "ArrowRight" });
+  expect(within(presenting).getByText("2 / 2")).toBeDefined();
 });
 
 const layout = (id: string, label: string): WorkspaceSlideLibrary["layouts"][number] => ({

@@ -201,7 +201,14 @@ const WORKING = new Set<StreamEvent["type"]>(["text", "text_replace", "tool_star
 /** The run's state after an event: whether it runs, and what went wrong. */
 function runAfter(event: StreamEvent): Partial<ChatView> {
   if (event.type === "run_start") {
-    return { running: true, problem: undefined, retrying: undefined, stopped: undefined };
+    return {
+      running: true,
+      problem: undefined,
+      // It goes with the problem it answered, so a later one never offers an old message again.
+      canResend: undefined,
+      retrying: undefined,
+      stopped: undefined,
+    };
   }
   // Pi announces a retry before it closes the failed message. Its withdrawal isn't new work.
   if (WORKING.has(event.type) && !(event.type === "text_replace" && event.text === "")) {

@@ -156,7 +156,11 @@ it("keeps a reply that wasn't saved, and names who wrote each comment", async ()
   );
   fireEvent.click(screen.getByRole("button", { name: "Comments" }));
   expect(await screen.findByText("Omar")).toBeDefined();
-  fireEvent.click(screen.getByText("Too long"));
+  // A button, so the keyboard reaches it too.
+  const opener = screen.getByRole("button", { name: "Slide 1: Too long" });
+  expect(opener.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(opener);
+  expect(opener.getAttribute("aria-expanded")).toBe("true");
   const reply = screen.getByRole("textbox", { name: "Reply to comment" });
   fireEvent.change(reply, { target: { value: "Agreed" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));

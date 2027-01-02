@@ -40,3 +40,9 @@ it("previews width during a drag and reverts on Escape", () => {
   fireEvent.pointerUp(handle, { pointerId: 1 });
   expect(handle.getAttribute("aria-valuenow")).toBe("460");
 });
+
+it("leaves Alt with an arrow to the browser, which goes back with it", () => {
+  const handle = setup();
+  expect(fireEvent.keyDown(handle, { key: "ArrowLeft", altKey: true })).toBe(true);
+  expect(handle.getAttribute("aria-valuenow")).toBe("460");
+});

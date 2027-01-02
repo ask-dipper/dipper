@@ -272,6 +272,30 @@ function ThreadMessages({
   );
 }
 
+/** Which slide a thread is on. It is the keyboard's way to open the thread: its click is the row's. */
+function ThreadHeading({
+  thread,
+  slides,
+  active,
+}: {
+  readonly thread: SlideCommentThread;
+  readonly slides: readonly Slide[] | undefined;
+  readonly active: boolean;
+}): ReactNode {
+  const { num, title } = slideMetaOf(slides, thread.anchor.slideId);
+  return (
+    <button
+      type="button"
+      aria-label={`${num}: ${thread.messages[0]?.text ?? title}`}
+      aria-expanded={thread.status === "open" ? active : undefined}
+      className="flex min-w-0 items-center gap-1.5 text-left text-caption"
+    >
+      <span className="shrink-0 font-medium text-foreground">{num}</span>
+      {title !== "" ? <span className="truncate text-muted-foreground">{title}</span> : null}
+    </button>
+  );
+}
+
 function ThreadRow(props: {
   readonly thread: SlideCommentThread;
   readonly slides: readonly Slide[] | undefined;
@@ -285,19 +309,13 @@ function ThreadRow(props: {
 }): ReactNode {
   const { thread, slides, viewing, active, asksDipper } = props;
   const isOpen = thread.status === "open";
-  const meta = slideMetaOf(slides, thread.anchor.slideId);
   return (
     <div
       onClick={props.onSelect}
       className={`group cursor-pointer border-b border-border/60 px-3.5 py-3 transition-colors ${active ? "bg-muted/45" : "hover:bg-muted/25"}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-caption">
-          <span className="shrink-0 font-medium text-foreground">{meta.num}</span>
-          {meta.title !== "" ? (
-            <span className="truncate text-muted-foreground">{meta.title}</span>
-          ) : null}
-        </div>
+        <ThreadHeading thread={thread} slides={slides} active={active} />
         <div className="flex shrink-0 items-center gap-1">
           {viewing ? <span className="text-caption text-muted-foreground">Viewing</span> : null}
           <button

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, Grid2x2Icon, XIcon } from "lucide-react";
 import type { Slide } from "@dipper/core/browser";
+import { isModified } from "../navigation/keys.ts";
 import { SlideCanvas } from "./slide-canvas.tsx";
 import { SlideThumb } from "./slide-filmstrip.tsx";
 import type { SlideRenderContext } from "./slide-elements.tsx";
@@ -73,6 +74,9 @@ function usePresentKeys(
   const digits = useRef("");
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (isModified(event)) {
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

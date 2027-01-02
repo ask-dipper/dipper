@@ -34,3 +34,20 @@ it("a final error removes the interrupted reply without offering to repeat an ap
   expect(ended.running).toBe(false);
   expect(ended.canResend).toBe(false);
 });
+
+it.each([
+  { type: "failed", conversation: undefined, message: "Offline.", operation: "send" },
+  { type: "event", event: { type: "error", message: "Connection lost." } },
+] as const)("offers no old message again once a later run's history can't be read", (failure) => {
+  const failed = chatReducer(EMPTY_VIEW, failure);
+  expect(failed.canResend).toBe(true);
+  const ran = chatReducer(failed, { type: "event", event: { type: "run_start" } });
+  const unread = chatReducer(ran, {
+    type: "failed",
+    conversation: undefined,
+    message: "Couldn't read it.",
+    operation: "read",
+  });
+  expect(unread.unreadable).toBe("Couldn't read it.");
+  expect(unread.canResend).toBeUndefined();
+});

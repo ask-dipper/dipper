@@ -1,6 +1,7 @@
 // The deck page's own keys: arrows move through the slides, or move the selected element.
 import type { Slide, SlideElement } from "@dipper/core/browser";
 import { useEffect } from "react";
+import { isModified } from "../navigation/keys.ts";
 import { isTyping } from "../navigation/typing.ts";
 import { movedBox } from "./deck-ops.ts";
 
@@ -11,8 +12,7 @@ function useDeckKeys(on: boolean, onKey: (event: KeyboardEvent) => void): void {
       return undefined;
     }
     const listen = (event: KeyboardEvent): void => {
-      const held = event.metaKey || event.ctrlKey || event.altKey;
-      if (!held && !event.defaultPrevented && !isTyping(event.target)) {
+      if (!isModified(event) && !event.defaultPrevented && !isTyping(event.target)) {
         onKey(event);
       }
     };

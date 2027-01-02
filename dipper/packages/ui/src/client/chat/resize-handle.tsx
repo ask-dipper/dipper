@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { isModified } from "../navigation/keys.ts";
 
 export interface ResizeProps {
   readonly panel: RefObject<HTMLElement | null>;
@@ -112,7 +113,7 @@ export function ResizeHandle(props: ResizeProps): ReactNode {
     if (event.key === "Escape" && drag.current) {
       event.preventDefault();
       finish(event.currentTarget, false);
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    } else if (!isModified(event) && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.preventDefault();
       finish(event.currentTarget, false);
       choose(clamp(size + (event.key === "ArrowLeft" ? STEP : -STEP), props));

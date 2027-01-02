@@ -331,3 +331,11 @@ it("names an editable copy after the ones already there", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Make editable copy" }));
   expect(screen.getByLabelText<HTMLInputElement>("Sheet name").value).toBe("Orders copy 2");
 });
+
+it("leaves Alt with an arrow on a sheet's tab to the browser, which goes back with it", async () => {
+  await open(loaded);
+  const tab = screen.getByRole("tab", { name: "Data" });
+  expect(fireEvent.keyDown(tab, { key: "ArrowRight", altKey: true })).toBe(true);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(fireEvent.keyDown(tab, { key: "ArrowRight" })).toBe(false);
+});

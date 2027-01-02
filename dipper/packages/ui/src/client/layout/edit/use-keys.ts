@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 import type { SendOp } from "../../data/app-edit.ts";
+import { isModified } from "../../navigation/keys.ts";
 import { fittedHeight } from "./fit.ts";
 import { gestureOp, type Edges, type Placement } from "./gestures.ts";
 import { nudged, sized } from "./keys.ts";
@@ -124,8 +125,7 @@ export function useKeys(
     }
   }, [grid, components]);
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    // The browser and the system have their own uses for these, such as Alt+Left to go back.
-    if (event.altKey || event.ctrlKey || event.metaKey) {
+    if (isModified(event)) {
       return;
     }
     const handle = handleAt(event.target, components);

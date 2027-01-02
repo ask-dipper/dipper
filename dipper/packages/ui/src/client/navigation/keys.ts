@@ -35,9 +35,16 @@ export function isShortcut(event: KeyboardEvent, letter: string, shift = false):
   return held && !event.altKey && event.shiftKey === shift && event.key.toLowerCase() === letter;
 }
 
+/**
+ * Whether Alt, Ctrl or ⌘ is held. The browser and the system have their own uses for a key with
+ * one, such as Alt+Left to go back, so a key that acts alone leaves it to them.
+ */
+export function isModified(event: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey">): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey;
+}
+
 function isHelp(event: KeyboardEvent): boolean {
-  const modified = event.metaKey || event.ctrlKey || event.altKey;
-  return event.key === "?" && !modified && !isTyping(event.target);
+  return event.key === "?" && !isModified(event) && !isTyping(event.target);
 }
 
 interface GlobalKeys {
