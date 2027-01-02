@@ -43,9 +43,11 @@ from dlt.extract.source import DltSource
 from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
-from analytics_ingestion.kit import oauth, quota
+from analytics_ingestion.kit.causes import cause_of
+from analytics_ingestion.kit.oauth import OAuthReauthRequired
 from analytics_ingestion.kit.progress import attempt
 from analytics_ingestion.kit.prune import Listing, prune
+from analytics_ingestion.kit.quota import RateLimited
 from analytics_ingestion.kit.read_selection import open_selected
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.tables import Nested as Nested
@@ -365,9 +367,9 @@ def load(
     try:
         return _load(source, env, window, tables)
     except PipelineStepFailed as error:
-        if wait := quota.from_failure(error):
+        if wait := cause_of(error, RateLimited):
             raise wait from None
-        if reauth := oauth.from_failure(error):
+        if reauth := cause_of(error, OAuthReauthRequired):
             raise reauth from None
         if source.explain is None:
             raise

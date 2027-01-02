@@ -43,14 +43,15 @@ def _entry(repo: Repo, tree: Tree, path: PurePosixPath) -> Blob:
 
 
 def _find(repo: Repo, tree: Tree, path: PurePosixPath) -> Blob | None:
-    """The plain file at ``path``, or None where the commit has no such name."""
+    """The plain file at ``path``, or None where the commit has no such name.
+    A submodule's commit is not in this repository, so its mode is read first."""
     current = tree
     for part in path.parent.parts:
         try:
-            _, sha = current[part.encode()]
+            mode, sha = current[part.encode()]
         except KeyError:
             return None
-        item = repo[sha]
+        item = repo[sha] if stat.S_ISDIR(mode) else None
         if not isinstance(item, Tree):
             return None
         current = item
@@ -58,8 +59,8 @@ def _find(repo: Repo, tree: Tree, path: PurePosixPath) -> Blob | None:
         mode, sha = current[path.name.encode()]
     except KeyError:
         return None
-    item = repo[sha]
-    if not (isinstance(item, Blob) and stat.S_ISREG(mode)):
+    item = repo[sha] if stat.S_ISREG(mode) else None
+    if not isinstance(item, Blob):
         raise PipeFileError(f"{path} must be a plain file, not a link or folder")
     return item
 

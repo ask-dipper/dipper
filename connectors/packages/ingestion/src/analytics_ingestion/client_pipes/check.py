@@ -32,6 +32,7 @@ from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.repository import read_pipe_file
 from analytics_ingestion.client_pipes.source import pipe_source, read_secrets
 from analytics_ingestion.kit.drop import drop_dataset
+from analytics_ingestion.kit.raw_look import is_json_scalar
 from analytics_ingestion.kit.redaction import redact, redact_bytes
 from analytics_ingestion.kit.runtime import target
 
@@ -68,8 +69,8 @@ def dataset_name(pipe: str) -> str:
 
 def _value(value: object, hidden: Sequence[str]) -> object:
     """Only the report leaves ingestion. Keep the stored source data intact."""
-    if value is None or isinstance(value, int | float | bool):
-        return "***" if value is not None and str(value) in hidden else value
+    if is_json_scalar(value):
+        return "***" if str(value) in hidden else value
     if isinstance(value, bytes):
         return str(redact_bytes(value, hidden))
     return redact(str(value), hidden)

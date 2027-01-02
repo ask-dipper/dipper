@@ -11,6 +11,7 @@ asked decides who sees them.
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from math import isfinite
 from typing import cast
 
 import dlt
@@ -47,8 +48,14 @@ class LookFailed(Exception):
     """The dataset or table can't be read; the message names no credential."""
 
 
+def is_json_scalar(value: object) -> bool:
+    """Whether a report can hold ``value`` as it is. JSON has no NaN or
+    infinity, so those are reported as text."""
+    return value is None or (isinstance(value, int | float) and isfinite(value))
+
+
 def _value(value: object) -> object:
-    if value is None or isinstance(value, (int, float, bool)):
+    if is_json_scalar(value):
         return value
     text = str(value)
     return text if len(text) <= MAX_TEXT else f"{text[:MAX_TEXT]}…"

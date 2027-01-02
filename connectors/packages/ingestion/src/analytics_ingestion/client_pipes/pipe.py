@@ -174,9 +174,14 @@ def _reads(value: object, base_url: str, hosts: frozenset[str]) -> frozenset[str
 def _base_url(value: object, hosts: frozenset[str]) -> str:
     if not isinstance(value, str):
         raise PipeError("client.base_url must be an https address")
-    parts = urlsplit(value)
-    if parts.scheme != "https" or parts.username or parts.password or parts.port:
-        raise PipeError("client.base_url must be an https address with no user or port")
+    wrong = PipeError("client.base_url must be an https address with no user or port")
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        raise wrong from None
+    if parts.scheme != "https" or parts.username or parts.password or port:
+        raise wrong
     if parts.hostname not in hosts:
         raise PipeError("client.base_url must use one of hosts")
     return value
@@ -277,6 +282,14 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
             f"{name} is a toolkit source or connection's name; name the pipe "
             "something else"
         )
+    try:
+        return _parsed(name, text, python)
+    except (RecursionError, MemoryError):
+        # Python's own parser says MemoryError.
+        raise PipeError(f"The {name} pipe nests too deeply to read") from None
+
+
+def _parsed(name: str, text: str, python: str | None) -> Pipe:
     try:
         # As in client.yaml, a date stays the text the file holds: an API and
         # a cursor take it as it is written.

@@ -21,7 +21,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from math import ceil
+from math import ceil, inf
 from typing import cast
 
 from analytics_ingestion.client_pipes.values import PipeError, mapping
@@ -141,8 +141,8 @@ def window(value: object, where: str, *, params: bool) -> Window:
     if path is None:
         raise PipeError(f"{where}.cursor_path must name the field the API filters on")
     lag = found.get("lag", 0)
-    if isinstance(lag, bool) or not isinstance(lag, int | float) or lag < 0:
-        raise PipeError(f"{where}.lag must be a number")
+    if isinstance(lag, bool) or not isinstance(lag, int | float) or not 0 <= lag < inf:
+        raise PipeError(f"{where}.lag must be a number, 0 or more")
     return Window(
         path,
         _initial(found.get("initial_value"), where),

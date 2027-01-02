@@ -30,11 +30,7 @@ from dlt.common.destination.exceptions import DestinationException
 from pydantic import Field
 
 from analytics_ingestion.declared_columns import declared
-from analytics_ingestion.defs.sources import (
-    configured_source,
-    first_day,
-    source_options,
-)
+from analytics_ingestion.defs.sources import enabled_source
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
@@ -45,7 +41,6 @@ from analytics_ingestion.kit.record_loads import ready_record
 from analytics_ingestion.kit.review import reviewed_output, successful_run
 from analytics_ingestion.kit.runtime import resource_tag, target
 from analytics_ingestion.kit.tables import Table
-from analytics_ingestion.registry import default_registry
 
 JOB_NAME = "source_history_adopt"
 OP_NAME = "adopt_history"
@@ -127,15 +122,8 @@ def _day(value: str) -> str:
 
 def _copied(env: Mapping[str, str], ask: AdoptConfig) -> _Copied:
     config = load(env)
-    name, _, named = ask.source.partition(".")
-    connection = named or None
-    declaration = default_registry().declarations.get(name)
-    options = source_options(config, name, connection) if declaration else None
-    if declaration is None or options is None:
-        raise ValueError(f"client.yaml turns on no source named {ask.source!r}")
-    source = configured_source(config, env, declaration, connection)
+    source, began = enabled_source(config, env, ask.source)
     by_day = {table.name: table for table in source.tables if table.windowed}
-    began = first_day(options)
     asked = _listed(ask.tables)
     if unknown := [table for table in asked if table not in by_day]:
         raise ValueError(

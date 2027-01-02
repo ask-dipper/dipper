@@ -24,18 +24,6 @@ class RateLimited(RuntimeError):
         )
 
 
-def from_failure(error: BaseException) -> RateLimited | None:
-    """Find the original refusal inside dlt's extraction errors."""
-    cause: BaseException | None = error
-    seen: set[int] = set()
-    while cause is not None and id(cause) not in seen:
-        if isinstance(cause, RateLimited):
-            return cause
-        seen.add(id(cause))
-        cause = cause.__cause__ or cause.__context__
-    return None
-
-
 @dataclass(frozen=True)
 class Quota:
     """One provider's wait policy. Group names are fixed by the connector."""

@@ -63,18 +63,6 @@ class OAuthReauthRequired(RuntimeError):
     """The provider rejected the refresh token; a person must re-authorize."""
 
 
-def from_failure(error: BaseException) -> OAuthReauthRequired | None:
-    """Find ``OAuthReauthRequired`` inside dlt's wrapped extraction errors."""
-    cause: BaseException | None = error
-    seen: set[int] = set()
-    while cause is not None and id(cause) not in seen:
-        if isinstance(cause, OAuthReauthRequired):
-            return cause
-        seen.add(id(cause))
-        cause = cause.__cause__ or cause.__context__
-    return None
-
-
 @dataclass(frozen=True)
 class OAuthClient:
     """Static seed configuration for a rotating-OAuth connector."""
