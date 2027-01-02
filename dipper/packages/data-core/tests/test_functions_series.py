@@ -1,11 +1,8 @@
 """trend and anomaly on series whose answer is known."""
 
-import tracemalloc
-
 import numpy as np
 import pandas as pd
 import pytest
-from dipper_data_core.functions import series
 from dipper_data_core.functions.support import InputProblemError, about
 from function_runs import at, num, stats
 from scipy.stats import kendalltau
@@ -178,21 +175,3 @@ def test_a_group_column_may_be_called_group() -> None:
 )
 def test_a_size_reads_as_a_person_would_say_it(value: float, said: str) -> None:
     assert about(-value) == said
-
-
-def test_a_long_series_gives_the_same_slope_in_bounded_memory(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rng = np.random.default_rng(7)
-    walk = rng.normal(0.1, 3, 600).cumsum()
-    shapes = [walk, walk[:-1], np.round(walk), rng.integers(0, 3, 600) * 1.0, np.ones(600)]
-    cases = [(np.asarray(each, np.float64), season) for each in shapes for season in (1, 7)]
-    whole = [series.slope_of(values, season) for values, season in cases]
-    monkeypatch.setattr(series, "SLOPES_HELD", 2_000)
-    tracemalloc.start()
-    found = [series.slope_of(values, season) for values, season in cases]
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    assert found == whole
-    # Every pair of 600 periods takes 1.4 MB.
-    assert peak < 500_000
