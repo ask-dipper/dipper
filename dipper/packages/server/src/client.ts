@@ -1,5 +1,6 @@
 // Serves the browser app: Vite in middleware mode while developing, or the built files.
 import { createHash } from "node:crypto";
+import { addAbortListener } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { basename, dirname, resolve } from "node:path";
@@ -12,25 +13,36 @@ const UI_DIR = fileURLToPath(new URL("../../ui/", import.meta.url));
 const DIST_DIR = fileURLToPath(new URL("../../ui/dist", import.meta.url));
 const DOCS_DIR = fileURLToPath(new URL("../../ui/docs/dist", import.meta.url));
 
+/** A developer's server, and what says it is about to stop. */
+interface DevServer {
+  readonly server: Server;
+  readonly shutdown?: AbortSignal | undefined;
+}
+
 /**
  * With a developer's server, Vite serves the app and sends its reloads through that server, so
  * two of them on one machine don't compete for Vite's own reload port.
  */
-export async function mountClient(app: Express, devServer?: Server): Promise<void> {
+export async function mountClient(app: Express, dev?: DevServer): Promise<void> {
   mountDocs(app, DOCS_DIR);
-  if (devServer !== undefined) {
+  if (dev !== undefined) {
     const { createServer } = await import("vite");
     const vite = await createServer({
       root: UI_DIR,
       appType: "spa",
-      server: { middlewareMode: true, hmr: { server: devServer } },
+      server: { middlewareMode: true, hmr: { server: dev.server } },
     });
     app.use(vite.middlewares);
-    devServer.once("close", () => {
+    const stop = () => {
       void vite.close().catch((error: unknown) => {
         reportError("vite_close_failed", error);
       });
-    });
+    };
+    dev.server.once("close", stop);
+    // An open page holds Vite's reload socket, and the server closes only once that has ended.
+    if (dev.shutdown !== undefined) {
+      addAbortListener(dev.shutdown, stop);
+    }
     return;
   }
   mountBuild(app, DIST_DIR);

@@ -81,8 +81,14 @@ export interface SignIn extends SignInServices {
   readonly methods: readonly Method[];
   /** Better Auth's routes, which the web server mounts under /api/auth. */
   readonly handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
-  /** The signed-in person's email, from the session cookie in these headers. */
-  readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
+  /**
+   * The signed-in person's email, from the session cookie in these headers. Once a day this renews
+   * the sign-in, and gives `renew` the cookies that keep the browser signed in as long.
+   */
+  readonly emailOf: (
+    headers: IncomingHttpHeaders,
+    renew?: (cookies: readonly string[]) => void,
+  ) => Promise<string | undefined>;
   /** The ID of the sign-in these headers carry, a browser's or a CLI's, never its token. */
   readonly sessionIdOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
   /** Whoever `dipper login` signed in, from this Authorization header, and what they may do. */
@@ -386,6 +392,29 @@ function authSettings(
   } satisfies BetterAuthOptions;
 }
 
+/** A browser's session, and the headers of the reply Better Auth would have sent with it. */
+interface BrowserSession {
+  readonly headers: Headers;
+  readonly response: { readonly user: { readonly email: string } } | null;
+}
+
+/** Reads who a browser's cookie signs in, and hands over the cookies that renew it. */
+function browserReader(
+  sessionOf: (headers: IncomingHttpHeaders) => Promise<BrowserSession>,
+  listed: (email: string | undefined) => Promise<string | undefined>,
+): SignIn["emailOf"] {
+  return async (headers, renew) => {
+    const session = await sessionOf(headers);
+    const email = await listed(session.response?.user.email);
+    const cookies = session.headers.getSetCookie();
+    // For a session that is over, Better Auth clears the cookie. A newer sign-in may have set it.
+    if (email !== undefined && cookies.length > 0) {
+      renew?.(cookies);
+    }
+    return email;
+  };
+}
+
 /** Creates the sign-in tables the database lacks, and starts Better Auth. */
 export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const { baseUrl, isListed } = options;
@@ -413,16 +442,17 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const cliPersonOf = cliSignInReader(auth, listed);
   const cliSessionIdOf = cliSessionIdReader(auth);
   const sessionOf = async (headers: IncomingHttpHeaders) =>
-    auth.api.getSession({ headers: fromNodeHeaders(headers) });
+    auth.api.getSession({ headers: fromNodeHeaders(headers), returnHeaders: true });
   return {
     methods: waysOf(options),
     handler: withAuthAddress(
       toNodeHandler(async (request) => grants.answer(async () => auth.handler(request))),
       options.proxyHeader,
     ),
-    emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
+    emailOf: browserReader(sessionOf, listed),
     sessionIdOf: async (headers) =>
-      (await cliSessionIdOf(headers.authorization)) ?? (await sessionOf(headers))?.session.id,
+      (await cliSessionIdOf(headers.authorization)) ??
+      (await sessionOf(headers)).response?.session.id,
     cliPersonOf,
     mcpPersonOf: async (authorization) => {
       const cli = await cliPersonOf(authorization);
