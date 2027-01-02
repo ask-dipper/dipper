@@ -81,6 +81,15 @@ afterEach(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
+test("a restart finds a client by its name in DIPPER_CLIENTS_DIR", () => {
+  const juno = join(work, "elsewhere/juno");
+  write(join(juno, "client.yaml"), "client: juno\n");
+  const restart = (name: string) =>
+    run("env", `DIPPER_CLIENTS_DIR=${dirname(juno)}`, "bash", join(STACK, "restart.sh"), name);
+  expect(restart("juno").stderr).toContain(`in ${juno}/dipper.env`);
+  expect(restart("beta").stderr).toContain(`there is no ${dirname(juno)}/beta.`);
+});
+
 test("a restart uses the settings layout of the pinned app, independently of the library", () => {
   const client = join(work, "acme");
   write(join(client, "client.yaml"), "client: acme\n");

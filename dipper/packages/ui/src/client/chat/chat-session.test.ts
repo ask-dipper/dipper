@@ -242,3 +242,59 @@ it("forgets a conversation the person removed", async () => {
   expect(shown().view).toMatchObject({ history: [], opening: true });
   disconnect();
 });
+
+const offline = new ApiError("Can't reach Dipper's server.");
+
+it("says a read failed only until one works", async () => {
+  const { session, shown, reads, watchers, answer, disconnect } = await reading();
+  session.select("c1");
+  await answer(0, "one");
+  watchers.get("c1")?.onDrop(true);
+  reads[1]?.done.reject(offline);
+  await settled();
+  expect(shown().view.unreadable).toBe("Can't reach Dipper's server.");
+  session.readAgain();
+  await answer(2, "two");
+  expect(shown().view.unreadable).toBeUndefined();
+  // Only the stream says the connection is back.
+  expect(shown().view.problem).toBe("The chat connection closed. Reconnecting…");
+  disconnect();
+});
+
+it("still offers to send a message again after the conversation can't be read", async () => {
+  const { session, shown, reads, watchers, answer, disconnect } = await reading({
+    send: async () => Promise.reject(offline),
+  });
+  session.select("c1");
+  await answer(0, "one");
+  session.send({ text: "two" });
+  await settled();
+  expect(shown().retry).toBeDefined();
+  watchers.get("c1")?.onDrop(true);
+  reads[1]?.done.reject(offline);
+  await settled();
+  expect(shown().retry).toBeDefined();
+  expect(shown().view.problem).toBe("Can't reach Dipper's server.");
+  disconnect();
+});
+
+it("stops asking for the events of a conversation that is gone", async () => {
+  let opens = 0;
+  let watcher: Watcher | undefined;
+  const { session, shown, disconnect } = await opened({
+    get: async () =>
+      Promise.reject(new ApiError("That conversation is gone.", { code: "not_found" })),
+    watch: (_id, watching) => {
+      opens += 1;
+      watcher = watching;
+      return () => undefined;
+    },
+  });
+  session.select("c1");
+  watcher?.onDrop(true);
+  await settled();
+  expect(shown().view.problem).toBe("That conversation is gone.");
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(opens).toBe(1);
+  disconnect();
+});

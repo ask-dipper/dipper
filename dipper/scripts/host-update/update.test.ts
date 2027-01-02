@@ -90,7 +90,10 @@ describe("an update", () => {
   ]);
 
   /** Runs one whose restarts end with these codes, against a real client's repo. */
-  async function updated(codes: readonly number[]) {
+  async function updated(
+    codes: readonly number[],
+    during: (dir: string) => void = () => undefined,
+  ) {
     const { dir, git } = client("0.9.0", "9.0.0");
     const lines: string[] = [];
     const left = [...codes];
@@ -99,7 +102,11 @@ describe("an update", () => {
       say: () => undefined,
       run: async (program, args) => {
         lines.push(args.join(" "));
-        const code = args.join(" ").includes("stack/restart.sh") ? (left.shift() ?? 0) : 0;
+        const restarting = args.join(" ").includes("stack/restart.sh");
+        if (restarting && left.length === codes.length) {
+          during(dir);
+        }
+        const code = restarting ? (left.shift() ?? 0) : 0;
         return code === 0 ? "" : Promise.reject(new Failure(program, code, ""));
       },
     };
@@ -135,6 +142,31 @@ describe("an update", () => {
     expect(restarts).toBe(2);
     expect(pins(dir)).toContain("DIPPER_VERSION=0.9.0");
     expect(pins(dir)).toContain("TOOLKIT_VERSION=9.0.0");
+  });
+
+  test("puts the old versions back around what else the repo changed meanwhile", async () => {
+    const { dir, git, error, restarts } = await updated([1, 0], (repoDir) => {
+      const path = join(repoDir, "dipper.env");
+      writeFileSync(path, readFileSync(path, "utf8").replace("juno-web", "juno-live"));
+      gitIn(repoDir)("commit", "--quiet", "--all", "--message", "Rename the service");
+      writeFileSync(join(repoDir, "access.yaml"), "people: []\n");
+      gitIn(repoDir)("add", "access.yaml");
+    });
+    expect(error).toContain("runs the old ones again");
+    expect(restarts).toBe(2);
+    expect(pins(dir)).toBe(
+      "# Pins Dipper\nDIPPER_VERSION=0.9.0\nDIPPER_WEB_SERVICE=juno-live.service\nTOOLKIT_VERSION=9.0.0\n",
+    );
+    expect(git("status", "--porcelain").trim()).toBe("A  access.yaml");
+  });
+
+  test("leaves the pins as they were when they can't be committed", async () => {
+    const { dir, git } = client("0.9.0", "9.0.0");
+    writeFileSync(join(dir, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const machine: Machine = { ...thisMachine, run: async () => Promise.resolve("") };
+    const found = update({ machine, dir, checkout: "/dipper" }, movesOf(tags, dir));
+    expect(await found.then(() => "", String)).toContain("commit");
+    expect(git("status", "--porcelain")).toBe("");
   });
 
   test("restarts nothing more when loads never finished", async () => {

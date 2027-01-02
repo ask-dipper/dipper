@@ -8,8 +8,8 @@ guards. A short identifier's hash can be guessed; the list keeps names out of
 search results and casual reading, not out of reach of a determined reader.
 
 A file names a client when some run of letters and digits in it, lowercased,
-contains a listed identifier: `ACMEPA` contains `acme`. Only tracked text files
-are read.
+contains a listed identifier: `ACMEPA` contains `acme`. The path of every tracked
+file counts too, also where the file itself is not text that can be read.
 
 Add an identifier with `python3 scripts/client_identifiers.py --add`, which
 reads it from standard input so it never reaches the shell history.
@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from pathlib import Path
 
 DENYLIST = Path("client-identifiers.sha256")
@@ -54,32 +55,41 @@ def named(run: str, listed: Mapping[int, set[str]]) -> bool:
 def findings(
     files: Iterable[tuple[str, str]], listed: Mapping[int, set[str]]
 ) -> list[str]:
-    """Return `path:line` for each line that names a client."""
+    """Return each path that names a client, and `path:line` for each such line."""
     found: list[str] = []
     seen: dict[str, bool] = {}
+
+    def names_client(line: str) -> bool:
+        for match in RUN.finditer(line.lower()):
+            run = match.group()
+            if run not in seen:
+                seen[run] = named(run, listed)
+            if seen[run]:
+                return True
+        return False
+
     for path, text in files:
+        if names_client(path):
+            found.append(path)
         for number, line in enumerate(text.splitlines(), start=1):
-            for match in RUN.finditer(line.lower()):
-                run = match.group()
-                if run not in seen:
-                    seen[run] = named(run, listed)
-                if seen[run]:
-                    found.append(f"{path}:{number}")
-                    break
+            if names_client(line):
+                found.append(f"{path}:{number}")
     return found
 
 
-def tracked_text() -> Iterable[tuple[str, str]]:
+def tracked_files() -> Iterable[tuple[str, str]]:
+    """Each tracked path with its text, which is empty for a file without any."""
     paths = subprocess.run(
         ["git", "ls-files", "-z"], check=True, capture_output=True, text=True
     ).stdout.split("\0")
     for path in paths:
-        if not path or path == str(DENYLIST) or Path(path).is_symlink():
+        if not path or path == str(DENYLIST):
             continue
-        try:
-            yield path, Path(path).read_text(encoding="utf-8")
-        except (FileNotFoundError, IsADirectoryError, UnicodeDecodeError):
-            continue
+        text = ""
+        if not Path(path).is_symlink():
+            with suppress(FileNotFoundError, IsADirectoryError, UnicodeDecodeError):
+                text = Path(path).read_text(encoding="utf-8")
+        yield path, text
 
 
 def add(identifier: str) -> None:
@@ -100,7 +110,7 @@ def main(arguments: list[str]) -> int:
         print("usage: client_identifiers.py [--add]", file=sys.stderr)
         return 2
     listed = read_denylist(DENYLIST.read_text()) if DENYLIST.exists() else {}
-    found = findings(tracked_text(), listed)
+    found = findings(tracked_files(), listed)
     for location in found:
         print(
             f"{location} names a client. Use a made-up value; the repository "

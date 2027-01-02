@@ -26,11 +26,7 @@ from dlt.common.destination.exceptions import DestinationException
 from dlt.pipeline.exceptions import PipelineStepFailed
 from pydantic import Field
 
-from analytics_ingestion.defs.sources import (
-    configured_source,
-    first_day,
-    source_options,
-)
+from analytics_ingestion.defs.sources import enabled_source
 from analytics_ingestion.kit import load_record, windowed
 from analytics_ingestion.kit.dagster import hold, run_setting
 from analytics_ingestion.kit.load_record import RawTable
@@ -50,7 +46,6 @@ from analytics_ingestion.kit.review import (
 )
 from analytics_ingestion.kit.runtime import resource_tag, target
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import default_registry
 
 JOB_NAME = CONFIRM_JOB
 OP_NAME = "confirm_empty_table"
@@ -100,13 +95,7 @@ class _Listed:
 def _listed(env: Mapping[str, str], ask: EmptyTableConfig) -> _Listed:
     """The declared table ``ask`` names, or why it can't be confirmed."""
     config = load(env)
-    name, _, named = ask.source.partition(".")
-    connection = named or None
-    declaration = default_registry().declarations.get(name)
-    options = source_options(config, name, connection) if declaration else None
-    if declaration is None or options is None:
-        raise ValueError(f"client.yaml turns on no source named {ask.source!r}")
-    source = configured_source(config, env, declaration, connection)
+    source, began = enabled_source(config, env, ask.source)
     listings = {table.prunes: table for table in source.tables if table.prunes}
     listing = listings.get(ask.table)
     if listing is None:
@@ -114,9 +103,8 @@ def _listed(env: Mapping[str, str], ask: EmptyTableConfig) -> _Listed:
             f"{ask.source} lists no keys of a table named {ask.table!r}, so there is "
             f"nothing to confirm. Tables that can be: {', '.join(listings) or 'none'}."
         )
-    day = first_day(options)
     zone = ZoneInfo(config.reporting_time_zone)
-    start = EPOCH if day is None else datetime.combine(day, time(), zone)
+    start = EPOCH if began is None else datetime.combine(began, time(), zone)
     keys = Listing(source.name, source.table(ask.table), listing.name)
     return _Listed(source, keys, start)
 

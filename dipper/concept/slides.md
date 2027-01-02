@@ -16,6 +16,7 @@ Not built:
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
 - **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
 - **Presenter view, and exporting to Google Slides.**
+- **In the working view:** sending an element backward, the `G` key for the grid overview, and reordering slides inside the grid. The thumbnail rail reorders them.
 
 ## The finished experience
 
@@ -70,7 +71,7 @@ Every item on a slide is a typed element. Typing elements — rather than genera
 | Element | What it shows | PowerPoint export |
 |---|---|---|
 | `text` | Headings, body copy, bullets, callouts, footnotes, and inline live metric tokens | Native editable text box |
-| `component` | One of Dipper's own [components](apps.md), a chart, table, or KPI, bound to a dataset and drawn as on a dashboard | Native editable chart or table where supported; 3× PNG fallback for complex overlays |
+| `component` | One of Dipper's own [components](apps.md), a chart, table, or KPI, bound to a dataset and drawn as on a dashboard | Native editable chart or table. A chart PowerPoint can't draw as one, such as one too large, becomes a table |
 | `shape` | Rectangles, rounded cards, lines, arrows, dividers, pills, and callout containers | Native shape or line |
 | `image` | Workspace brand assets (logos) or uploaded images, with `contain` or `cover` fit | Embedded image |
 | `custom` | An isolated [custom component](custom-components.md) for bespoke diagrams or visuals | High-DPI PNG |
@@ -166,7 +167,7 @@ All exports run through Dipper's typed `export.app` command (from the UI, chat, 
 - **PDF (`format: pdf`):** renders one crisp 16:9 page per visible slide via headless Chromium, preserving vector text, sharp charts, and exact slide styling. Skipped slides are excluded by default, with an option to include them or export with speaker notes.
 - **PowerPoint (`format: pptx`):** generates a native widescreen (`13.333" × 7.5"`) `.pptx` file.
   - Text, shapes, tables, images, and speaker notes map to native editable PowerPoint objects.
-  - Standard charts (line, bar, stacked bar, scatter) export as native editable PowerPoint charts with their underlying data tables; complex overlays or `custom` elements fall back to high-DPI PNG so visual fidelity never breaks.
+  - Standard charts (line, bar, stacked bar, scatter) export as native editable PowerPoint charts with their underlying data tables; a chart that can't be drawn as one, such as one too large, becomes an editable table of its numbers. `custom` elements will export as high-DPI PNG once they are built.
 - **Google Slides:** exports using the person's own Google Drive / Google Slides sign-in (extending Dipper's Google connector with explicit write scope and Dipper's standard action confirmation). Dipper converts the generated `.pptx` into a native Google Slides deck in the person's Drive and returns the link — giving full editability in Google Slides without maintaining two separate slide generators.
 
 ## Commands and access
@@ -267,7 +268,7 @@ Each PR is scoped to one reviewable, self-contained slice that passes `pnpm chec
 ### Stage 4: PowerPoint export, Google Slides export, and presenter view
 
 14. **PR 14 — Native PowerPoint (`.pptx`) export** (`packages/core`, `packages/ui`)
-    - Extend `export.app` with `format: pptx` (`13.333" × 7.5"`): native editable text boxes, shapes, tables, embedded images, speaker notes, and native editable PowerPoint charts (line, bar, stacked bar, scatter) with embedded data tables; 3× PNG fallback for complex overlays and `custom` elements.
+    - Extend `export.app` with `format: pptx` (`13.333" × 7.5"`): native editable text boxes, shapes, tables, embedded images, speaker notes, and native editable PowerPoint charts (line, bar, stacked bar, scatter) with embedded data tables; a table in place of a chart that can't be drawn as one.
     - Enforce caller access, `pii` rules, and frozen snapshots.
 
 15. **PR 15 — Google Slides export** (`packages/core`, `packages/server`, `packages/ui`)

@@ -222,6 +222,66 @@ describe("planComponentCopy", () => {
     ).toBe("SELECT * FROM range_2 WHERE created_at >= $range.start AND label != 'range'");
   });
 
+  it("keeps a derived dataset reading the source its card's filters picked", () => {
+    // input.configure gives one card its own source: the SQL still says sales, and reads sales_2.
+    const sourceApp: App = {
+      id: "src",
+      title: "Src",
+      datasets: {
+        sales: { measures: ["sales.net_revenue"] },
+        sales_2: { measures: ["sales.net_revenue"], segments: ["sales.online"] },
+        online: {
+          source: "derived",
+          sources: { sales: "sales_2" },
+          sql: "SELECT sum(sales.sales_net_revenue) AS total FROM sales",
+        },
+      },
+      layout: [],
+    };
+    const component: Component = { id: "k", type: "kpi", dataset: "online", field: "total" };
+    const copied = (datasets?: App["datasets"]): unknown[] =>
+      planComponentCopy({
+        targetApp: datasets === undefined ? BLANK : { ...BLANK, datasets },
+        sourceApp,
+        component,
+      }).ops.map((op) => (op.op === "dataset.add" ? [op.name, op.dataset] : op));
+    const online = (from: string) => ({
+      source: "derived",
+      sql: `SELECT sum(${from}.sales_net_revenue) AS total FROM ${from}`,
+    });
+    const filtered = sourceApp.datasets?.["sales_2"];
+    expect(copied()).toEqual([
+      ["sales_2", filtered],
+      ["online", online("sales_2")],
+    ]);
+    const taken = { measures: ["orders.count"] };
+    expect(copied({ sales: taken, sales_2: taken })).toEqual([
+      ["sales_2_2", filtered],
+      ["online", online("sales_2_2")],
+    ]);
+  });
+
+  it("refuses SQL that its card's filters leave reading one dataset under two names", () => {
+    const sourceApp: App = {
+      id: "src",
+      title: "Src",
+      datasets: {
+        online: { measures: ["sales.net_revenue"], segments: ["sales.online"] },
+        everything: { measures: ["sales.net_revenue"] },
+        share: {
+          source: "derived",
+          sources: { online: "everything" },
+          sql: "SELECT online.sales_net_revenue / everything.sales_net_revenue AS share FROM online, everything",
+        },
+      },
+      layout: [],
+    };
+    const component: Component = { id: "k", type: "kpi", dataset: "share", field: "share" };
+    expect(() => planComponentCopy({ targetApp: BLANK, sourceApp, component })).toThrow(
+      "share reads everything under two names",
+    );
+  });
+
   it("points a KPI's sparkline and comparison, and a map's layers, at the renamed datasets", () => {
     const names = ["areas", "trend", "goal"];
     const definitions = (measure: string): NonNullable<App["datasets"]> =>

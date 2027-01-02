@@ -36,6 +36,12 @@ import type {
   SlideElement,
   TextElement,
 } from "@dipper/core/browser";
+import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import type { useCopy } from "../components/copy.ts";
+import { fontSizeOf } from "./slide-elements.tsx";
+
+type CopyState = ReturnType<typeof useCopy>["state"];
 
 interface SlidesToolbarProps {
   readonly editable: boolean;
@@ -43,7 +49,7 @@ interface SlidesToolbarProps {
   readonly notesOpen: boolean;
   readonly qaIssues: readonly SlideCheckIssue[];
   readonly showQaBadges: boolean;
-  readonly copiedLink: boolean;
+  readonly linkCopy: CopyState;
   readonly commentMode?: boolean | undefined;
   readonly openCommentCount?: number | undefined;
   readonly onToggleCommentMode?: (() => void) | undefined;
@@ -54,6 +60,7 @@ interface SlidesToolbarProps {
   readonly exportStatus?: string | undefined;
   readonly onToggleFreeze?: (() => void) | undefined;
   readonly onToggleNotes: () => void;
+  /** Unset while the deck has a draft, since a file is made of the published deck. */
   readonly onExport?: ((format: "pdf" | "png" | "pptx") => void) | undefined;
   readonly onToggleOverview: () => void;
   readonly onPresent: () => void;
@@ -113,47 +120,71 @@ function LayoutThumbGraphic({ id }: { readonly id: string }): ReactNode {
   );
 }
 
+/** A toolbar button and what it opens, which Esc or a press outside closes. */
+function ToolbarMenu({
+  button,
+  align = "start",
+  className,
+  children,
+}: {
+  readonly button: ReactNode;
+  readonly align?: "start" | "end";
+  readonly className: string;
+  readonly children: (close: () => void) => ReactNode;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={open ? GHOST_ACTIVE : GHOST_BTN}>{button}</PopoverTrigger>
+      <PopoverContent align={align} sideOffset={6} className={cn("rounded-card", className)}>
+        {children(() => {
+          setOpen(false);
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function AddSlideMenu({
-  open,
   layouts,
-  onToggle,
   onPick,
 }: {
-  readonly open: boolean;
   readonly layouts: readonly ResolvedSlideLayout[];
-  readonly onToggle: () => void;
   readonly onPick: (layoutId: string) => void;
 }): ReactNode {
   return (
-    <div className="relative">
-      <button type="button" onClick={onToggle} className={open ? GHOST_ACTIVE : GHOST_BTN}>
-        <PlusIcon className="size-3.5" />
-        Add slide
-      </button>
-      {open ? (
-        <div className="absolute top-full left-0 z-30 mt-1.5 max-h-96 w-80 overflow-y-auto rounded-card border border-border bg-popover p-2.5 shadow-pop">
-          <div className="grid grid-cols-3 gap-2">
-            {layouts.map((layout) => (
-              <button
-                key={layout.id}
-                type="button"
-                onClick={() => {
-                  onPick(layout.id);
-                }}
-                className="group flex flex-col gap-1 text-left"
-              >
-                <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-background transition-colors group-hover:border-primary/50">
-                  <LayoutThumbGraphic id={layout.id} />
-                </div>
-                <span className="truncate text-caption text-fg-2 group-hover:text-foreground">
-                  {layout.label}
-                </span>
-              </button>
-            ))}
-          </div>
+    <ToolbarMenu
+      className="max-h-96 w-80 overflow-y-auto p-2.5"
+      button={
+        <>
+          <PlusIcon className="size-3.5" />
+          Add slide
+        </>
+      }
+    >
+      {(close) => (
+        <div className="grid grid-cols-3 gap-2">
+          {layouts.map((layout) => (
+            <button
+              key={layout.id}
+              type="button"
+              onClick={() => {
+                onPick(layout.id);
+                close();
+              }}
+              className="group flex flex-col gap-1 text-left"
+            >
+              <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-background transition-colors group-hover:border-primary/50">
+                <LayoutThumbGraphic id={layout.id} />
+              </div>
+              <span className="truncate text-caption text-fg-2 group-hover:text-foreground">
+                {layout.label}
+              </span>
+            </button>
+          ))}
         </div>
-      ) : null}
-    </div>
+      )}
+    </ToolbarMenu>
   );
 }
 
@@ -206,22 +237,20 @@ function ViewMenuDataSection(props: {
   );
 }
 
-interface ViewMenuProps {
-  readonly open: boolean;
-  readonly overview: boolean;
-  readonly notesOpen: boolean;
-  readonly showQaBadges: boolean;
-  readonly qaIssues: readonly SlideCheckIssue[];
-  readonly editable: boolean;
-  readonly frozenLabel?: string | undefined;
-  readonly onToggle: () => void;
-  readonly onClose: () => void;
-  readonly onToggleOverview: () => void;
-  readonly onToggleNotes: () => void;
-  readonly onToggleQaBadges: () => void;
-  readonly onToggleFreeze?: (() => void) | undefined;
-  readonly onJumpToIssue: (slideId: string, elementId?: string) => void;
-}
+type ViewMenuProps = Pick<
+  SlidesToolbarProps,
+  | "overview"
+  | "notesOpen"
+  | "showQaBadges"
+  | "qaIssues"
+  | "editable"
+  | "frozenLabel"
+  | "onToggleOverview"
+  | "onToggleNotes"
+  | "onToggleQaBadges"
+  | "onToggleFreeze"
+  | "onJumpToIssue"
+>;
 
 function ViewMenuRow({
   icon,
@@ -277,7 +306,7 @@ function ViewQaIssues({
   );
 }
 
-function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
+function ViewMenuItems(props: ViewMenuProps & { readonly onClose: () => void }): ReactNode {
   const count = props.qaIssues.length;
   const qaIcon =
     count === 0 ? (
@@ -286,7 +315,7 @@ function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
       <AlertTriangleIcon className="size-3.5" style={{ color: "var(--theme-warning)" }} />
     );
   return (
-    <div className="absolute top-full left-0 z-30 mt-1.5 w-64 rounded-card border border-border bg-popover p-1.5 shadow-pop">
+    <>
       <ViewMenuRow
         icon={<Grid2x2Icon className="size-3.5 text-fg-2" />}
         label="Slide grid"
@@ -326,23 +355,23 @@ function ViewMenuDropdown(props: ViewMenuProps): ReactNode {
         onToggleFreeze={props.onToggleFreeze}
         onClose={props.onClose}
       />
-    </div>
+    </>
   );
 }
 
 function ViewMenu(props: ViewMenuProps): ReactNode {
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={props.onToggle}
-        className={props.open ? GHOST_ACTIVE : GHOST_BTN}
-      >
-        View
-        <ChevronDownIcon className="size-3.5 text-muted-foreground" />
-      </button>
-      {props.open ? <ViewMenuDropdown {...props} /> : null}
-    </div>
+    <ToolbarMenu
+      className="w-64 p-1.5"
+      button={
+        <>
+          View
+          <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+        </>
+      }
+    >
+      {(close) => <ViewMenuItems {...props} onClose={close} />}
+    </ToolbarMenu>
   );
 }
 
@@ -352,33 +381,39 @@ const EXPORT_FORMATS = [
   { format: "png", label: "PNG (current slide)" },
 ] as const;
 
+const COPY_WORDS: Readonly<Partial<Record<CopyState, string>>> = {
+  copied: "Copied",
+  failed: "Couldn't copy",
+};
+
 function ShareMenu({
-  open,
-  copiedLink,
+  linkCopy,
   exportStatus,
-  onToggle,
-  onCopyLink,
+  onCopySlideLink,
   onExport,
-}: {
-  readonly open: boolean;
-  readonly copiedLink: boolean;
-  readonly exportStatus?: string | undefined;
-  readonly onToggle: () => void;
-  readonly onCopyLink: () => void;
-  /** Unset while the deck has a draft, since a file is made of the published deck. */
-  readonly onExport?: ((format: "pdf" | "png" | "pptx") => void) | undefined;
-}): ReactNode {
+}: Pick<
+  SlidesToolbarProps,
+  "linkCopy" | "exportStatus" | "onCopySlideLink" | "onExport"
+>): ReactNode {
   return (
-    <div className="relative">
-      <button type="button" onClick={onToggle} className={open ? GHOST_ACTIVE : GHOST_BTN}>
-        <ShareIcon className="size-3.5" />
-        {copiedLink ? "Copied" : (exportStatus ?? "Share")}
-      </button>
-      {open ? (
-        <div className="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-card border border-border bg-popover p-1.5 shadow-pop">
+    <ToolbarMenu
+      align="end"
+      className="w-60 p-1.5"
+      button={
+        <>
+          <ShareIcon className="size-3.5" />
+          {COPY_WORDS[linkCopy] ?? exportStatus ?? "Share"}
+        </>
+      }
+    >
+      {(close) => (
+        <>
           <button
             type="button"
-            onClick={onCopyLink}
+            onClick={() => {
+              onCopySlideLink();
+              close();
+            }}
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-label text-foreground hover:bg-muted"
           >
             <Link2Icon className="size-3.5 text-fg-2" />
@@ -390,23 +425,25 @@ function ShareMenu({
             <p className="px-2.5 pb-1.5 text-caption text-fg-2">
               Publish the deck to download it as a file.
             </p>
-          ) : null}
-          {(onExport === undefined ? [] : EXPORT_FORMATS).map((item) => (
-            <button
-              key={item.format}
-              type="button"
-              onClick={() => {
-                onExport?.(item.format);
-              }}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-label text-foreground hover:bg-muted"
-            >
-              <DownloadIcon className="size-3.5 text-fg-2" />
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+          ) : (
+            EXPORT_FORMATS.map((item) => (
+              <button
+                key={item.format}
+                type="button"
+                onClick={() => {
+                  onExport(item.format);
+                  close();
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-label text-foreground hover:bg-muted"
+              >
+                <DownloadIcon className="size-3.5 text-fg-2" />
+                {item.label}
+              </button>
+            ))
+          )}
+        </>
+      )}
+    </ToolbarMenu>
   );
 }
 
@@ -428,6 +465,7 @@ function ToolbarIconButtons({ props }: { readonly props: SlidesToolbarProps }): 
           type="button"
           onClick={props.onToggleBrand}
           aria-label="Brand and layouts"
+          aria-pressed={props.brandOpen === true}
           title="Brand, fonts & layouts"
           className={props.brandOpen === true ? ICON_ACTIVE : ICON_BTN}
         >
@@ -439,6 +477,7 @@ function ToolbarIconButtons({ props }: { readonly props: SlidesToolbarProps }): 
           type="button"
           onClick={props.onToggleCommentMode}
           aria-label="Comments"
+          aria-pressed={props.commentMode === true}
           title="Comments & Ask Dipper"
           className={props.commentMode === true ? ICON_ACTIVE : ICON_BTN}
         >
@@ -452,115 +491,23 @@ function ToolbarIconButtons({ props }: { readonly props: SlidesToolbarProps }): 
   );
 }
 
-function ToolbarRightActions({
-  props,
-  shareOpen,
-  onToggleShare,
-  onCloseShare,
-}: {
-  readonly props: SlidesToolbarProps;
-  readonly shareOpen: boolean;
-  readonly onToggleShare: () => void;
-  readonly onCloseShare: () => void;
-}): ReactNode {
-  return (
-    <div className="flex items-center gap-1">
-      <ToolbarIconButtons props={props} />
-      <ShareMenu
-        open={shareOpen}
-        copiedLink={props.copiedLink}
-        exportStatus={props.exportStatus}
-        onToggle={onToggleShare}
-        onCopyLink={() => {
-          props.onCopySlideLink();
-          onCloseShare();
-        }}
-        onExport={
-          props.onExport === undefined
-            ? undefined
-            : (format) => {
-                props.onExport?.(format);
-                onCloseShare();
-              }
-        }
-      />
-    </div>
-  );
-}
-
-function ToolbarLeftActions({
-  props,
-  menu,
-  toggle,
-  close,
-}: {
-  readonly props: SlidesToolbarProps;
-  readonly menu: "view" | "layout" | "share" | null;
-  readonly toggle: (name: "view" | "layout" | "share") => void;
-  readonly close: () => void;
-}): ReactNode {
-  return (
-    <div className="flex items-center gap-1">
-      <ViewMenu
-        open={menu === "view"}
-        overview={props.overview}
-        notesOpen={props.notesOpen}
-        showQaBadges={props.showQaBadges}
-        qaIssues={props.qaIssues}
-        editable={props.editable}
-        frozenLabel={props.frozenLabel}
-        onToggle={() => {
-          toggle("view");
-        }}
-        onClose={close}
-        onToggleOverview={props.onToggleOverview}
-        onToggleNotes={props.onToggleNotes}
-        onToggleQaBadges={props.onToggleQaBadges}
-        onToggleFreeze={props.onToggleFreeze}
-        onJumpToIssue={props.onJumpToIssue}
-      />
-      {props.editable ? (
-        <AddSlideMenu
-          open={menu === "layout"}
-          layouts={props.layouts}
-          onToggle={() => {
-            toggle("layout");
-          }}
-          onPick={(l) => {
-            props.onAddSlide(l);
-            close();
-          }}
-        />
-      ) : null}
-      {props.frozenLabel !== undefined ? (
-        <span className="ml-1 inline-flex items-center gap-1 rounded-chip bg-muted px-2 py-0.5 text-caption text-fg-2">
-          <LockIcon className="size-3" />
-          Frozen · {props.frozenLabel}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
 export function SlidesToolbar(props: SlidesToolbarProps): ReactNode {
-  const [menu, setMenu] = useState<"view" | "layout" | "share" | null>(null);
-  const toggle = (name: "view" | "layout" | "share"): void => {
-    setMenu(menu === name ? null : name);
-  };
-  const close = (): void => {
-    setMenu(null);
-  };
   return (
     <div className="relative flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-1.5">
-      <ToolbarLeftActions props={props} menu={menu} toggle={toggle} close={close} />
-      <ToolbarRightActions
-        props={props}
-        shareOpen={menu === "share"}
-        onToggleShare={() => {
-          toggle("share");
-        }}
-        onCloseShare={close}
-      />
+      <div className="flex items-center gap-1">
+        <ViewMenu {...props} />
+        {props.editable ? <AddSlideMenu layouts={props.layouts} onPick={props.onAddSlide} /> : null}
+        {props.frozenLabel !== undefined ? (
+          <span className="ml-1 inline-flex items-center gap-1 rounded-chip bg-muted px-2 py-0.5 text-caption text-fg-2">
+            <LockIcon className="size-3" />
+            Frozen · {props.frozenLabel}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-1">
+        <ToolbarIconButtons props={props} />
+        <ShareMenu {...props} />
+      </div>
     </div>
   );
 }
@@ -691,7 +638,7 @@ function TextFormatButtons({
   readonly element: TextElement;
   readonly onUpdate: (patch: Partial<SlideElement>) => void;
 }): ReactNode {
-  const size = element.fontSize ?? 20;
+  const size = fontSizeOf(element);
   return (
     <>
       <div className="mx-1 h-4 w-px bg-border" />
@@ -704,6 +651,7 @@ function TextFormatButtons({
       <button
         type="button"
         aria-label="Bold"
+        aria-pressed={element.bold === true}
         onClick={() => {
           onUpdate({ bold: !(element.bold === true) });
         }}
@@ -714,6 +662,7 @@ function TextFormatButtons({
       <button
         type="button"
         aria-label="Italic"
+        aria-pressed={element.italic === true}
         onClick={() => {
           onUpdate({ italic: !(element.italic === true) });
         }}

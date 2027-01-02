@@ -17,6 +17,7 @@ import { useAdminHelp } from "../data/admin-help.ts";
 import { CHAT_ON, WHY_NO_CHAT } from "../data/chat-off.ts";
 import { errorMessage } from "../data/load.ts";
 import { adminsCan } from "../data/person.ts";
+import { isModified } from "../navigation/keys.ts";
 import { Link } from "../navigation/router.tsx";
 import { TabMenu } from "./tab-menu.tsx";
 import type { SheetTab, Manage } from "./structure.ts";
@@ -333,7 +334,10 @@ function TabButton({ tab, active, gridId, select, navigate, open }: TabButtonPro
         if (open && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
           event.preventDefault();
           open();
-        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        } else if (
+          !isModified(event) &&
+          (event.key === "ArrowLeft" || event.key === "ArrowRight")
+        ) {
           event.preventDefault();
           navigate(event.key === "ArrowRight" ? 1 : -1);
         }

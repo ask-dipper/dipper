@@ -9,7 +9,9 @@ answers one status at a time. Okendo's reviews carry no update time and the
 list filters on none, and a review changes after it is written (moderation,
 a reply, helpful votes), so every read takes every review and replaces the
 table. A review deleted in Okendo leaves raw with the next read. The window
-is ignored.
+is ignored. A review moderated during a read changes list: pending is read
+first, so a review that leaves it is not missed, and a review found in two
+lists keeps its first row.
 
 Objects are flattened into columns (``reviewer__name``); lists (media,
 tags, attributes) stay JSON. Only the columns declared here load: a field
@@ -18,7 +20,7 @@ Okendo adds is dropped until it is declared.
 ``okendo.json`` holds the store's Okendo user ID and API key.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
 from urllib.parse import urljoin
 
@@ -32,7 +34,7 @@ from dlt.sources.rest_api.typing import RESTAPIConfig
 from requests import Response
 
 from analytics_ingestion.kit.http import retrying_session
-from analytics_ingestion.kit.rest import TableSpec, resource
+from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.okendo.settings import SETTINGS
@@ -43,7 +45,8 @@ BASE_URL = "https://api.okendo.io/enterprise/"
 API_VERSION = "2025-02-01"
 # Okendo's largest page.
 PAGE_SIZE = 100
-STATUSES = ("approved", "pending", "rejected")
+# In the order read.
+STATUSES = ("pending", "approved", "rejected")
 FIELDS: dict[str, tuple[TDataType, str]] = {
     "review_id": ("text", "Okendo review identity; the key."),
     "subscriber_id": ("text", "The store's Okendo user ID."),
@@ -112,6 +115,16 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     """Every review; the window is ignored. Settings fail before any request."""
     del start, end  # A snapshot reads everything.
     settings = SETTINGS.read(env)
+    reviews = resource(
+        SPEC,
+        {
+            "status": "{resources.statuses.status}",
+            "limit": PAGE_SIZE,
+            "orderBy": "date asc",
+        },
+    )
+    steps = reviews.get("processing_steps") or []
+    reviews["processing_steps"] = [*steps, {"filter": _first_seen()}]
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
@@ -125,19 +138,21 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
             },
             "paginator": NextUrl(),
         },
-        "resources": [
-            statuses(),
-            resource(
-                SPEC,
-                {
-                    "status": "{resources.statuses.status}",
-                    "limit": PAGE_SIZE,
-                    "orderBy": "date asc",
-                },
-            ),
-        ],
+        "resources": [statuses(), reviews],
     }
     return rest_api_source(config, name=SOURCE)
+
+
+def _first_seen() -> Callable[[Row], bool]:
+    """A dlt filter step that keeps the first row of each review."""
+    seen: set[object] = set()
+
+    def first(row: Row) -> bool:
+        new = row["review_id"] not in seen
+        seen.add(row["review_id"])
+        return new
+
+    return first
 
 
 @dlt.resource(selected=False)

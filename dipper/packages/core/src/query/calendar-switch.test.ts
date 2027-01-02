@@ -159,6 +159,28 @@ describe("withCalendarSwitch", () => {
       { timeDimensions: [{ dimension: "orders.shipped_at", granularity: "day" }] },
     ],
     [
+      "a range that starts partway through a day",
+      { timeDimensions: [{ ...ordered, dateRange: ["2026-10-01T12:00:00", "2026-10-31"] }] },
+    ],
+    ["a range counted in hours", { timeDimensions: [{ ...ordered, dateRange: "last 36 hours" }] }],
+    [
+      "a range that ends as a day starts",
+      { timeDimensions: [{ ...ordered, dateRange: ["2026-10-01", "2026-10-31T00:00:00.000"] }] },
+    ],
+    [
+      "a filter on a time of day",
+      {
+        dimensions: ["orders.ordered_at"],
+        filters: [
+          {
+            or: [
+              { member: "orders.ordered_at", operator: "afterDate", values: ["2026-10-01T12:00"] },
+            ],
+          },
+        ],
+      },
+    ],
+    [
       "dates that would collide across dimensions and timeDimensions",
       { dimensions: ["orders.ordered_at"], timeDimensions: [reported] },
     ],
@@ -189,7 +211,40 @@ describe("withCalendarSwitch", () => {
     expect((await asked(rest)).query).toMatchObject(rest);
   });
 
+  it("leaves a compared range that ends partway through a day on the cube's own date", async () => {
+    const partway = ["2026-09-01", "2026-09-30 12:30"];
+    const { query } = await asked({
+      timeDimensions: [{ ...ordered, compareDateRange: [OCTOBER, partway] }],
+    });
+    expect(query).toMatchObject({ timeDimensions: [ordered] });
+  });
+
   it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    [
+      "a range of whole days written with times",
+      {
+        timeDimensions: [
+          { ...ordered, dateRange: ["2026-10-01T00:00:00.000", "2026-10-31T23:59:59.999"] },
+        ],
+      },
+      { timeDimensions: [{ dimension: "calendar.day", granularity: "month" }] },
+    ],
+    [
+      "a phrase that runs to now, which Cube reads to the end of today",
+      { timeDimensions: [{ ...ordered, dateRange: "from 7 days ago to now" }] },
+      { timeDimensions: [{ dimension: "calendar.day", granularity: "month" }] },
+    ],
+    [
+      "filters that start and stop as a day starts",
+      {
+        timeDimensions: [ordered],
+        filters: [
+          { member: "orders.ordered_at", operator: "afterOrOnDate", values: ["2026-10-01T00:00"] },
+          { member: "orders.ordered_at", operator: "beforeDate", values: ["2026-11-01T00:00:00"] },
+        ],
+      },
+      { timeDimensions: [{ dimension: "calendar.day", granularity: "month" }] },
+    ],
     [
       "dimensions",
       { dimensions: ["orders.ordered_at", "paid_ads.report_date"] },

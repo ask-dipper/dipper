@@ -26,6 +26,10 @@ test("A question about settings names each one and its new value.", () => {
   expect(ask("source.set", { source: "klaviyo", settings: { schedule } })).toMatchObject({
     question: "Give klaviyo a schedule, running every 30 minutes?",
   });
+  expect(ask("source.set", { source: "klaviyo", settings: { schedule: null } })).toMatchObject({
+    question: "Change schedule of klaviyo?",
+    effect: containing("schedule: taken out"),
+  });
   expect(ask("theme.palette.set", { palette: "dipper" })).toMatchObject({
     effect: "New palette: dipper.",
   });

@@ -22,9 +22,9 @@ import {
   type UndoEdit,
   type WorkbookDisplay,
 } from "./refresh.ts";
-import { accessLost, NO_ACCESS, useSourceAccess } from "./access.ts";
+import { NO_ACCESS, useSourceAccess } from "./access.ts";
 import { useToast } from "../components/toast.tsx";
-import { errorMessage } from "../data/load.ts";
+import { errorMessage, hasCode } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
 import { ReviewDraft } from "./review.tsx";
 import { Ranges } from "./ranges.tsx";
@@ -96,7 +96,7 @@ function useSaveBeforeLeaving(
   editable: boolean,
   editor: Editor | undefined,
   writer: Writer,
-  setState: (state: SaveState) => void,
+  warn: (message: string) => void,
 ) {
   useEffect(() => {
     if (!editable || !editor) {
@@ -110,11 +110,7 @@ function useSaveBeforeLeaving(
     const release = beforePageChange(async () => {
       const finished = await editor.finish().catch(() => false);
       if (!finished) {
-        setState({
-          status: "failed",
-          retry: false,
-          message: "Finish editing the current cell before leaving.",
-        });
+        warn("Finish editing the current cell before leaving.");
         return false;
       }
       await writer.flush();
@@ -125,7 +121,7 @@ function useSaveBeforeLeaving(
       release();
       window.removeEventListener("beforeunload", leaving);
     };
-  }, [editable, editor, writer, setState]);
+  }, [editable, editor, writer, warn]);
 }
 
 function useWorkbook(props: GridProps) {
@@ -147,7 +143,7 @@ function useWorkbook(props: GridProps) {
   const grid = useGrid(props, writer);
   const updates = useWorkbookRefresh(props, grid.editor, writer, showDraft);
   useSelectedCells(props, grid, writer, updates.refresh);
-  useSaveBeforeLeaving(editable, grid.editor, writer, setState);
+  useSaveBeforeLeaving(editable, grid.editor, writer, showEditError);
   return {
     ...grid,
     ...updates,
@@ -478,7 +474,8 @@ async function refreshTab(page: GridProps, grid: Grid, sheetId: string, confirm?
     }
     return result;
   } catch (error) {
-    if (accessLost(error)) {
+    // "forbidden" only says the person may no longer refresh it, so the grid stays.
+    if (hasCode(error, "restricted") || hasCode(error, "not_found")) {
       page.unavailable(NO_ACCESS);
     }
     throw error;
@@ -652,6 +649,7 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
       timezone={page.timezone}
       key={sheet.id}
       sheet={sheet}
+      tabs={grid.tabs}
       copy={page.editable ? copy : undefined}
       refresh={page.editable ? refresh : undefined}
     />

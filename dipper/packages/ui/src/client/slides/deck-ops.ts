@@ -4,11 +4,44 @@ import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   type Slide,
+  type SlideBox,
   type SlideElement,
   type SlideImage,
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+
+const MIN_PULLED_WIDTH = 24;
+const MIN_PULLED_HEIGHT = 12;
+
+const within = (value: number, min: number, max: number): number =>
+  Math.max(min, Math.min(max, Math.round(value)));
+
+/** The box moved to a place on the slide, or as near as keeps all of it there. Its size stays. */
+export function movedBox(box: SlideBox, x: number, y: number): SlideBox {
+  return {
+    ...box,
+    x: within(x, 0, Math.max(0, SLIDE_WIDTH - box.w)),
+    y: within(y, 0, Math.max(0, SLIDE_HEIGHT - box.h)),
+  };
+}
+
+/** The box with the edges its handle pulls kept on the slide, and apart from the ones it doesn't. */
+export function limitPulledEdges(box: SlideBox, handle: string): SlideBox {
+  let [left, right] = [box.x, box.x + box.w];
+  let [top, bottom] = [box.y, box.y + box.h];
+  if (handle.includes("w")) {
+    left = within(left, 0, right - MIN_PULLED_WIDTH);
+  } else if (handle.includes("e")) {
+    right = within(right, left + MIN_PULLED_WIDTH, SLIDE_WIDTH);
+  }
+  if (handle.includes("n")) {
+    top = within(top, 0, bottom - MIN_PULLED_HEIGHT);
+  } else if (handle.includes("s")) {
+    bottom = within(bottom, top + MIN_PULLED_HEIGHT, SLIDE_HEIGHT);
+  }
+  return { ...box, x: left, y: top, w: right - left, h: bottom - top };
+}
 
 /** What the page's add buttons place. Dipper adds charts, tables and KPIs, which need a dataset. */
 function starterSlideElement(kind: "text" | "shape", elementId: string): SlideElement {
@@ -28,7 +61,8 @@ function starterSlideElement(kind: "text" | "shape", elementId: string): SlideEl
       };
 }
 
-function nextSlideItemId(prefix: string, existing: readonly string[]): string {
+/** A free id: the prefix, then a number no id there has. */
+export function nextSlideItemId(prefix: string, existing: readonly string[]): string {
   const taken = new Set(existing);
   let n = existing.length + 1;
   while (taken.has(`${prefix}${String(n)}`)) {
@@ -70,12 +104,12 @@ export function insertSlideAfter(
 
 export function insertElementOnSlide(
   deck: Slides,
-  slide: Slide,
+  slideId: string,
   added: "text" | "shape" | SlideImage,
 ): { next: Slides; id: string } {
   const id = nextSlideItemId(
     `${typeof added === "string" ? added : "image"}_`,
-    slide.elements.map((item) => item.id),
+    deck.slides.find((slide) => slide.id === slideId)?.elements.map((item) => item.id) ?? [],
   );
   const element: SlideElement =
     typeof added === "string"
@@ -88,7 +122,7 @@ export function insertElementOnSlide(
           at: { x: 160, y: 220, w: 640, h: 400, z: 3 },
         };
   return {
-    next: mapSlide(deck, slide.id, (s) => ({ ...s, elements: [...s.elements, element] })),
+    next: mapSlide(deck, slideId, (s) => ({ ...s, elements: [...s.elements, element] })),
     id,
   };
 }
@@ -105,11 +139,7 @@ export function duplicateElementOnSlide(
   const copy: SlideElement = {
     ...element,
     id,
-    at: {
-      ...element.at,
-      x: Math.min(SLIDE_WIDTH - element.at.w, element.at.x + 28),
-      y: Math.min(SLIDE_HEIGHT - element.at.h, element.at.y + 28),
-    },
+    at: movedBox(element.at, element.at.x + 28, element.at.y + 28),
   };
   return { next: mapSlide(deck, slide.id, (s) => ({ ...s, elements: [...s.elements, copy] })), id };
 }

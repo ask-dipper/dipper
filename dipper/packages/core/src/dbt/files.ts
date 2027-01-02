@@ -4,8 +4,7 @@
 // one another; a model the project has keeps its files, and only its own YAML entry changes, so
 // the other models a YAML file describes stay as they were. Within the entry, what the draft has
 // no field for stays too (kept.ts).
-import { readFile } from "node:fs/promises";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, sep } from "node:path";
 import { parseDocument, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
 import { projectFiles, readMarts, YAML } from "../marts/dbt.ts";
@@ -16,7 +15,7 @@ import { keptEntry } from "./kept.ts";
 import { layerSection } from "./layers.ts";
 import { readSql, type Reads } from "./sql.ts";
 import { mustAddPlainText } from "./yaml-text.ts";
-import type { RepoFile } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 
 /** What a draft writes, and what its SQL reads. */
 export interface DraftFiles {
@@ -202,10 +201,6 @@ function newFolder(folders: readonly string[], draft: DbtDraft): string {
 /** Files other drafts written alongside this one already hold, by path. */
 export type Written = ReadonlyMap<string, string>;
 
-async function textOf(repoDir: string, file: string, written: Written): Promise<string> {
-  return written.get(file) ?? (await readFile(join(repoDir, file), "utf8"));
-}
-
 /** A model's SQL file and the YAML file that describes it, where the project has them. */
 export async function modelFilesOf(
   repoDir: string,
@@ -227,14 +222,13 @@ async function placeOf(repoDir: string, draft: DbtDraft, written: Written): Prom
   const { folders, sqlFile, yamlFile } = await modelFilesOf(repoDir, draft.model);
   const own = sqlFile ?? yamlFile;
   const folder = own === undefined ? newFolder(folders, draft) : dirname(own);
+  // A file by the model's name can be there without describing it, such as one of sources.
+  const yaml = yamlFile ?? `${folder}/${draft.model}.yml`;
   return {
     folders,
     sqlFile: sqlFile ?? `${folder}/${draft.model}.sql`,
-    yamlFile: yamlFile ?? `${folder}/${draft.model}.yml`,
-    before:
-      yamlFile === undefined
-        ? written.get(`${folder}/${draft.model}.yml`)
-        : await textOf(repoDir, yamlFile, written),
+    yamlFile: yaml,
+    before: written.get(yaml) ?? (await repoText(repoDir, yaml)),
     changes: own !== undefined,
   };
 }

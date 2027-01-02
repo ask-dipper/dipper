@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from dipper_data_core.functions.support import InputProblemError, groups, need, numbers
+from dipper_data_core.functions.support import (
+    InputProblemError,
+    groups,
+    need,
+    need_periods,
+    numbers,
+)
 
 if TYPE_CHECKING:
     from dipper_data_core.functions.support import Vector
@@ -34,7 +40,8 @@ def split(
     A group with a missing period is left out, unless `fill_missing` reads it as zero, which is
     right for counts and totals and wrong for rates and averages.
     """
-    need(data, value, time)
+    need(data, value)
+    need_periods(data, time)
     periods = pd.Index(data[time].drop_duplicates()).sort_values()
     kept: list[Series] = []
     short = 0

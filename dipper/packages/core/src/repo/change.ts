@@ -2,7 +2,7 @@
 import { mkdir, open, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { CommandError, ifMissing } from "../errors.ts";
-import { commitFiles, git, withCleanIndex } from "./git.ts";
+import { commitFiles, git, neverCommitted, withCleanIndex } from "./git.ts";
 
 /** The file's previous and next contents, relative to the repo. */
 export interface FileChange {
@@ -48,10 +48,32 @@ export async function applyRepoChanges(
       save,
     );
   } else {
+    if (gitRoot) {
+      await commitBeforeRemoval(context, changes);
+    }
     await save();
   }
   for (const change of changes.filter((each) => each.text === undefined)) {
     await removeEmptyFolder(context.repoDir, change.file);
+  }
+}
+
+/**
+ * Commits each file the change removes that git never had, such as an app copied in by hand. Git
+ * can't commit the removal of a file it never had, and a removed file can be brought back.
+ */
+async function commitBeforeRemoval(
+  context: ChangeBy,
+  changes: readonly FileChange[],
+): Promise<void> {
+  const removed = changes.filter((change) => change.text === undefined);
+  const files = await neverCommitted(
+    context.repoDir,
+    removed.map((change) => change.file),
+  );
+  if (files.length > 0) {
+    const kept = removed.filter((change) => files.includes(change.file));
+    await commitAllOrUndo(context, kept, `Keep ${files.join(", ")} before its removal`);
   }
 }
 

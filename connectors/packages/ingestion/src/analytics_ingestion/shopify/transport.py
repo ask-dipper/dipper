@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
@@ -16,6 +17,7 @@ MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 # 12 completion and 16 ID workers) that can share one client.
 POOL_SIZE = 40
 READ_CHUNK_BYTES = 64 * 1024
+_SECONDS = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,12 @@ class HttpResponse:
     served_version: str | None
     retry_after: str | None
     body: bytes
+
+    @property
+    def wait(self) -> float:
+        """Seconds Shopify asks a caller to wait, such as ``2.0``; else one."""
+        asked = self.retry_after or ""
+        return float(asked) if _SECONDS.fullmatch(asked) else 1.0
 
 
 class Transport(Protocol):

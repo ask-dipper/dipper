@@ -63,15 +63,14 @@ def run(
         by: Make the comparison for each value of this column.
     """
     need(data, value, group, by)
-    labels = data[group].astype(str)
-    order = list(dict.fromkeys(labels))
+    order = list(dict.fromkeys(data[group].astype(str)))
     against = order[0] if baseline is None and order else str(baseline)
     if against not in order or len(order) <= 1:
         msg = f"{group} needs at least two groups, one of them the baseline. It has {order[:10]}."
         raise InputProblemError(msg)
     rows: Records = []
     for name, part in groups(data, by):
-        values, inside = numbers(part, value), labels.loc[part.index].to_numpy()
+        values, inside = numbers(part, value), part[group].astype(str).to_numpy()
         base = values[inside == against]
         for other in order:
             sample = values[inside == other]

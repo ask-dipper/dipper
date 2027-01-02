@@ -21,6 +21,7 @@ import {
 } from "@dipper/core/browser";
 import { Problem } from "../states/problem.tsx";
 import type { BrandChange } from "./brand-change.ts";
+import { nextSlideItemId } from "./deck-ops.ts";
 
 interface BrandStudioPanelProps {
   readonly library: WorkspaceSlideLibrary;
@@ -35,12 +36,25 @@ interface BrandStudioPanelProps {
   readonly onClose: () => void;
 }
 
-function slugId(raw: string, fallback: string): string {
+/** An id made from the name, or a numbered one when the name has nothing an id can hold. */
+function idFromName(
+  raw: string,
+  prefix: string,
+  saved: readonly { readonly id: string }[],
+  reserved: readonly string[] = [],
+): string {
   const cleaned = raw
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "_")
     .replaceAll(/^_+|_+$/g, "");
-  return cleaned === "" || !/^[a-z]/.test(cleaned) ? fallback : cleaned.slice(0, 40);
+  if (cleaned === "") {
+    return nextSlideItemId(
+      prefix,
+      saved.map(({ id }) => id),
+    );
+  }
+  const usable = /^[a-z]/.test(cleaned) && !reserved.includes(cleaned);
+  return (usable ? cleaned : `${prefix}${cleaned}`).slice(0, 40);
 }
 
 function ThemeSwatchCard({
@@ -399,6 +413,25 @@ function LayoutListRow({
   );
 }
 
+/** The library with the slide saved as a layout, in place of one with its id or override. */
+function withLayout(
+  now: WorkspaceSlideLibrary,
+  slide: Slide,
+  named: {
+    readonly label: string;
+    readonly description: string;
+    readonly overrides: SlideLayoutName | undefined;
+  },
+): WorkspaceSlideLibrary {
+  const { label, overrides } = named;
+  const builtIn = resolveWorkspaceLayouts().map(({ id }) => id);
+  const id = overrides ?? idFromName(label, "layout_", now.layouts, builtIn);
+  const others = now.layouts.filter(
+    (item) => item.id !== id && (overrides === undefined || item.overrides !== overrides),
+  );
+  return { ...now, layouts: [...others, captureSlideAsLayout(slide, { id, ...named })] };
+}
+
 function LayoutsTab({
   library,
   activeSlide,
@@ -416,17 +449,9 @@ function LayoutsTab({
     description: string,
     overrides: SlideLayoutName | undefined,
   ): void => {
-    if (activeSlide === undefined) {
-      return;
+    if (activeSlide !== undefined) {
+      onChangeLibrary((now) => withLayout(now, activeSlide, { label, description, overrides }));
     }
-    onChangeLibrary((now) => {
-      const id = overrides ?? slugId(label, `layout_${String(now.layouts.length + 1)}`);
-      const saved = captureSlideAsLayout(activeSlide, { id, label, description, overrides });
-      const filtered = now.layouts.filter(
-        (item) => item.id !== id && (overrides === undefined || item.overrides !== overrides),
-      );
-      return { ...now, layouts: [...filtered, saved] };
-    });
   };
   const removeLayout = (id: string): void => {
     onChangeLibrary((now) => ({
@@ -486,7 +511,7 @@ function ThemesTab({
         onChange={onApplyTheme}
         onSaveAsTheme={(name) => {
           onChangeLibrary((now) => {
-            const id = slugId(name, `theme_${String(now.themes.length + 1)}`);
+            const id = idFromName(name, "theme_", now.themes);
             const saved: WorkspaceSlideTheme = {
               id,
               name,

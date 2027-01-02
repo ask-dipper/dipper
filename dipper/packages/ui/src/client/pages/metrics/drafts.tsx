@@ -2,7 +2,7 @@
 // who may draft them, each draft they may see shows in its cube's group, narrowed by the search and the area
 // like the metrics beside it.
 import type { ListedDraft, Metric, MetricList } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
 import type { Load } from "../../data/load.ts";
 import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
@@ -47,21 +47,20 @@ interface DraftingProps {
 export function useDrafting({ api, load, browse, notify }: DraftingProps): Drafting {
   const loaded = load.state === "loaded" ? load.value : undefined;
   const drafts = useKeptDrafts(api, loaded?.can.draftMetric === true ? ["metric"] : []);
-  const [open, setOpen] = useState<string>();
   const rows = draftRows(drafts, loaded?.metrics ?? [], browse);
-  const opened = rows.find((row) => row.draft.name === open);
-  const { pick } = browse;
+  const opened = rows.find((row) => row.draft.name === browse.draft);
+  const { pick, openDraft } = browse;
   const onPick = useCallback(
     (name: string) => {
-      setOpen(undefined);
+      openDraft(undefined);
       pick(name);
     },
-    [pick],
+    [pick, openDraft],
   );
   return {
     rows,
     open: opened?.draft.name,
-    onOpen: setOpen,
+    onOpen: openDraft,
     onPick,
     detail:
       opened === undefined ? undefined : (
@@ -77,7 +76,7 @@ export function useDrafting({ api, load, browse, notify }: DraftingProps): Draft
             notify(`Published ${title}.`);
           }}
           onDiscarded={(title) => {
-            setOpen(undefined);
+            openDraft(undefined);
             notify(`Discarded the draft of ${title}.`);
           }}
         />

@@ -47,6 +47,37 @@ def test_a_change_hidden_in_a_read_is_refused() -> None:
     assert "in its body" in str(problem(Request("POST", search, json=listed)))
     mutation = {"query": "mutation { orderCancel(id: 1) { id } }"}
     assert "GraphQL mutation" in str(problem(Request("POST", search, json=mutation)))
+    padded = {"X-HTTP-Method-Override": "DELETE "}
+    assert "in a header" in str(
+        problem(Request("GET", BASE + "tickets", headers=padded))
+    )
+    for marked in ('\ufeff{"_method": "delete"}', b'\xef\xbb\xbf{"_method": "delete"}'):
+        assert "in its body" in str(problem(Request("POST", search, data=marked)))
+    twice = "_method=DELETE&_method=GET"
+    assert "in its body" in str(problem(Request("POST", search, data=twice)))
+
+
+def test_a_mutation_is_refused_wherever_graphql_reads_its_query() -> None:
+    """A server may take the query from the address, or as the whole body."""
+    search, mutation = BASE + "search", "mutation Cancel($id: ID) { cancel(id: $id) }"
+    asked = [
+        Request("POST", search, params={"query": mutation}),
+        Request("GET", BASE + "tickets", params={"query": mutation}),
+        Request(
+            "POST",
+            search,
+            data=mutation,
+            headers={"Content-Type": "application/graphql"},
+        ),
+    ]
+    assert ["GraphQL mutation" in str(problem(each)) for each in asked] == [True] * 3
+    # A search for the word is not one.
+    assert problem(Request("GET", search, params={"query": "mutation"})) is None
+
+
+def test_a_body_in_parts_is_refused_as_unreadable() -> None:
+    parts = Request("POST", BASE + "search", files={"_method": (None, "DELETE")})
+    assert "can't be checked" in str(problem(parts))
 
 
 def test_a_resource_the_settings_describe_only_reads_too() -> None:

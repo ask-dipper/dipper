@@ -104,19 +104,10 @@ export async function readReleases(path: string): Promise<Releases | undefined> 
 }
 
 /** What the changelog has beyond the pinned version, or undefined when it lacks that version. */
-export function newerThan(
-  pinned: string,
-  { releases, unreleased }: Releases,
-): ConnectorsVersion | undefined {
-  if (pinned === NIGHTLY) {
-    const latest = releases.at(-1)?.version;
-    return { pinned, ...(latest === undefined ? {} : { latest }), newer: [], unreleased };
-  }
-  if (!releases.some(({ version }) => version === pinned)) {
-    return undefined;
-  }
-  const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
-  return { pinned, latest: newer.at(-1)?.version ?? pinned, newer };
+export function newerThan(pinned: string, known: Releases): ConnectorsVersion | undefined {
+  return pinned === NIGHTLY || known.releases.some(({ version }) => version === pinned)
+    ? connectorsNewerThan(pinned, known)
+    : undefined;
 }
 
 /** Whether a running or pinned version string refers to a nightly build. */

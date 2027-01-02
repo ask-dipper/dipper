@@ -42,10 +42,10 @@ function sourceWording(input: unknown): Wording {
   const { names, lines } = valuesOf(input);
   const place = [fields.get("source"), fields.get("connection")].filter(Boolean).join(".");
   const table = fields.get("table");
-  if (table === undefined && givesOnlySchedule(input)) {
-    const refresh = fieldsOf(fieldsOf(fields.get("settings")).get("schedule")).get("refresh");
+  const refresh = fieldsOf(fieldsOf(fields.get("settings")).get("schedule")).get("refresh");
+  if (table === undefined && givesOnlySchedule(input) && typeof refresh === "string") {
     return {
-      question: `Give ${place} a schedule, running ${nameInWords(String(refresh)).toLowerCase()}?`,
+      question: `Give ${place} a schedule, running ${nameInWords(refresh).toLowerCase()}?`,
       effect: "The schedule stays off until you switch it on.",
       details:
         "Dipper adds the schedule to client.yaml as you, then Dagster reads that file again.",

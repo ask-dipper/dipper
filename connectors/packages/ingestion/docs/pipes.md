@@ -38,9 +38,10 @@ resources:
 
   Each is a path under `base_url`, or a whole address at one of `hosts`, and
   matches exactly. Any other method is refused before it is sent, and so is a
-  request that names another method in a header, a parameter or its body, or
-  that holds a GraphQL mutation. Give the pipe a read-only key where the tool
-  has one: nothing here can tell what a GET does.
+  request that names another method in a header, a parameter or its body, that
+  holds a GraphQL mutation, or whose body comes in parts (`multipart/`), which
+  isn't read. Give the pipe a read-only key where the tool has one: nothing
+  here can tell what a GET does.
 - **Read by day.** `incremental` says how the API is asked for some days
   ([ADR 0113](../../../docs/adrs/0113-load-a-clients-pipes-by-day.md)):
 

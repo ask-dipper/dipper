@@ -12,7 +12,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appsNamedIn, hubFile, listHubIds } from "../hubs/files.ts";
 import { repoText } from "../repo/files.ts";
-import { git } from "../repo/git.ts";
+import { git, neverCommitted } from "../repo/git.ts";
 import { strict } from "../strict.ts";
 
 /** The published app to delete. One that is only a draft goes with draft.discard instead. */
@@ -83,15 +83,21 @@ async function clearRows(ctx: Context, { id }: App): Promise<{ rowsLeft?: string
   }
 }
 
-/** The app's files a commit can remove: all of them, or in a git repo the ones Git tracks. */
+/**
+ * The app's files the commit removes: all of them, or in a git repo the ones Git tracks. An app
+ * that was never committed has the rest too, past any Git ignores, so Git gets them before they go.
+ */
 async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Promise<string[]> {
   const files = await listAppRepoFiles(repoDir, id);
   if (!gitRoot) {
     return files;
   }
-  const folder = dirname(appFile(id));
-  const tracked = (await git(repoDir, ["ls-files", "-z", "--", folder])).split("\0");
-  return files.filter((file) => tracked.includes(file));
+  const primary = appFile(id);
+  const isNew = (await neverCommitted(repoDir, [primary])).length > 0;
+  const which = isNew ? ["--cached", "--others", "--exclude-standard"] : ["--cached"];
+  const known = await git(repoDir, ["ls-files", "-z", ...which, "--", dirname(primary)]);
+  const names = new Set(known.split("\0"));
+  return files.filter((file) => names.has(file));
 }
 
 export const appRemove = defineCommand({

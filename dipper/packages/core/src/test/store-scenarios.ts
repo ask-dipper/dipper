@@ -103,6 +103,24 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
     all: await store.countFound(live),
     filtered: await store.countFound({ ...live, filter: { text: "c2" } }),
   };
+  const tagged = { ...live, table: "tagged" };
+  const tags = {
+    ...record("live", "t1"),
+    ...tagged,
+    data: { tags: ["a", "b"], more: { a: 1, b: 2 } },
+  };
+  await store.insertRecord(tags);
+  const tagsFound: number[] = [];
+  for (const filter of [
+    { tags: ["a"] },
+    { tags: ["b", "a"] },
+    { more: { a: 1 } },
+    { tags: null },
+    { tags: ["a", "b"], more: { b: 2, a: 1 } },
+    {},
+  ]) {
+    tagsFound.push(await store.countFound({ ...tagged, filter }));
+  }
   await store.clearDraftScope("ideas");
   const cleared = { live: await read(live), draft: await read(draft) };
   const draftSort = await store.getPreference(sort);
@@ -111,7 +129,7 @@ export async function playCustomRecords(store: CustomAppStateStore): Promise<unk
   const removed = { live: await read(live), draft: await read(draft) };
   const otherApp = await read(draft, "ideas-2");
   await store.clearApp("ideas-2");
-  return { inserted, before, pages, cleared, draftSort, removed, otherApp };
+  return { inserted, before, pages, tagsFound, cleared, draftSort, removed, otherApp };
 }
 
 /** Sam leaves, with preferences saved in two cases of the address, one of them a draft's. */
@@ -145,6 +163,8 @@ export const PREFERENCE_ANSWERS = {
 export const CUSTOM_RECORD_ANSWERS = {
   before: { live: [{ id: "c2" }, { id: "c1" }], draft: [{ id: "d1" }] },
   pages: { second: [{ id: "c1" }], past: [], all: 2, filtered: 1 },
+  // A list or an object matches only when all of it does.
+  tagsFound: [0, 0, 0, 0, 1, 1],
   cleared: { live: [{ id: "c2" }, { id: "c1" }], draft: [] },
   draftSort: null,
   removed: { live: [], draft: [] },

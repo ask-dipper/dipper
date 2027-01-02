@@ -16,6 +16,9 @@ class FindingsTest(unittest.TestCase):
     def test_reports_a_line_once(self) -> None:
         self.assertEqual(findings([("a.md", "AcmeQ and acmeq")], LISTED), ["a.md:1"])
 
+    def test_finds_an_identifier_in_a_path(self) -> None:
+        self.assertEqual(findings([("x/AcmeQ.png", "")], LISTED), ["x/AcmeQ.png"])
+
     def test_passes_text_without_an_identifier(self) -> None:
         self.assertEqual(findings([("a.md", "acme quilts, acm eq")], LISTED), [])
 

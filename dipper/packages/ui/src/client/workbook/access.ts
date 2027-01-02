@@ -1,19 +1,14 @@
-import type { Workbook } from "@dipper/core/browser";
+import type { OpenedApp, Workbook } from "@dipper/core/browser";
 import { useCallback, useEffect, useRef } from "react";
 import { Value } from "typebox/value";
 import type { Api } from "../api.ts";
 import { useEvery } from "../data/refresh.ts";
-import { hasCode } from "../data/load.ts";
-import { ApiError } from "../response.ts";
+import { accessLost, hasCode } from "../data/load.ts";
 
 export const NO_ACCESS = {
   message: "You no longer have access to this spreadsheet or its source data.",
   affected: [],
 };
-
-export function accessLost(error: unknown): boolean {
-  return hasCode(error, "restricted") || hasCode(error, "not_found");
-}
 
 export interface SourceAccess {
   readonly app: string;
@@ -48,13 +43,29 @@ function sameSources(before: Workbook, after: Workbook) {
 
 /** Re-open as the current person, including any draft-only source. This checks links all the way
  * back to Cube. A changed result cannot authorize copying what used to be on screen. */
-async function check(api: SourceAccess["api"], app: string, workbook: Workbook) {
-  const latest = await api.getApp(app);
-  if (!("layout" in latest) || !latest.workbook) {
+async function check(api: SourceAccess["api"], app: string, shown: Workbook) {
+  const opened = await api.getApp(app);
+  // A window on Home shows the published workbook even while it has a draft.
+  if (matches(shown, opened)) {
+    return true;
+  }
+  if (!("layout" in opened) || !opened.draft) {
     return false;
   }
-  const book = latest.draft ? (await api.getDraft(app)).app?.workbook : latest.workbook;
-  return book !== undefined && sameSources(workbook, book);
+  try {
+    const book = (await api.getDraft(app)).app?.workbook;
+    return book !== undefined && sameSources(shown, book);
+  } catch (error) {
+    if (!hasCode(error, "not_found")) {
+      throw error;
+    }
+    // Someone published or discarded the draft since app.get answered.
+    return matches(shown, await api.getApp(app));
+  }
+}
+
+function matches(shown: Workbook, opened: OpenedApp) {
+  return "layout" in opened && opened.workbook ? sameSources(shown, opened.workbook) : false;
 }
 
 export function useSourceAccess(
@@ -78,12 +89,7 @@ export function useSourceAccess(
     } catch (error) {
       // A network failure cannot authorize a copy. Keep unsaved edits in place so the
       // next check can recover. An explicit denial must remove the whole grid.
-      if (
-        active.current &&
-        error instanceof ApiError &&
-        error.code !== undefined &&
-        error.code !== "upstream"
-      ) {
+      if (active.current && accessLost(error)) {
         unavailable(NO_ACCESS);
       }
     }

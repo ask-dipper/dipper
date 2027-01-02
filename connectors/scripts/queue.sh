@@ -6,8 +6,9 @@
 # The command gets 30 minutes. When it ends, is stopped, or runs out of time, every process it
 # started and left behind is stopped too, so none keeps running and holding memory afterwards.
 # The app and connector library use the same lock file and share the queue.
-# HEAVY_CHECKS_LOCK names another lock file and HEAVY_CHECKS_LIMIT_SECONDS another
-# time limit, which this script's own test uses.
+# HEAVY_CHECKS_LOCK names another lock file, HEAVY_CHECKS_LIMIT_SECONDS another time limit, and
+# HEAVY_CHECKS_STOP_SECONDS how long a command out of time gets to stop before it is killed, which
+# this script's own test uses.
 #
 # The command runs at low CPU and IO priority, so the machine's real work, such as a client's
 # loads and builds, goes first: nice, with ionice on Linux and taskpolicy on macOS.
@@ -17,6 +18,7 @@
 set -eu
 lock=${HEAVY_CHECKS_LOCK:-/tmp/heavy-checks.lock}
 limit_seconds=${HEAVY_CHECKS_LIMIT_SECONDS:-1800}
+stop_seconds=${HEAVY_CHECKS_STOP_SECONDS:-60}
 
 if [ -n "${HEAVY_CHECKS_QUEUED:-}" ]; then
   exec "$@"
@@ -44,12 +46,27 @@ if [ "${1:-}" = --holding ]; then
   "$@" &
   command=$!
   (
-    sleep "$limit_seconds" &
-    sleeper=$!
+    sleeper=
     trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
-    wait "$sleeper"
+    pause() {
+      sleep "$1" &
+      sleeper=$!
+      wait "$sleeper"
+    }
+    pause "$limit_seconds"
     echo "Stopped after $limit_seconds seconds: $*" >&2
-    kill -TERM "$command"
+    # A shell acts on the request, such as to remove its containers, only when the program it
+    # waits for ends, so that one is asked too. What ignores the request is killed.
+    descendants() {
+      for child in $(pgrep -P "$1"); do
+        echo "$child"
+        descendants "$child"
+      done
+    }
+    # shellcheck disable=SC2046 # One process ID per word.
+    kill -TERM "$command" $(descendants "$command") 2>/dev/null || :
+    pause "$stop_seconds"
+    kill -KILL "$command"
   ) &
   timer=$!
   status=0

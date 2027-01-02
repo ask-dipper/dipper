@@ -26,6 +26,8 @@ class FakeOkendo:
 
     def __init__(self, reviews: dict[str, list[list[Review]]]) -> None:
         self.reviews = reviews
+        # What the store holds once a list has been asked for, by its status.
+        self.after: dict[str, dict[str, list[list[Review]]]] = {}
         self.asked: list[requests.PreparedRequest] = []
 
     def install(self, adapter: ThrottledAdapter) -> "FakeOkendo":
@@ -45,6 +47,7 @@ class FakeOkendo:
                 f"/reviews?limit=100&orderBy=date%20asc&status={status}"
                 f"&lastEvaluated={page + 1}"
             )
+        self.reviews = self.after.pop(status, self.reviews)
         return json.dumps(body)
 
 
@@ -138,3 +141,21 @@ def test_each_load_replaces_the_reviews_so_deleted_ones_leave(
     assert rows(
         tmp_path, "select review_id, status from raw_okendo.reviews order by review_id"
     ) == [("a1", "approved"), ("p1", "approved")]
+
+
+def test_a_review_moderated_while_the_lists_are_read_loads_once(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    okendo = FakeOkendo(
+        {"approved": [[review("a1")]], "pending": [[review("p1", "pending")]]}
+    ).install(throttled_adapter)
+    # A moderator approves p1 as soon as either list has been asked for.
+    approved = {"approved": [[review("a1"), review("p1")]]}
+    okendo.after = {"approved": approved, "pending": approved}
+
+    report = load(OKENDO, write_settings(tmp_path), (START, END))
+
+    assert report["reviews_rows"] == 2
+    assert rows(
+        tmp_path, "select review_id from raw_okendo.reviews order by review_id"
+    ) == [("a1",), ("p1",)]

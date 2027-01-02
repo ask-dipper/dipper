@@ -2,7 +2,7 @@
 // there is no database. Their runs are jobs (history.ts).
 import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
-import { isoInstant, memoryItemStore } from "../schedule/store.ts";
+import { isoInstant } from "../db/sql.ts";
 import type { SavedStanding } from "./checks/schema.ts";
 import type { Routine, RoutineRun, StoredRoutine } from "./schema.ts";
 
@@ -130,19 +130,41 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 export function memoryRoutines(): RoutineTable {
   const routines = new Map<string, StoredRoutine>();
   const standings = new Map<string, SavedStanding>();
-  const { listMatching, ...crud } = memoryItemStore<
-    StoredRoutine,
-    StoredRoutine,
-    RoutineStateChange | RoutineSettings
-  >(routines, {
-    normalize: copyRoutine,
-    hydrate: copyRoutine,
-    onRemove: (id) => standings.delete(id),
-  });
+  const change = async (
+    id: string,
+    to: RoutineStateChange | RoutineSettings,
+    prev: string,
+  ): Promise<boolean> => {
+    const existing = routines.get(id);
+    const unchanged = existing?.updatedAt === isoInstant(prev);
+    if (existing !== undefined && unchanged) {
+      routines.set(id, copyRoutine({ ...existing, ...to }));
+    }
+    return Promise.resolve(unchanged);
+  };
   return {
-    ...crud,
-    list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
-    setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
+    create: async (routine) => {
+      routines.set(routine.id, copyRoutine(routine));
+      return Promise.resolve();
+    },
+    get: async (id) => {
+      const found = routines.get(id);
+      return Promise.resolve(found && copyRoutine(found));
+    },
+    list: async (filter) =>
+      Promise.resolve(
+        [...routines.values()]
+          .filter((each) => matchesFilter(each, filter))
+          .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+          .map(copyRoutine),
+      ),
+    setSettings: change,
+    setState: change,
+    remove: async (id) => {
+      routines.delete(id);
+      standings.delete(id);
+      return Promise.resolve();
+    },
     standing: async (id) => Promise.resolve(standings.get(id)),
     setStanding: async (id, standing) => {
       if (routines.has(id)) {

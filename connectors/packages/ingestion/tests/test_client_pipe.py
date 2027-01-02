@@ -1,9 +1,12 @@
+import stat
 from pathlib import Path
 from typing import cast
 
 import pytest
 from analytics_client_config.pipe_repository import PipeFileError
 from dulwich import porcelain
+from dulwich.objects import S_IFGITLINK, Commit, ObjectID, Tree
+from dulwich.repo import Repo
 
 from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.repository import read_pipe_file
@@ -32,6 +35,10 @@ def test_a_pipe_keeps_its_secret_as_a_reference_until_filled() -> None:
         (("{setting: api_token}", "pasted-token"), "never a literal secret"),
         (("https://api.example.com/v1/", "https://evil.example.net/"), "one of hosts"),
         (("https://api.example.com/v1/", "http://api.example.com/v1/"), "https"),
+        (("https://api.example.com/", "https://api.example.com:x/"), "https address"),
+        (("https://api.example.com/", "https://[api/"), "https address"),
+        (("path: tickets", "path: tickets, json: &a [*a]"), "nests too deeply"),
+        (("path: tickets", f"path: {'[' * 3000}{']' * 3000}"), "nests too deeply"),
         (
             ("path: tickets", "path: https://evil.example.net/x"),
             "may not hold an address",
@@ -144,3 +151,19 @@ def test_a_linked_pipe_file_is_refused(tmp_path: Path) -> None:
     )
     with pytest.raises(PipeFileError, match="plain file"):
         _ = read_pipe_file({"ANALYTICS_CLIENT_REPO": str(repo)}, "HEAD", "helpdesk")
+
+
+def test_a_submodule_in_place_of_a_pipe_is_refused(tmp_path: Path) -> None:
+    repo = client_repo(tmp_path)
+    head = commit(repo, {"README.md": "ours"})
+    with Repo(str(repo)) as opened:
+        pipes, root = Tree(), Tree()
+        pipes.add(b"helpdesk.yaml", S_IFGITLINK, ObjectID(b"1" * 40))
+        root.add(b"pipes", stat.S_IFDIR, pipes.id)
+        found = Commit.from_string(opened[head.encode()].as_raw_string())
+        found.tree = root.id
+        for each in (pipes, root, found):
+            opened.object_store.add_object(each)
+    env = {"ANALYTICS_CLIENT_REPO": str(repo)}
+    with pytest.raises(PipeFileError, match="plain file"):
+        _ = read_pipe_file(env, found.id.decode(), "helpdesk")

@@ -196,7 +196,7 @@ export function unexplained(datasets: Datasets, name: string): string[] {
     : [name];
 }
 
-/** Whether a dataset's dates come from a date input: its own dateRange, or one it reads through. */
+/** Whether a date range limits a dataset, from an input or fixed: its own, or one it reads through. */
 export function readsDateRange(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
     if (!isDerived(dataset) && dataset.timeDimension?.dateRange !== undefined) {
@@ -476,19 +476,68 @@ function isCommentOrSpace(raw: string): boolean {
   return raw.trim() === "" || raw.startsWith("--") || raw.startsWith("/*");
 }
 
+/**
+ * The names one SELECT gives its tables: true for a renamed dataset under its own name, false for
+ * an alias or a WITH query that only has the same name. A query inside another sees the outer names.
+ */
+interface SqlScope {
+  readonly renames: Map<string, boolean>;
+  readonly outer?: SqlScope | undefined;
+}
+
 /** What is between one pair of parentheses, or outside them all. */
 interface SqlLevel {
+  scope: SqlScope;
+  /** The WITH queries read so far, which hide a dataset of the same name from what comes after. */
+  readonly withQueries: Set<string>;
+  /** The WITH query being read. Its own SQL still sees the dataset. */
+  withQuery?: string | undefined;
+  /** Whether it is between a WITH and its SELECT, where a comma comes before another WITH query. */
+  inWith?: boolean;
   /** Whether it is in the tables of a FROM, where a comma comes before another table. */
   inTables: boolean;
-  /** Whether it is a query, by its first word. The FROM in extract(year FROM day) names no table. */
+  /** Whether it is a query, by its first word or a SELECT. The FROM in extract(year FROM day) names no table. */
   isQuery?: boolean;
 }
 
 interface SqlRewriteState {
   expectTable: boolean;
+  /** Whether the last piece named a table, so that a name right after it is its alias. */
+  afterTable: boolean;
   prevToken: string;
   /** The levels the piece is in, outermost first. */
   readonly levels: SqlLevel[];
+}
+
+const newScope = (outer?: SqlScope): SqlScope => ({ renames: new Map(), outer });
+
+const newLevel = (): SqlLevel => ({
+  inTables: false,
+  scope: newScope(),
+  withQueries: new Set(),
+});
+
+/** Adds the WITH query being read to those that hide a dataset, once its SQL has closed. */
+function endWithQuery(lower: string, state: SqlRewriteState, level: SqlLevel): void {
+  // The parenthesis before AS closes the WITH query's columns. Any other closes its SQL.
+  if (level.withQuery !== undefined && state.prevToken === ")" && lower !== "as") {
+    level.withQueries.add(level.withQuery);
+    level.withQuery = undefined;
+  }
+}
+
+/** Notes where the piece starts a query, another SELECT of it, or the part after a WITH query. */
+function readLevel(lower: string, state: SqlRewriteState, level: SqlLevel): void {
+  // A SELECT makes it one wherever it is, as after (SELECT ...) UNION ALL.
+  const isQuery = lower === "select" || (level.isQuery ?? /^(?:with|from)$/u.test(lower));
+  if ((isQuery && level.isQuery !== true) || /^(?:union|intersect|except)$/u.test(lower)) {
+    level.scope = newScope(state.levels.at(-2)?.scope);
+  }
+  level.isQuery = isQuery;
+  if (/^(?:with|select|from)$/u.test(lower)) {
+    level.inWith = lower === "with";
+  }
+  endWithQuery(lower, state, level);
 }
 
 /** Reads a word that could be a keyword. True when it is one that says where tables are. */
@@ -512,10 +561,10 @@ function readKeyword(lower: string, state: SqlRewriteState, level: SqlLevel): bo
 }
 
 /** Reads a character between names, such as a parenthesis or a comma. */
-function readMark(raw: string, state: SqlRewriteState): void {
+function readMark(raw: string, state: SqlRewriteState, { scope }: SqlLevel): void {
   if (raw === "(") {
     // FROM (a JOIN b) holds tables. Any other parenthesis may hold a query of its own.
-    state.levels.push({ inTables: state.expectTable });
+    state.levels.push({ inTables: state.expectTable, scope, withQueries: new Set() });
     return;
   }
   if (raw === ")" && state.levels.length > 1) {
@@ -524,20 +573,64 @@ function readMark(raw: string, state: SqlRewriteState): void {
   state.expectTable = raw === "," && state.levels.at(-1)?.inTables === true;
 }
 
-/** Reads a name, and renames it where it is a table, or comes before a table's column. */
+/** A name before a table's column. What it stands for can come later, in its SELECT's tables. */
+interface Qualifier {
+  readonly raw: string;
+  readonly lower: string;
+  readonly scope: SqlScope;
+}
+
+function renameQualifier(
+  { raw, lower, scope }: Qualifier,
+  datasetRenames: ReadonlyMap<string, string>,
+): string {
+  let at: SqlScope | undefined = scope;
+  while (at !== undefined && !at.renames.has(lower)) {
+    at = at.outer;
+  }
+  return at?.renames.get(lower) === false ? raw : renameTableToken(raw, lower, datasetRenames);
+}
+
+/** Reads a name that is neither a table nor before a column: a WITH query's, an alias, or a column. */
+function readOtherName(lower: string, state: SqlRewriteState, level: SqlLevel): void {
+  const { prevToken, afterTable } = state;
+  if (level.inWith === true && /^(?:with|recursive|,)$/u.test(prevToken)) {
+    level.withQuery = lower;
+    if (prevToken === "recursive") {
+      level.withQueries.add(lower);
+    }
+  } else if (level.inTables && (afterTable || prevToken === "as" || prevToken === ")")) {
+    level.scope.renames.set(lower, false);
+  }
+}
+
+/** Reads a name, and renames it where it is a dataset, or comes before a dataset's column. */
 function renameName(
   raw: string,
   lower: string,
   place: {
     readonly state: SqlRewriteState;
+    readonly level: SqlLevel;
     readonly qualifies: boolean;
     readonly datasetRenames: ReadonlyMap<string, string>;
   },
-): string {
-  const { state, qualifies, datasetRenames } = place;
-  const isTable = state.expectTable || (qualifies && state.prevToken !== ".");
+): string | Qualifier {
+  const { state, level, qualifies, datasetRenames } = place;
+  const { renames } = level.scope;
+  const isTable = state.expectTable;
   state.expectTable = false;
-  return isTable ? renameTableToken(raw, lower, datasetRenames) : raw;
+  if (isTable) {
+    state.afterTable = true;
+    const isDataset = !state.levels.some(({ withQueries }) => withQueries.has(lower));
+    renames.set(lower, renames.get(lower) ?? isDataset);
+    return isDataset ? renameTableToken(raw, lower, datasetRenames) : raw;
+  }
+  if (qualifies && state.prevToken !== ".") {
+    return { raw, lower, scope: level.scope };
+  }
+  readOtherName(lower, state, level);
+  state.afterTable = false;
+  return raw;
 }
 
 function rewriteSqlPiece(
@@ -546,25 +639,25 @@ function rewriteSqlPiece(
   state: SqlRewriteState,
   inputRenames: ReadonlyMap<string, string>,
   datasetRenames: ReadonlyMap<string, string>,
-): { readonly text: string; readonly end: number } {
+): { readonly text: string | Qualifier; readonly end: number } {
   const { end, parameter, name } = pieceAt(sql, at);
   const raw = sql.slice(at, end);
   if (isCommentOrSpace(raw)) {
     return { text: raw, end };
   }
-  let text = raw;
-  const level = state.levels.at(-1) ?? { inTables: false };
-  level.isQuery ??= /^(?:with|select|from)$/iu.test(raw);
+  let text: string | Qualifier = raw;
+  const level = state.levels.at(-1) ?? newLevel();
+  readLevel(raw.toLowerCase(), state, level);
   if (parameter !== undefined) {
     const next = inputRenames.get(parameter.toLowerCase());
     text = next === undefined ? raw : `$${next}`;
     state.expectTable = false;
   } else if (name === undefined) {
-    readMark(raw, state);
+    readMark(raw, state, level);
   } else {
     const lower = name.toLowerCase();
     if (raw.startsWith('"') || !readKeyword(lower, state, level)) {
-      text = renameName(raw, lower, { state, qualifies: sql[end] === ".", datasetRenames });
+      text = renameName(raw, lower, { state, level, qualifies: sql[end] === ".", datasetRenames });
     }
   }
   state.prevToken = raw.toLowerCase();
@@ -583,11 +676,12 @@ export function rewriteDerivedSql(
   if (inputRenames.size === 0 && datasetRenames.size === 0) {
     return sql;
   }
-  const out: string[] = [];
+  const out: (string | Qualifier)[] = [];
   const state: SqlRewriteState = {
     expectTable: false,
+    afterTable: false,
     prevToken: "",
-    levels: [{ inTables: false }],
+    levels: [newLevel()],
   };
   let at = 0;
   while (at < sql.length) {
@@ -595,5 +689,7 @@ export function rewriteDerivedSql(
     out.push(step.text);
     at = step.end;
   }
-  return out.join("");
+  return out
+    .map((text) => (typeof text === "string" ? text : renameQualifier(text, datasetRenames)))
+    .join("");
 }

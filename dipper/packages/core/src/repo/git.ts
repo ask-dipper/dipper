@@ -138,7 +138,11 @@ export async function withCleanIndex(
   }
   try {
     // Open the index only after taking the lock: another process may have replaced it.
-    await copyFile(index, lock);
+    // A new repo has none until its first add or commit, which git reads as an empty one.
+    const held = await copyFile(index, lock).then(() => true, ifMissing(false));
+    if (!held) {
+      await git(repoDir, ["read-tree", "--empty"], { GIT_INDEX_FILE: lock });
+    }
     const status = ["--no-optional-locks", "status", "--porcelain", "--", ...files];
     if (await git(repoDir, status, { GIT_INDEX_FILE: lock })) {
       throw new CommandError(
@@ -210,6 +214,19 @@ async function commitOnce(
     ],
     env,
   );
+}
+
+/** The files the last commit doesn't hold, such as an app's that was copied in by hand. */
+export async function neverCommitted(
+  repoDir: string,
+  files: readonly string[],
+): Promise<readonly string[]> {
+  if (files.length === 0 || !(await hasCommits(repoDir))) {
+    return files;
+  }
+  const args = ["ls-tree", "-z", "--name-only", "HEAD", "--", ...files];
+  const committed = new Set((await git(repoDir, args)).split("\0"));
+  return files.filter((file) => !committed.has(file));
 }
 
 /** Whether git failed because another git process holds the index, as it does while it works. */

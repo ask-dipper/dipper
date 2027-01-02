@@ -24,6 +24,42 @@ first whether an upgrade needs any step.
 - `dbt_check_drop` no longer reads the client's project, so deleting a draft's
   scratch build takes seconds and a check queued behind it starts sooner.
   Upgrade step: none.
+- Google Search Console reads every page of each report. When one report held
+  more than 25,000 rows in a load, `query_daily` or `page_daily` could lose rows
+  without an error. Upgrade step: if a site has days that large, reload them.
+- Shopify loads round a tax rate or discount percentage with more than nine
+  decimals instead of failing, and wait as long as Shopify asks when it gives the
+  wait in decimals. A variant or company contact deleted during a read no longer
+  takes its product or customer out of the load, and a refund deleted during a
+  read no longer fails it. The connection check says when Shopify didn't answer,
+  instead of blaming the key. Upgrade step: none.
+- `klaviyo.flow_daily` fails when a statistic lacks a figure for each day, or when
+  Klaviyo names no account time zone. It put nulls over saved figures, or read UTC
+  days. Audience reads remember a long wait Klaviyo asks for. Upgrade step: none.
+- Meta Ads takes the access token out of the next-page links Meta sends, so no
+  requested URL, error or debug log holds it. Upgrade step: none.
+- Northbeam exports keep a line break inside a name, and files with Windows line
+  ends load. Upgrade step: none.
+- An Okendo review approved or rejected during a load is loaded once, where it
+  could be missed or loaded twice. Upgrade step: none.
+- An Extensiv time that can't be converted to UTC fails naming its table and
+  field. Upgrade step: none.
+- A client pipe's request is refused when it hides a change in the address, a
+  repeated form field, a padded method override or a body in parts. Upgrade step:
+  a pipe that sends a multipart body must send its request another way.
+- A client pipe's table read by its path through a table that loads by day, such
+  as `orders/{resources.orders.id}/notes`, loads by day and merges too. Upgrade
+  step: give such a table a `primary_key`, and remove `write_disposition: replace`.
+- A malformed client pipe file, such as one with a bad port, fails only its own
+  load, where it could stop every load. Upgrade step: none.
+- `raw_look` and `source_check` report a NaN or infinite number as text, so their
+  rows are valid JSON. Upgrade step: none.
+- In `client.yaml`, a block that merges another with `<<` can override its
+  settings. A file that isn't UTF-8, or a tag its text doesn't fit, is an error
+  that names the file. Upgrade step: none.
+- On Linux, every `scripts/platform` command gives Dagster the group that owns
+  Docker's socket, so runs start without `DOCKER_SOCKET_GID`, and `local browse`
+  deletes its private copies of the databases. Upgrade step: none.
 
 ## 13.0.0
 

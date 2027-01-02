@@ -120,6 +120,17 @@ esac
 # Refuse unsafe files before a command can read or update them, even at cutover.
 python3 scripts/platform_env.py "$target" "$env_file"
 
+# The group that owns Docker's socket on Linux. The control plane joins it to
+# start runs; Docker on macOS needs none. The shell or the env file may name one.
+docker_socket_group() {
+    if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then
+        DOCKER_SOCKET_GID=$(stat -L -c '%g' /var/run/docker.sock 2>/dev/null) || return 0
+        export DOCKER_SOCKET_GID
+    fi
+}
+grep -Eq '^[[:space:]]*(export[[:space:]]+)?DOCKER_SOCKET_GID=.' "$env_file" ||
+    docker_socket_group
+
 # Checks run at low priority, so a machine's real work goes first: check
 # containers take the lowest CPU share (deploy/compose/compose.yaml), and
 # HEAVY_CHECKS_CPUS caps their CPUs. HEAVY_CHECKS_FULL_SPEED=1 runs them, and

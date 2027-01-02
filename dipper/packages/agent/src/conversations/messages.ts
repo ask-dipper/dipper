@@ -2,7 +2,7 @@
 // with the conversation's documents before the AI model sees it.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
-import type { Conversation } from "@earendil-works/pi-durable";
+import type { Conversation, SubmissionRecord } from "@earendil-works/pi-durable";
 import { escapeClosingTag, personKey } from "@dipper/core";
 import { ownConversation, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
@@ -27,12 +27,15 @@ import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-export async function alreadySent(conversation: Conversation, requestId: string): Promise<boolean> {
-  const earlier = await conversation.commit(
+/** What was submitted to the conversation with this request ID, or undefined when nothing was. */
+export async function submissionOf(
+  conversation: Conversation,
+  requestId: string,
+): Promise<SubmissionRecord | undefined> {
+  return conversation.commit(
     async (tx) => tx.submissionByRequest(conversation.id, requestId),
     context,
   );
-  return Boolean(earlier);
 }
 
 /** The page context as the AI model reads it. */
@@ -234,10 +237,7 @@ export async function withdrawMessage(
   requestId: string,
 ): Promise<WithdrawOutcome> {
   const conversation = await ownConversation(store, email, id);
-  const sent = await conversation.commit(
-    async (tx) => tx.submissionByRequest(conversation.id, requestId),
-    context,
-  );
+  const sent = await submissionOf(conversation, requestId);
   if (sent === undefined) {
     return "missing";
   }

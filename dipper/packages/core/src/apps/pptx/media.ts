@@ -1,24 +1,21 @@
 // Image and SVG logo embedding for native PowerPoint (.pptx) export.
 import type { ImageElement, SlideImage } from "@dipper/contracts";
-import { EMU_PER_PX, NS_OD, xmlEscape, type PptxPalette } from "./scaffold.ts";
+import { imageSize, type Size } from "./image-size.ts";
+import { NS_OD, xfrmXml, xmlEscape, type PptxPalette } from "./scaffold.ts";
 import type { ZipEntry } from "./zip.ts";
 
-// Valid 1x1 transparent PNG used as the raster fallback alongside Office 2019+ svgBlip.
-const TRANSPARENT_PNG_B64 =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+/** One clear pixel, for a program that can't draw the SVG beside it. */
+const CLEAR_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
 
-function decodeBase64(b64: string): Uint8Array {
-  const clean = b64.replace(/\s+/g, "");
-  if (typeof atob === "function") {
-    const bin = atob(clean);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) {
-      out[i] = bin.charCodeAt(i);
-    }
-    return out;
-  }
-  return new Uint8Array(Buffer.from(clean, "base64"));
-}
+/**
+ * An SVG written out in its address, decoded. One may hold a percent sign of its own, such as
+ * width="100%", and letters outside ASCII as they are, so only what is encoded changes.
+ */
+const decodeSvg = (text: string): string =>
+  text.replaceAll(/(?:%[\da-f]{2})+/gi, (bytes) =>
+    Buffer.from(bytes.replaceAll("%", ""), "hex").toString("utf8"),
+  );
 
 interface DecodedImage {
   readonly ext: "png" | "jpg" | "svg";
@@ -26,28 +23,23 @@ interface DecodedImage {
 }
 
 function decodeDataUrl(dataUrl: string, inkHex: string): DecodedImage | undefined {
-  const match = /^data:image\/(png|jpeg|jpg|svg\+xml)(;base64|;utf8)?,(.*)$/is.exec(dataUrl);
+  const match = /^data:image\/(png|jpe?g|svg\+xml)((?:;[^;,]*)*),(.*)$/is.exec(dataUrl);
   if (match === null) {
     return undefined;
   }
-  const mime = (match[1] ?? "").toLowerCase();
-  const encoding = (match[2] ?? "").toLowerCase();
-  const payload = match[3] ?? "";
-  if (mime === "svg+xml") {
-    const rawSvg =
-      encoding === ";base64"
-        ? new TextDecoder().decode(decodeBase64(payload))
-        : decodeURIComponent(payload);
-    const themed = rawSvg.replaceAll("currentColor", `#${inkHex}`);
+  const [, mime = "", settings = "", payload = ""] = match;
+  const base64 = settings.toLowerCase().endsWith(";base64");
+  if (mime.toLowerCase() === "svg+xml") {
+    const svg = base64 ? Buffer.from(payload, "base64").toString("utf8") : decodeSvg(payload);
+    const themed = svg.replaceAll("currentColor", `#${inkHex}`);
     return { ext: "svg", bytes: new TextEncoder().encode(themed) };
   }
-  if (encoding !== ";base64") {
-    return undefined;
-  }
-  return {
-    ext: mime === "png" ? "png" : "jpg",
-    bytes: decodeBase64(payload),
-  };
+  return base64
+    ? {
+        ext: mime.toLowerCase() === "png" ? "png" : "jpg",
+        bytes: new Uint8Array(Buffer.from(payload, "base64")),
+      }
+    : undefined;
 }
 
 export interface EmbeddedImageResult {
@@ -58,19 +50,46 @@ export interface EmbeddedImageResult {
   readonly nextRelId: number;
 }
 
-function pictureXml(shapeId: number, el: ImageElement, rasterRid: string, svgRid?: string): string {
-  const x = Math.round(el.at.x * EMU_PER_PX);
-  const y = Math.round(el.at.y * EMU_PER_PX);
-  const cx = Math.round(el.at.w * EMU_PER_PX);
-  const cy = Math.round(el.at.h * EMU_PER_PX);
+/**
+ * Where a picture goes in its box, and what is cropped from it, so it keeps its shape: whole in the
+ * box's middle, or filling the box. One of no known size is stretched over the box.
+ */
+function placed(
+  { at, fit = "contain" }: Pick<ImageElement, "at" | "fit">,
+  size: Size | undefined,
+): { readonly at: Omit<ImageElement["at"], "z">; readonly crop: string } {
+  if (size === undefined) {
+    return { at, crop: "" };
+  }
+  const [across, down] = [at.w / size.width, at.h / size.height];
+  const scale = fit === "cover" ? Math.max(across, down) : Math.min(across, down);
+  const [w, h] = [size.width * scale, size.height * scale];
+  if (fit === "contain") {
+    return { at: { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h }, crop: "" };
+  }
+  // Each side loses half of what doesn't fit, in thousandths of a percent of the whole picture.
+  const cut = (whole: number, shown: number): string =>
+    String(Math.round(((whole - shown) / 2 / whole) * 100_000));
+  const [x, y] = [cut(w, at.w), cut(h, at.h)];
+  return { at, crop: `<a:srcRect l="${x}" t="${y}" r="${x}" b="${y}"/>` };
+}
+
+function pictureXml(
+  shapeId: number,
+  el: ImageElement,
+  { ext, bytes }: DecodedImage,
+  rasterRid: string,
+  svgRid?: string,
+): string {
+  const { at, crop } = placed(el, imageSize(ext, bytes));
   const extLst =
     svgRid === undefined
       ? ""
       : `<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="${svgRid}"/></a:ext></a:extLst>`;
   return [
     `<p:pic><p:nvPicPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}" descr="${xmlEscape(el.alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`,
-    `<p:blipFill><a:blip r:embed="${rasterRid}">${extLst}</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`,
-    `<p:spPr><a:xfrm><a:off x="${String(x)}" y="${String(y)}"/><a:ext cx="${String(cx)}" cy="${String(cy)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
+    `<p:blipFill><a:blip r:embed="${rasterRid}">${extLst}</a:blip>${crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>`,
+    `<p:spPr>${xfrmXml("a", at)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
   ].join("");
 }
 
@@ -99,13 +118,13 @@ export function buildEmbeddedImage(
     const pngRid = `rId${String(relId)}`;
     const svgRid = `rId${String(relId + 1)}`;
     return {
-      shapeXml: pictureXml(shapeId, el, pngRid, svgRid),
+      shapeXml: pictureXml(shapeId, el, decoded, pngRid, svgRid),
       rels: [
         `<Relationship Id="${pngRid}" Type="${NS_OD}/image" Target="../media/${pngName}"/>`,
         `<Relationship Id="${svgRid}" Type="${NS_OD}/image" Target="../media/${svgName}"/>`,
       ],
       entries: [
-        { path: `ppt/media/${pngName}`, data: decodeBase64(TRANSPARENT_PNG_B64) },
+        { path: `ppt/media/${pngName}`, data: new Uint8Array(Buffer.from(CLEAR_PNG, "base64")) },
         { path: `ppt/media/${svgName}`, data: decoded.bytes },
       ],
       exts: ["png", "svg"],
@@ -116,7 +135,7 @@ export function buildEmbeddedImage(
   const fileName = `image${String(mediaCounter.count)}.${decoded.ext}`;
   const rid = `rId${String(relId)}`;
   return {
-    shapeXml: pictureXml(shapeId, el, rid),
+    shapeXml: pictureXml(shapeId, el, decoded, rid),
     rels: [`<Relationship Id="${rid}" Type="${NS_OD}/image" Target="../media/${fileName}"/>`],
     entries: [{ path: `ppt/media/${fileName}`, data: decoded.bytes }],
     exts: [decoded.ext],

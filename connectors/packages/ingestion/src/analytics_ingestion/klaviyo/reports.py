@@ -28,6 +28,7 @@ from analytics_ingestion.kit.windowed import local_days
 from analytics_ingestion.klaviyo.api import (
     Settings,
     Table,
+    account_zone,
     documents,
     records,
     resource_object,
@@ -128,15 +129,18 @@ def _report(
         yield resource_object(resource_object(document.get("data")).get("attributes"))
 
 
-def _statistics(values: Mapping[str, object], index: int | None) -> dict[str, object]:
-    row: dict[str, object] = {}
+def _series(values: Mapping[str, object], days: int) -> list[dict[str, object]]:
+    """Each day's statistics. One Klaviyo leaves out is null on every day; one
+    with a figure missing fails, since a merge would put null over a saved one."""
+    found: list[dict[str, object]] = [{} for _ in range(days)]
     for name, _ in STATISTICS:
         value = values.get(name)
-        if index is not None:
-            series = cast(list[object], value) if isinstance(value, list) else []
-            value = series[index] if index < len(series) else None
-        row[name] = value
-    return row
+        series = [None] * days if value is None else value
+        if not isinstance(series, list) or len(cast(list[object], series)) != days:
+            raise ValueError(f"Klaviyo flow series {name} does not match its days")
+        for row, figure in zip(found, cast(list[object], series), strict=True):
+            row[name] = figure
+    return found
 
 
 def _results(page: object) -> list[dict[str, object]]:
@@ -157,11 +161,12 @@ def campaign_values(client: RESTClient, metric: str) -> Iterator[dict[str, objec
     for page in _report(client, "campaign-values-reports", attributes):
         for result in _results(page):
             groupings = resource_object(result.get("groupings"))
+            statistics = resource_object(result.get("statistics"))
             yield {
                 "campaign_id": groupings.get("campaign_id"),
                 "campaign_message_id": groupings.get("campaign_message_id"),
                 "send_channel": groupings.get("send_channel"),
-                **_statistics(resource_object(result.get("statistics")), None),
+                **{name: statistics.get(name) for name, _ in STATISTICS},
             }
 
 
@@ -170,12 +175,7 @@ def account_days(
 ) -> tuple[date, date]:
     """The account's calendar days that ``[start, end)`` touches, both
     included, in the time zone ``/accounts`` names."""
-    zone = "UTC"
-    for document in documents(client, "accounts", {"fields[account]": "timezone"}):
-        for item in records(document):
-            found = resource_object(resource_object(item).get("attributes"))
-            zone = str(found.get("timezone") or zone)
-    return local_days(start, end, zone)
+    return local_days(start, end, account_zone(client))
 
 
 FLOW_GROUPS = (
@@ -220,10 +220,11 @@ def flow_daily(
             for result in _results(page):
                 groupings = resource_object(result.get("groupings"))
                 values = resource_object(result.get("statistics"))
-                for index, moment in enumerate(moments):
+                series = _series(values, len(moments))
+                for moment, statistics in zip(moments, series, strict=True):
                     yield {
                         **{name: groupings.get(name) for name in FLOW_GROUPS},
                         "day": date.fromisoformat(moment[:10]),
-                        **_statistics(values, index),
+                        **statistics,
                     }
         chunk_start = chunk_end + timedelta(days=1)

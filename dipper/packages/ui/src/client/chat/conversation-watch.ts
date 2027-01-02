@@ -60,7 +60,7 @@ function showFirst(first: Promise<Detail> | undefined, show: (detail: Detail) =>
 
 interface HistoryLoader {
   /** Reads the history again. */
-  readonly load: (onRefused?: () => void) => void;
+  readonly load: () => void;
   /** Reads it as the stream opens, still showing the first read if that comes sooner. */
   readonly loadOnOpen: () => void;
   readonly cancel: () => void;
@@ -77,7 +77,7 @@ function createHistoryLoader(
     dispatch({ type: "loaded", conversation, detail });
   };
   const dropFirst = showFirst(first, show);
-  const loadOnOpen = (onRefused?: () => void): void => {
+  const loadOnOpen = (): void => {
     if (!isLive()) {
       return;
     }
@@ -100,21 +100,21 @@ function createHistoryLoader(
       },
       (error: unknown) => {
         finish(() => {
-          if (hasCode(error, "forbidden")) {
-            onRefused?.();
-          }
+          const message = errorMessage(error);
           if (isLost(error)) {
             onLost();
+            dispatch({ type: "failed", conversation, message });
+          } else {
+            dispatch({ type: "failed", conversation, message, operation: "read" });
           }
-          dispatch({ type: "failed", conversation, message: errorMessage(error) });
         });
       },
     );
   };
   return {
-    load: (onRefused) => {
+    load: () => {
       dropFirst();
-      loadOnOpen(onRefused);
+      loadOnOpen();
     },
     loadOnOpen,
     cancel: () => {
@@ -139,7 +139,12 @@ export function watchConversation(
   // A new watch's first "idle" may come before the message just sent starts its run.
   let trustsIdle = kept;
   let opened = false;
-  const history = createHistoryLoader(conversation, api, callbacks, () => live);
+  const onLost = (): void => {
+    // Nothing more comes of it, so a dropped stream isn't asked for again.
+    stream.stop();
+    callbacks.onLost();
+  };
+  const history = createHistoryLoader(conversation, api, { ...callbacks, onLost }, () => live);
   const stream = watchWithRetry((watcher) => api.watch(conversation, watcher), {
     onOpen: () => {
       if (!live) {
@@ -153,9 +158,7 @@ export function watchConversation(
     },
     onDrop: () => {
       callbacks.dispatch({ type: "connection", connected: false });
-      history.load(() => {
-        stream.stop();
-      });
+      history.load();
     },
     onEvent: (event) => {
       if (!live || (event.type === "idle" && !trustsIdle)) {
@@ -178,9 +181,7 @@ export function watchConversation(
   });
   return {
     id: conversation,
-    load: () => {
-      history.load();
-    },
+    load: history.load,
     reconnect: stream.reconnect,
     stop: () => {
       live = false;

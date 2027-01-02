@@ -1,0 +1,4 @@
+- `web.read` gives up within seconds on a page built to be slow to read, which could hold up the whole server for minutes before. Upgrade step: none.
+- A saved function's result of several megabytes is read in a fraction of a second, where one of 32 MB could hold up the server for several seconds. Upgrade step: none.
+- A saved function keeps the first and last periods of dates written with a time, such as `2026-08-01T00:00:00.000` to `2026-10-31T23:59:59.999`. They were left out as unfinished. Upgrade step: none.
+- A connection refuses a path that climbs out of its address through an encoded slash, such as `..%2Fadmin`. Upgrade step: none.

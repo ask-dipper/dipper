@@ -1,5 +1,5 @@
 import { expect, it, vi } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApiError } from "../../api.ts";
 import { AlertForm } from "./form.tsx";
 
@@ -158,4 +158,21 @@ it("says why it can't read a threshold, once the person moves on", () => {
   expect(screen.queryByText(/isn’t a percentage/u)).toBeNull();
   press("Preview");
   expect(previewed.mock.calls[0]?.[0]).toMatchObject({ threshold: 1000 });
+});
+
+it("drops a preview of a condition the person has since changed", async () => {
+  const check = { triggered: true, columns: [], row: { triggered: true, value: 60 } };
+  const answer = Promise.withResolvers<typeof check>();
+  const api = { previewCheck: async () => answer.promise, createAlert: vi.fn() };
+  render(
+    <AlertForm api={api} start={start} app="reach" dataset="sales" onClose={() => undefined} />,
+  );
+  type("50");
+  press("Preview");
+  type("500");
+  answer.resolve(check);
+  await waitFor(() => {
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Preview" }).disabled).toBe(false);
+  });
+  expect(screen.queryByText(/^This would send now/u)).toBeNull();
 });

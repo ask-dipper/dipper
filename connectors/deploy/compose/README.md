@@ -145,7 +145,7 @@ in the order packages finish.
 Focused checks still run only the selected package. On a developer machine
 `check` and `verify` wait in a queue (`scripts/queue.sh`), so one runs at a time
 across every checkout and Dipper's checks, and a queued command stops after 30
-minutes. The two test packages share Docker's CPUs: on four or fewer, each runs
+minutes, or is killed a minute later. The two test packages share Docker's CPUs: on four or fewer, each runs
 two workers. One file's tests stay on one worker, so shared dbt builds and
 parsed manifests are reused.
 
@@ -252,9 +252,9 @@ On macOS, Docker's credential helper must be on the shell path. If pulls fail
 with `docker-credential-desktop` missing, add Docker Desktop's
 `/Applications/Docker.app/Contents/Resources/bin` to the path.
 
-On Linux, set `DOCKER_SOCKET_GID` to the group that owns `/var/run/docker.sock`
-(use `stat -c '%g' /var/run/docker.sock`). The control-plane containers use this
-supplementary group to launch runs as non-root users.
+On Linux, `scripts/platform` sets `DOCKER_SOCKET_GID` to the group that owns
+`/var/run/docker.sock`, unless the shell or the env file sets it. The control-plane
+containers use this supplementary group to launch runs as non-root users.
 
 ### Build and check release images
 
@@ -407,8 +407,7 @@ Package tests run offline (`pytest-socket`), in the `America/New_York` time
 zone, and treat warnings as errors.
 The command runs lint, configuration validation (the `ci` target, and the
 `development` target with fixture values), package checks, the Dagster
-instances' admission tests, startup, and smoke tests. It detects the Linux Docker socket group unless already set, prints
-service logs, and removes services on exit while preserving the failing exit
+instances' admission tests, startup, and smoke tests. It prints service logs, and removes services on exit while preserving the failing exit
 status. Cleanup also removes the project's Dagster run containers. The `ci`
 Compose services publish no ports and use the `analytics-ci` project by default,
 which retains its named volumes. Set `ANALYTICS_PROJECT` to a distinct name for
@@ -431,7 +430,7 @@ Changes confined to recognized
 documentation paths check local Markdown link targets and tracked symlinks without
 building images or starting services. The allowlist covers Markdown under `docs/`,
 canonical agent instructions, package/deployment READMEs and instruction guides,
-and the root README and engineering standards. Unknown paths, empty diffs, and
+and the root README, contributing guide and engineering standards. Unknown paths, empty diffs, and
 unavailable Git history run the full platform checks. Mixed changes select the
 union of lanes described above. Both sides
 of renames participate in routing.
@@ -498,7 +497,7 @@ A deployment reads settings from three places:
 | `ANALYTICS_PROJECT` | `analytics-<checkout folder>`; `analytics-ci` for `ci`; `analytics-<checkout folder>-development` for `development` | Compose project, volume and network name |
 
 `scripts/platform` sets `ANALYTICS_ENVIRONMENT` to the target (`local`, `ci`
-or `development`). On Linux it also sets `DOCKER_SOCKET_GID`. Do not set these yourself.
+or `development`). Do not set it yourself.
 dbt's target follows from `ANALYTICS_ENVIRONMENT` and the `client.yaml`
 `warehouse` (see `packages/transformations/README.md`).
 

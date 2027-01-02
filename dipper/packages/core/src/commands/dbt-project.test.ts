@@ -146,6 +146,18 @@ test("A file that could reach past a check's scratch build is refused, with the 
     [macro("{{ env_var('SECRET') }}"), "env_var"],
     [macro("{{ dbt.drop_relation(this) }}"), "drop_relation"],
     [macro("select 1; select 2"), "no semicolon"],
+    [macro("select '--' as a; drop table x"), "no semicolon"],
+    [macro("{% if a %}--{% endif %} ; drop table x"), "no semicolon"],
+    [macro(`select '{{ "'" }}; drop table x; select '`), "no semicolon"],
+    [macro("select '{{ quote }}; drop table x; select ''"), "no semicolon"],
+    // A raw block's text opens no comment or tag, so what follows it is still SQL.
+    [macro("-- {% raw %}{#{% endraw %}\n; drop table x; -- {% raw %}#}{% endraw %}"), "raw"],
+    [
+      macro("-- {%- raw -%}{{ ' }}{%- endraw %}\n select 1 as \"'\" ; drop table x; select ''"),
+      "raw",
+    ],
+    [macro("-- {% raw %}{% endraw x {#{% endraw %}\\n; drop table x; -- #}"), "raw"],
+    [macro("-- {% raw %}{{% endraw %} ' }}\n; drop table x; select ''"), "raw"],
     [
       {
         file: "transform/macros/schema.sql",

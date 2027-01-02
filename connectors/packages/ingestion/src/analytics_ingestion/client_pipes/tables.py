@@ -89,9 +89,12 @@ def _resource(item: object, defaults: Mapping[str, object]) -> _Resource:
     if "incremental" in settings:
         raise PipeError(f"{name}: incremental belongs under endpoint")
     given = settings.get("endpoint")
-    endpoint: Mapping[str, object] = {}
-    if given is not None and not isinstance(given, str):  # A path alone is text.
-        endpoint = mapping(given, "endpoint")
+    # A path alone is text, and may name a parent as any other does.
+    endpoint = (
+        {"path": given}
+        if isinstance(given, str)
+        else mapping({} if given is None else given, "endpoint")
+    )
     for value in mapping(endpoint.get("params") or {}, "params").values():
         if _part(value, "type") == "incremental":
             raise PipeError(

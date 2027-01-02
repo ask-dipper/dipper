@@ -84,6 +84,23 @@ export function parseCron(text: string): Cron {
   };
 }
 
+/** The most days each month has, counting February's leap day. */
+const LONGEST = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * Reads a schedule somebody asks for, and gives it as it is kept. Refuses one whose day never comes
+ * too, such as February 30, which would be kept and never run.
+ */
+export function askedCron(text: string): string {
+  const { source, days, months, weekdays } = parseCron(text);
+  const first = Math.min(...(days ?? [1]));
+  if (weekdays === null && ![...months].some((month) => first <= (LONGEST[month - 1] ?? 0))) {
+    const [, , day = "", month = ""] = source.split(" ");
+    throw refused(text, `its months, ${month}, have no day ${day}.`);
+  }
+  return source;
+}
+
 /** Whether the schedule runs more than once a day. */
 export function isIntraday(cron: Cron): boolean {
   return cron.hours.size > 1;

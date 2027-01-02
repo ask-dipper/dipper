@@ -144,7 +144,7 @@ def _same(asked: object, saved: Mapping[str, JsonValue] | None) -> bool:
         cast("Mapping[str, object]", asked) if isinstance(asked, dict) else {}
     )
     return {key: str(value) for key, value in found.items() if value is not None} == {
-        key: str(value) for key, value in saved.items()
+        key: str(value) for key, value in saved.items() if value is not None
     }
 
 

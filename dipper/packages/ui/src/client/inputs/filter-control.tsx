@@ -63,8 +63,6 @@ export function useInputOptions(name: string, input: Input): Load<OptionsResult>
   useReportDrawn(inputId(name), load.state !== "loading");
   return load;
 }
-const NO_OPTIONS: OptionsResult = { options: [] };
-
 export function FilterControl(props: Props): ReactNode {
   const { name, input, value } = props;
   const coverage = useCoverage();
@@ -104,8 +102,7 @@ export function FilterControl(props: Props): ReactNode {
           close={() => {
             setOpen(false);
           }}
-          options={load.state === "loaded" ? load.value : NO_OPTIONS}
-          error={load.state === "failed" ? load.message : undefined}
+          options={load}
         />
       ) : null}
     </Popover>
@@ -114,9 +111,8 @@ export function FilterControl(props: Props): ReactNode {
 interface PanelProps extends Props {
   label: string;
   room: number | undefined;
-  options: OptionsResult;
+  options: Load<OptionsResult>;
   close: () => void;
-  error: string | undefined;
 }
 function localTargets(coverage: ReturnType<typeof useCoverage>, name: string) {
   return (
@@ -315,9 +311,9 @@ function Header({ state, input, label }: { state: State; input: Input; label: st
   );
 }
 function Body({ state, props }: { state: State; props: PanelProps }) {
-  const { input, value, label, options, error } = props;
+  const { input, value, label, options } = props;
   const { locked, current, next, change, mapping, edit } = state;
-  const problem = error ?? mapping.problem;
+  const problem = options.state === "failed" ? options.message : mapping.problem;
   return (
     <>
       {locked ? (

@@ -108,30 +108,32 @@ function includedModels(draft: StoredDbtDraft, open: ReadonlyMap<string, Carried
 }
 
 /**
- * The open drafts the draft reads, all the way down, the lowest first. Throws when one of them
- * reads the draft back.
+ * The open drafts the draft reads or includes, all the way down, the lowest first. Throws when one
+ * it reads reads it back. One it only includes may read it.
  */
 async function draftsBelow(context: Context, draft: StoredDbtDraft): Promise<CarriedDraft[]> {
   const open = await openBelow(context, draft.model);
   const below: CarriedDraft[] = [];
   const seen = new Set<string>();
-  const visit = (refs: readonly string[], path: readonly string[]): void => {
+  const visit = (refs: readonly string[], from: string, read = true): void => {
     for (const ref of refs) {
-      if (ref === draft.model) {
+      if (ref === draft.model && read) {
         throw new CommandError(
           "invalid_input",
-          `The draft of ${path.at(-1) ?? draft.model} reads ${draft.model} back, so they would read each other. Change one of them.`,
+          `The draft of ${from} reads ${draft.model} back, so they would read each other. Change one of them.`,
         );
       }
       const item = open.get(ref);
       if (item !== undefined && !seen.has(ref)) {
         seen.add(ref);
-        visit(carriedRefs(item), [...path, ref]);
+        visit(carriedRefs(item), ref, read);
         below.push(item);
       }
     }
   };
-  visit([...refsOf(draft.sql), ...includedModels(draft, open)], [draft.model]);
+  // All the draft reads is seen first, so one met only through include isn't read by it.
+  visit(refsOf(draft.sql), draft.model);
+  visit(includedModels(draft, open), draft.model, false);
   return below;
 }
 

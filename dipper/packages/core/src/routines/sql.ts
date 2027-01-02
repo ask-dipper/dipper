@@ -1,7 +1,6 @@
 // Routines in the stack's Postgres (tables/changes.ts).
 import Type from "typebox";
-import { instant, rowsOf, type Sql } from "../db/sql.ts";
-import { sqlItemStore } from "../schedule/store.ts";
+import { instant, rowsOf, storable, type Sql } from "../db/sql.ts";
 import { SavedStanding } from "./checks/schema.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
@@ -84,21 +83,20 @@ function withoutNulls({ check, task, channel, ...rest }: StoredRoutine): StoredR
 
 /** Routines in Postgres. */
 export function sqlRoutines(sql: Sql): RoutineTable {
-  const crud = sqlItemStore(sql, {
-    schema: StoredRoutine,
-    paramsOf,
-    queries: {
-      create: CREATE,
-      get: GET,
-      setState: SET_STATE,
-      remove: REMOVE,
-    },
-  });
   return {
-    ...crud,
-    get: async (id) => {
-      const routine = await crud.get(id);
-      return routine && withoutNulls(routine);
+    create: async (routine) => {
+      await sql.query(CREATE, paramsOf(routine));
+    },
+    get: async (id) =>
+      rowsOf(StoredRoutine, (await sql.query(GET, [id])).rows).map(withoutNulls)[0],
+    setState: async (id, { state, pausedReason, updatedAt }, prev) => {
+      // The reason can quote a run's error, which may be any text at all.
+      const reason = storable(pausedReason);
+      const { rows } = await sql.query(SET_STATE, [id, state, reason, updatedAt, prev]);
+      return rows.length > 0;
+    },
+    remove: async (id) => {
+      await sql.query(REMOVE, [id]);
     },
     list: async (filter) =>
       rowsOf(

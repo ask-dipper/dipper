@@ -75,6 +75,16 @@ describe("publishing a custom app with saved checks", () => {
     expect(draft).not.toContain("jo@example.com");
   });
 
+  it("shows what an interaction saw to who ran it, whatever the case of their address", async () => {
+    const problems = ["Browser error: jo@example.com has no orders"];
+    await ran(
+      [{ path: replay, status: "failed", live: true, problems }, passed(unit)],
+      "Omar@Acme.com",
+    );
+    const draft = JSON.stringify(await repo.run(owner, "draft.get", { kind: "app", name: app }));
+    expect(draft).toContain("jo@example.com");
+  });
+
   it("calls out a published check the draft removes or rewrites", async () => {
     await ran([passed(replay), passed(unit)]);
     expect(await publish()).toMatchObject({ ok: true });

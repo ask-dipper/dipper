@@ -126,6 +126,33 @@ describe("dipper login", () => {
     expect((await run(["login", host.url])).err).toContain("has no sign-in for the CLI");
   });
 
+  test("shows what a host says without letting it drive the terminal", async () => {
+    const host = await startHost({
+      "/api/auth/device/code": (_got, response) => {
+        const said = "No\u001b]52;c;ZXZpbA==\u0007 sign-in\u009b2J";
+        json(response, { error: "invalid_client", error_description: said }, 400);
+      },
+    });
+    const { run } = await laptop();
+    const login = await run(["login", host.url]);
+    expect(login.err).toContain("No]52;c;ZXZpbA== sign-in2J");
+    expect(login.err).not.toMatch(/(?!\n)\p{Cc}/u);
+  });
+
+  test("says when the host didn't end the earlier sign-in", async () => {
+    const host = await startHost({
+      ...deviceRoutes([GRANTED, GRANTED]),
+      "/api/auth/sign-out": (_got, response) => {
+        json(response, {}, 500);
+      },
+    });
+    const { run } = await laptop();
+    await run(["login", host.url]);
+    const again = await run(["login", host.url]);
+    expect(again.code).toBe(0);
+    expect(again.err).toContain(`couldn't end a sign-in at ${host.url}`);
+  });
+
   test("signing in again ends the earlier sign-in", async () => {
     const host = await startHost(deviceRoutes([GRANTED, GRANTED]));
     const { run } = await laptop();
@@ -140,6 +167,16 @@ describe("dipper login", () => {
 });
 
 describe("DIPPER_TOKEN", () => {
+  test("is refused before it is sent when it can't be a token, such as with a line break", async () => {
+    const host = await startHost({});
+    const { run } = await laptop({ DIPPER_HOST_URL: host.url, DIPPER_TOKEN: "ci-token\n" });
+    const answer = await run(["whoami"]);
+    expect(answer.code).toBe(1);
+    expect(answer.err).toContain("DIPPER_TOKEN holds a line break");
+    expect(answer.err).not.toContain("ci-token");
+    expect(host.got).toEqual([]);
+  });
+
   test("goes only to the Dipper DIPPER_HOST_URL names, never to another picked with --host", async () => {
     const mine = await startHost(deviceRoutes([GRANTED]));
     const other = await startHost(deviceRoutes([GRANTED]));
@@ -222,6 +259,21 @@ describe("hosts, status and logout", () => {
     });
     expect(host.got.at(-1)?.path).toBe("/api/auth/sign-out");
     expect((await run(["logout"])).err).toContain("You aren't signed in to a Dipper.");
+  });
+
+  test("logout takes one address, and ends nothing when given two", async () => {
+    const host = await startHost(deviceRoutes([GRANTED]));
+    const { run } = await laptop();
+    await run(["login", host.url, "--name", "one"]);
+    for (const args of [
+      ["logout", "one", "two"],
+      ["logout", "one", "--host", "two"],
+    ]) {
+      const answer = await run(args);
+      expect(answer.code).toBe(1);
+      expect(answer.err).toContain("dipper logout takes one address or name");
+    }
+    expect(host.got.map(({ path }) => path)).not.toContain("/api/auth/sign-out");
   });
 
   test("logout forgets the sign-in even when the server is gone, and says so", async () => {

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { basename, posix } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { parse, type Document } from "yaml";
+import type { Document } from "yaml";
 import { CommandError } from "../errors.ts";
 import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import { fileTexts, seedFiles, YAML } from "../marts/dbt.ts";
@@ -16,6 +16,7 @@ import { prepareSeedCsv, previewCsv, type PreparedSeed } from "./csv-preview.ts"
 import { SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
+import { yamlIn } from "./yaml-text.ts";
 
 /** The schema dbt builds a seed in, which Dipper Connectors' namespace goes before. */
 const SEED_SCHEMA = "seeds";
@@ -62,7 +63,7 @@ async function projectSeeds(repoDir: string) {
     files.filter((file) => file.endsWith(".csv")).map((file) => [basename(file, ".csv"), file]),
   );
   const entries = (await fileTexts(repoDir, files, YAML)).flatMap(({ file, text }) => {
-    const value: unknown = parse(text);
+    const value = yamlIn({ file, text });
     const described = Value.Check(SeedsYaml, value) ? (value.seeds ?? []) : [];
     return described.map((entry) => ({ file, entry, yamlText: text }));
   });

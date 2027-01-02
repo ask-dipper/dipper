@@ -32,14 +32,14 @@ const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 /** What no AI model is offered, in Dipper's chat, a code run, or over MCP. */
-const peopleOnly = { agent: false, mcp: false } as const;
+export const peopleOnly = { agent: false, mcp: false } as const;
 
-const conversationId = Type.String({
+export const conversationId = Type.String({
   minLength: 1,
   maxLength: 200,
   description: "The conversation's ID, from conversation.list.",
 });
-const One = Type.Object({ conversation: conversationId }, strict);
+export const One = Type.Object({ conversation: conversationId }, strict);
 
 /** How long one conversation.wait holds on. A caller that wants longer asks again. */
 const WAIT_SECONDS = { default: 25, most: 50 };

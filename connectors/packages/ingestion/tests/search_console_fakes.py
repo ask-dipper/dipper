@@ -3,7 +3,8 @@
 ``FakeSearchConsole`` answers the Search Analytics ``query`` method, the
 property and its sitemaps through the ``throttled_adapter`` fixture. A query
 answers ``rows_per_day`` rows for each day from ``startDate`` to ``endDate``,
-each dimension's key named after it, such as ``query-0``, and pages them by
+or ``queries_per_day`` when it groups by query, each dimension's key named
+after it, such as ``query-0``, and pages them by
 ``startRow`` and ``rowLimit``. A page past the end has no ``rows`` key, as the
 live API sends.
 """
@@ -27,6 +28,7 @@ TOKEN = "fixture-access-token"
 @dataclass
 class FakeSearchConsole:
     rows_per_day: int = 3
+    queries_per_day: int = 3
     asked: list[dict[str, object]] = field(default_factory=list)
     paths: list[str] = field(default_factory=list)
     tokens: set[str] = field(default_factory=set)
@@ -76,9 +78,10 @@ class FakeSearchConsole:
         first = date.fromisoformat(cast(str, body["startDate"]))
         last = date.fromisoformat(cast(str, body["endDate"]))
         found: list[dict[str, object]] = []
+        count = self.queries_per_day if "query" in dimensions else self.rows_per_day
         day = first
         while day <= last:
-            for number in range(self.rows_per_day):
+            for number in range(count):
                 keys = [
                     day.isoformat() if name == "date" else f"{name}-{number}"
                     for name in dimensions

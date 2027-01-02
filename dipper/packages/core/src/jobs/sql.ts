@@ -1,7 +1,7 @@
 // Jobs and their log in the stack's Postgres. A job under way holds no connection: only taking it,
 // saving it, and keeping a claim use one.
 import Type from "typebox";
-import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { instant, rowsOf, storable, storedJson, type Queries, type Sql } from "../db/sql.ts";
 import { Job, Line } from "./schema.ts";
 import { LIST_LIMIT, type JobStore } from "./store.ts";
 
@@ -15,15 +15,10 @@ const selected = (columns: readonly string[]): string =>
   columns.map((name) => (TIMES.has(name) ? `${instant(name)} AS ${name}` : name)).join(", ");
 const JOB_ROW = selected(JOB);
 
-/** Postgres keeps no zero byte in text, no half of a character, and no undefined in JSON. */
-const clean = (value: unknown): unknown =>
-  typeof value === "string" ? value.replaceAll("\0", "").toWellFormed() : value;
 const valuesOf = (columns: readonly string[], row: Job | Line): unknown[] =>
   columns.map((name) => {
     const value: unknown = Reflect.get(row, name);
-    return JSONS.has(name)
-      ? JSON.stringify(value ?? null, (_key, each: unknown) => clean(each))
-      : clean(value);
+    return JSONS.has(name) ? storedJson(value) : storable(value);
   });
 
 const insert = (table: string, columns: readonly string[]): string =>

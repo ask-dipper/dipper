@@ -47,6 +47,10 @@ NOTES = """
   - name: notes
     endpoint: {path: "orders/{resources.orders.id}/notes", data_selector: data}
 """
+# An endpoint that is a path alone.
+NOTES_BY_PATH = """
+  - {name: notes, endpoint: "orders/{resources.orders.id}/notes"}
+"""
 LISTED = "pipes:\n  shop:\n    schedule: {refresh: hourly}\n"
 JULY = datetime(2026, 7, 1, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -147,16 +151,19 @@ def test_the_job_loads_history_reloads_a_day_and_reports_coverage(
     assert covered(raw_file(tmp_path, "shop")).keys() == {"shop"}
 
 
+@pytest.mark.parametrize("notes", [NOTES, NOTES_BY_PATH])
 def test_a_table_read_through_one_by_day_is_read_by_day_too(
-    tmp_path: Path, shop: Shop
+    tmp_path: Path, shop: Shop, notes: str
 ) -> None:
-    _ = publish(tmp_path, SHOP + NOTES)
+    _ = publish(tmp_path, SHOP + notes)
 
     loaded = load_pipe(os.environ, "shop", (JULY + DAY, JULY + 3 * DAY))
 
     assert (loaded["orders_rows"], loaded["notes_rows"]) == (2, 2)
     assert {"orders/2/notes", "orders/3/notes"} <= set(shop.asked)
     assert "orders/4/notes" not in shop.asked
+    table = parse_pipe("shop", SHOP + notes).tables[2]
+    assert (table.table.windowed, table.write_disposition) == (True, "merge")
 
 
 @pytest.mark.parametrize("value", [2.5, "two"])
@@ -219,6 +226,8 @@ def test_a_start_that_is_not_a_time_is_refused(value: object) -> None:
         ),
         (("start_param: since, ", ""), "needs start_param"),
         (("cursor_path: changed", "cursor_path: changed, end_value: 1"), "may set"),
+        (("cursor_path: changed", "cursor_path: changed, lag: .inf"), "lag must be"),
+        (("cursor_path: changed", "cursor_path: changed, lag: .nan"), "lag must be"),
         (
             ("{path: products,", "{path: products, params: {a: {type: incremental}},"),
             "not in params",

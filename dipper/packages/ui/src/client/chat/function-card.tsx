@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
-import { formatNumber } from "../data/format.ts";
+import { counted, formatNumber } from "../data/format.ts";
 import { useWording } from "../wording/level.tsx";
 import { CHAT } from "../wording/chat.ts";
 
@@ -53,6 +53,11 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
             <div className="h-64">
               <DataTable result={datasetOf(table)} />
             </div>
+            {table.truncated ? (
+              <p className="text-caption">
+                Shows {counted(table.rows.length, "row")}. The rest were left out.
+              </p>
+            ) : null}
           </figure>
         ),
       )}

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.extensiv.values import utc
+from analytics_ingestion.extensiv.values import typed, utc
 from analytics_ingestion.kit.windowed import load
 from tests.conftest import ThrottledAdapter
 from tests.extensiv_fakes import (
@@ -180,3 +180,17 @@ def test_a_refused_sign_in_names_no_secret(
 def test_bare_facility_times_become_utc(text: str, expected: datetime) -> None:
     assert utc(text, ZoneInfo(ZONE)) == expected
     assert utc(None, ZoneInfo(ZONE)) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "zone"),
+    [
+        ("0001-01-01T00:00:00", "Australia/Sydney"),
+        ("9999-12-31T23:59:59", "America/New_York"),
+    ],
+)
+def test_a_time_with_no_utc_equivalent_fails_naming_its_field(
+    text: str, zone: str
+) -> None:
+    with pytest.raises(ValueError, match="orders sent a at that is out of range"):
+        _ = typed({"at": text}, {"at": ("timestamp", "")}, ZoneInfo(zone), "orders")

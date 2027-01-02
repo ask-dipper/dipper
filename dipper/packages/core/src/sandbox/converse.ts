@@ -39,6 +39,15 @@ export interface Finished {
 
 const stopped = (why: string) => new CommandError("invalid_input", `The run stopped: ${why}`);
 
+const callerLeft = () => new CommandError("upstream", "The run was stopped before it finished.");
+
+/** A signal that has fired fires no more, so nothing would end the run before its time is up. */
+function refuseLeft(caller: AbortSignal | undefined): void {
+  if (caller?.aborted === true) {
+    throw callerLeft();
+  }
+}
+
 /** The last characters the container wrote on stderr, which say why it couldn't start. */
 function tailOf(stream: Readable): () => string {
   let tail = "";
@@ -56,7 +65,7 @@ function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | un
     stop.abort(stopped(`it took longer than ${seconds} seconds.`));
   });
   const onCaller = () => {
-    stop.abort(new CommandError("upstream", "The run was stopped before it finished."));
+    stop.abort(callerLeft());
   };
   caller?.addEventListener("abort", onCaller, { once: true });
   stop.signal.addEventListener("abort", child.stop, { once: true });
@@ -85,6 +94,7 @@ function parseLine(line: string): RunLine {
 /** Runs the code once in a fresh container and returns how it ended. Throws a CommandError. */
 export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> {
   const limits = talk.limits ?? LIMITS;
+  refuseLeft(talk.signal);
   const started = performance.now();
   const child = sandbox.start();
   const stderr = tailOf(child.stderr);

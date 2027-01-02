@@ -33,26 +33,24 @@ export function PeopleSection({ api, session }: PeopleProps): ReactNode {
       title="People"
       intro="Everyone who can sign in. A role decides what a person can do, a group opens apps and hubs, and a scope shows sensitive values inside them. Each change is saved as you make it."
     >
-      <Section title="Add a person">
-        <AddPerson
-          change={change}
-          busy={busy(ADD_PERSON)}
-          invites={load.state === "loaded" && load.value.invites}
-        />
-      </Section>
-      <Section title="Everyone">
-        <Loaded load={load}>
-          {(access) => (
-            <Everyone
-              access={access}
-              me={session.current}
-              problem={problem}
-              change={change}
-              draw={draw}
-            />
-          )}
-        </Loaded>
-      </Section>
+      <Loaded load={load}>
+        {(access) => (
+          <>
+            <Section title="Add a person">
+              <AddPerson change={change} busy={busy(ADD_PERSON)} invites={access.invites} />
+            </Section>
+            <Section title="Everyone">
+              <Everyone
+                access={access}
+                me={session.current}
+                problem={problem}
+                change={change}
+                draw={draw}
+              />
+            </Section>
+          </>
+        )}
+      </Loaded>
     </SettingsPanel>
   );
 }
@@ -134,7 +132,8 @@ function AddPerson({ change, busy, invites }: AddPersonProps): ReactNode {
         }
         void change(ADD_PERSON, async (api) => {
           const added = await api.addPerson(email.trim(), role);
-          setEmail("");
+          // Someone adding several people may have typed the next one by now.
+          setEmail((now) => (now === email ? "" : now));
           if (invites && invite) {
             await api.invitePerson(added.email);
           }

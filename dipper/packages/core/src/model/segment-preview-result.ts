@@ -31,7 +31,7 @@ export const SegmentPreview = Type.Object({
   }),
   share: Type.Union([Type.Number(), Type.Null()], {
     description:
-      "The part of the cube's rows the segment keeps, from 0 to 1, by the cube's count of rows. Null when hidden, when the cube has no count, or when it has no rows.",
+      "The part of the cube's rows the segment keeps, from 0 to 1, by the cube's count of every row, or by its first count, with that count's own filter, when none counts every row. Null when hidden, when the cube has no count, or when it has no rows.",
   }),
 });
 export type SegmentPreview = Static<typeof SegmentPreview>;

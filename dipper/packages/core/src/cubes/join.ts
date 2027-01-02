@@ -7,7 +7,7 @@ import { CommandError } from "../errors.ts";
 import { optionalMarts } from "../model/warehouse.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
-import { cubesIn, findCube, readModel, type Located } from "../model/model.ts";
+import { cubesIn, findCube, readModel, runnableMemberOf, type Located } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
 import { listMember } from "../model/member-edit.ts";
@@ -281,12 +281,11 @@ async function planUnjoin(context: Context, name: string, to: string): Promise<U
     throw new CommandError("conflict", calendarJoinIsDippers(name));
   }
   await refuseUsedJoin(context, model, name, to);
-  const [measure] = home.cube.measures ?? [];
   const text = dropJoin(home.text, name, to);
   return {
     file: home.file,
     text: isGeography(to) ? await removeMatching(context, model, home, text, to) : text,
-    check: measure === undefined ? undefined : { measures: [`${name}.${measure.name}`], limit: 1 },
+    check: runnableMemberOf(home.cube),
   };
 }
 

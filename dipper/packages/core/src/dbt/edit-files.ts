@@ -20,6 +20,7 @@ import {
   type Written,
 } from "./files.ts";
 import { FORBIDDEN_CONFIG_KEYS } from "./jinja.ts";
+import { repoText } from "../repo/files.ts";
 import { mustAddPlainText } from "./yaml-text.ts";
 
 /** Published files for a dbt model in the client repo. */
@@ -57,25 +58,26 @@ export async function publishedModelFiles(
   };
 }
 
-function structuredDraftEditable(
+async function structuredDraftEditable(
+  repoDir: string,
   model: string,
   files: DraftFiles["files"],
-  published: PublishedModelFiles | undefined,
-): EditableModelFiles {
+): Promise<EditableModelFiles> {
   const sqlEntry = files.find(({ file }) => file.endsWith(".sql"));
   if (sqlEntry === undefined) {
     throw new CommandError("invalid_file", `Draft of ${model} has no SQL file.`);
   }
   const yamlEntry = files.find(({ file }) => YAML.test(file));
-  const pubSql = published?.sqlFile === sqlEntry.file ? published.sql : undefined;
-  const pubYaml =
-    yamlEntry !== undefined && published?.yamlFile === yamlEntry.file ? published.yaml : undefined;
+  const [sql, yaml] = await Promise.all([
+    repoText(repoDir, sqlEntry.file),
+    yamlEntry && repoText(repoDir, yamlEntry.file),
+  ]);
   return {
     sqlFile: sqlEntry.file,
     sql: sqlEntry.text,
-    ...(pubSql === undefined ? {} : { sqlBase: hashOf(pubSql) }),
+    ...(sql === undefined ? {} : { sqlBase: hashOf(sql) }),
     ...(yamlEntry === undefined ? {} : { yamlFile: yamlEntry.file, yaml: yamlEntry.text }),
-    ...(pubYaml === undefined ? {} : { yamlBase: hashOf(pubYaml) }),
+    ...(yaml === undefined ? {} : { yamlBase: hashOf(yaml) }),
   };
 }
 
@@ -93,13 +95,8 @@ export async function editableDraftFiles(
     const { edit, model, description, ...files } = definition;
     return files;
   }
-  const published = await publishedModelFiles(repoDir, definition.model);
-  const written =
-    published?.yamlFile !== undefined && published.yaml !== undefined
-      ? new Map([[published.yamlFile, published.yaml]])
-      : new Map<string, string>();
-  const { files } = await draftFiles(repoDir, definition, written);
-  return structuredDraftEditable(definition.model, files, published);
+  const { files } = await draftFiles(repoDir, definition);
+  return structuredDraftEditable(repoDir, definition.model, files);
 }
 
 /** Refuses when a file on main has changed or been created since the draft started. */

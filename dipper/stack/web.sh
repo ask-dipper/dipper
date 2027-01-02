@@ -72,22 +72,14 @@ while (($#)); do
   esac
 done
 
-clients_dir=${DIPPER_CLIENTS_DIR:-$root/../../clients}
+# shellcheck source=stack/host.sh
+source "$root/stack/host.sh"
 if [[ -n $client ]]; then
-  dir=$client
-  if [[ $dir != */* && ! -d $dir ]]; then
-    dir=$clients_dir/$dir
-  fi
-  if ! dir=$(cd "$dir" 2>/dev/null && pwd); then
-    echo "$client is not a client folder, and there is no $clients_dir/$client." >&2
-    exit 2
-  fi
-  export DIPPER_CLIENT_DIR=$dir
+  DIPPER_CLIENT_DIR=$(client_folder "$client") || exit 2
+  export DIPPER_CLIENT_DIR
 fi
 # Refuse a client pinned to another machine before building anything (stack/host.sh).
 if [[ -n ${DIPPER_CLIENT_DIR:-} ]]; then
-  # shellcheck source=stack/host.sh
-  source "$root/stack/host.sh"
   check_host "$DIPPER_CLIENT_DIR" || exit 2
 fi
 

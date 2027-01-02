@@ -13,6 +13,7 @@ from tests.klaviyo_fakes import (
     WINDOW,
     FakeKlaviyo,
     Page,
+    account,
     environment,
     fake,
     metric,
@@ -70,7 +71,7 @@ def test_a_window_loads_every_table(
 def test_an_empty_table_is_still_created(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _ = FakeKlaviyo().install(monkeypatch)
+    _ = FakeKlaviyo({"accounts": [[account()]]}).install(monkeypatch)
     _ = load(KLAVIYO, environment(tmp_path), WINDOW)
     assert rows(tmp_path, "select count(*) from raw_klaviyo.custom_metrics") == [(0,)]
     assert rows(tmp_path, "select count(*) from raw_klaviyo.events") == [(0,)]

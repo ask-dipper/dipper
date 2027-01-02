@@ -7,7 +7,7 @@ import { mayRun } from "../calls/command.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { IsBody } from "./file.ts";
 import { stale, type Store } from "./store.ts";
-import type { Drafts, Kept } from "./versioned.ts";
+import { changedByCaller, type Drafts, type Kept } from "./versioned.ts";
 
 /** Who publishes code for everyone: developers, admins, and Dipper's support account. */
 export const CODE_PUBLISHERS = {
@@ -17,8 +17,8 @@ export const CODE_PUBLISHERS = {
 } as const;
 
 /** Whether the person may read and change this draft. */
-export const seesDraft = (context: Context, { by }: Pick<Kept<object>, "by">): boolean =>
-  by === context.person.email || mayRun(context.person, CODE_PUBLISHERS);
+export const seesDraft = (context: Context, draft: Pick<Kept<object>, "by">): boolean =>
+  changedByCaller(context, draft) || mayRun(context.person, CODE_PUBLISHERS);
 
 /** One kind of such drafts, and how the rest of Dipper reads and rewrites them. */
 export interface Authored<D extends object> {

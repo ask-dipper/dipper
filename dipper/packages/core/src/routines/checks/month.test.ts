@@ -126,6 +126,7 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
       setSystemTime(new Date(START + hour * HOUR + 90_000));
       await schedule.onTimer("checks", { now: () => new Date() });
       await schedule.onTimer("routines", { now: () => new Date() });
+      await schedule.onTimer("work", { now: () => new Date() });
     }
   }
   const runs = (await stores.routines.runs("low", { limit: 500 })).toReversed();

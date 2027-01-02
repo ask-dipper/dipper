@@ -13,9 +13,8 @@ import { Audience } from "../library/share-schema.ts";
 import { BUILT_IN_NAMES } from "../skills/built-in.ts";
 import { personalId, personalSkills } from "../skills/personal.ts";
 import { removePersonal, savePersonal, sharePersonal } from "../skills/personal-writes.ts";
-import { managesSkills, unavailable } from "../skills/saved.ts";
+import { isWorkspaceName, managesSkills, unavailable } from "../skills/saved.ts";
 import { switchSkill } from "../skills/workspace.ts";
-import { readSkills } from "../skills/repo.ts";
 import { SkillName } from "../skills/summary.ts";
 
 /** How the agent is told to write the file skill.save and skill.publish take. */
@@ -120,8 +119,7 @@ export const skillRemove = defineCommand({
   role: "viewer",
   mcp: "developer",
   run: async ({ name }, context) => {
-    const { skills } = await readSkills(context.repoDir);
-    if (!skills.some(({ folder }) => folder === name) && !BUILT_IN_NAMES.includes(name)) {
+    if (!(await isWorkspaceName(context.repoDir, name))) {
       removePersonal(context, name);
       return { result: { name } };
     }

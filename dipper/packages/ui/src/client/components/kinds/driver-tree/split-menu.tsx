@@ -36,6 +36,7 @@ function DimensionSearch({
         onChange={(event) => {
           onChange(event.target.value);
         }}
+        aria-label={say("findSplit")}
         placeholder={say("findSplit")}
         className="w-full bg-transparent text-caption text-foreground outline-none placeholder:text-fg-3"
       />

@@ -11,7 +11,13 @@ import { PageProvider } from "../page.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDark } from "../theme/mode.ts";
 import { SlideFooter } from "./slide-canvas.tsx";
-import { SlideElementView, type SlideRenderContext } from "./slide-elements.tsx";
+import {
+  boxPositionOf,
+  inLayerOrder,
+  slideBgOf,
+  SlideElementView,
+  type SlideRenderContext,
+} from "./slide-elements.tsx";
 import { useSlideImages, type ReadSlideImage } from "./slide-images.ts";
 
 interface SlidesExportViewProps extends Setting {
@@ -50,7 +56,6 @@ function ExportedSlide({
   readonly count: number;
   readonly context: SlideRenderContext;
 }): ReactNode {
-  const sorted = [...slide.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
   return (
     <section
       data-slide={slide.id}
@@ -58,22 +63,12 @@ function ExportedSlide({
       style={{
         width: `${String(SLIDE_WIDTH)}px`,
         height: `${String(SLIDE_HEIGHT)}px`,
-        backgroundColor: slide.background ?? context.theme?.background ?? "var(--theme-card)",
+        backgroundColor: slideBgOf(slide, context),
         breakAfter: "page",
       }}
     >
-      {sorted.map((element) => (
-        <div
-          key={element.id}
-          style={{
-            position: "absolute",
-            left: `${String(element.at.x)}px`,
-            top: `${String(element.at.y)}px`,
-            width: `${String(element.at.w)}px`,
-            height: `${String(element.at.h)}px`,
-            zIndex: element.at.z ?? 1,
-          }}
-        >
+      {inLayerOrder(slide.elements).map((element) => (
+        <div key={element.id} style={boxPositionOf(element)}>
           <SlideElementView slide={slide} element={element} context={context} editingText={false} />
         </div>
       ))}

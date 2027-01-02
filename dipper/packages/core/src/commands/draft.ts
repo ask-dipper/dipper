@@ -367,7 +367,8 @@ const PublishedApp = Type.Object({
   title: Type.String(),
   warning: Type.Optional(
     Type.String({
-      description: "Set when the app was published but its draft couldn't be cleared.",
+      description:
+        "Set when the app was published but its draft couldn't be cleared, or a notebook's rows weren't kept.",
     }),
   ),
 });

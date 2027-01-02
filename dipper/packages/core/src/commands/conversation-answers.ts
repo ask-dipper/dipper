@@ -11,14 +11,8 @@ import { Rated } from "../feedback/feedback.ts";
 import { NewRating, saveRating } from "../feedback/rate.ts";
 import { kept } from "../kept.ts";
 import { strict } from "../strict.ts";
-import { ownConversation } from "./conversations.ts";
+import { conversationId, One, ownConversation, peopleOnly } from "./conversations.ts";
 
-const conversation = Type.String({
-  minLength: 1,
-  maxLength: 200,
-  description: "The conversation's ID, from conversation.list.",
-});
-const One = Type.Object({ conversation }, strict);
 const call = Type.String({
   minLength: 1,
   maxLength: 200,
@@ -43,12 +37,11 @@ export const conversationAnswerGet = defineCommand({
   name: "conversation.answer.get",
   description:
     "Reads a chart or table Dipper showed in one of your conversations, with its rows as they were then.",
-  input: Type.Object({ conversation, call }, strict),
+  input: Type.Object({ conversation: conversationId, call }, strict),
   output: ShownAnswer,
   effects: "read",
   role: "viewer",
-  agent: false,
-  mcp: false,
+  ...peopleOnly,
   run: async (input, context) => ({ result: await shownAnswer(context, input, { render: true }) }),
 });
 
@@ -56,12 +49,14 @@ export const conversationAnswerExport = defineCommand({
   name: "conversation.answer.export",
   description:
     "Saves a chart or table Dipper showed in one of your conversations: its saved rows as a CSV, or its drawing as a PNG. The result holds the file's name, type, and bytes in base64.",
-  input: Type.Object({ conversation, call, format: Type.Enum(["csv", "png"]) }, strict),
+  input: Type.Object(
+    { conversation: conversationId, call, format: Type.Enum(["csv", "png"]) },
+    strict,
+  ),
   output: AnswerFile,
   effects: "read",
   role: "viewer",
-  agent: false,
-  mcp: false,
+  ...peopleOnly,
   run: async (input, context) => {
     const answer = await shownAnswer(context, input);
     const site = { ...context, email: context.person.email };
@@ -77,7 +72,7 @@ export const conversationRate = defineCommand({
   example: { conversation: "12", answer: 0, rating: "up" },
   input: Type.Object(
     {
-      conversation,
+      conversation: conversationId,
       answer: Type.Integer({
         minimum: 0,
         maximum: 999_999,
@@ -90,8 +85,7 @@ export const conversationRate = defineCommand({
   output: One,
   effects: "write",
   role: "viewer",
-  agent: false,
-  mcp: false,
+  ...peopleOnly,
   run: async ({ conversation: id, answer, ...rating }, context) => {
     const { history } = await ownConversation(context, id);
     if (answer >= history.filter(({ type }) => type === "agent").length) {
@@ -110,8 +104,7 @@ export const conversationRatings = defineCommand({
   output: Type.Array(Rated),
   effects: "read",
   role: "viewer",
-  agent: false,
-  mcp: false,
+  ...peopleOnly,
   run: async ({ conversation: id }, context) => {
     await ownConversation(context, id);
     return { result: await kept(context.feedback, "Ratings are").rated(personOf(context), id) };

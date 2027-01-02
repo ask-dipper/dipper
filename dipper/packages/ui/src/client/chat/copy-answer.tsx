@@ -1,20 +1,11 @@
 // The copy button under an answer, beside its thumbs: the answer's Markdown goes to the clipboard
 // with each tag as the words it shows, and the button says so for a moment.
-import { MENTION_KINDS } from "@dipper/core/browser";
 import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { useCopy } from "../components/copy.ts";
-
-/** A tag, such as [Sales](app:sales) or [$41,200](value:q3f9a1/0/sales.net_revenue). */
-const TAG = new RegExp(
-  String.raw`\[([^\]]*)\]\((?:${[...MENTION_KINDS, "value"].join("|")}):[^)\s]*\)`,
-  "g",
-);
-
-/** The answer as Markdown someone can paste anywhere: each tag is the words it shows. */
-const copiedText = (answer: string): string => answer.replaceAll(TAG, "$1").trim();
+import { untagged } from "./answer-tags.ts";
 
 const SHOWN = {
   idle: { label: "Copy answer", Icon: CopyIcon },
@@ -33,7 +24,7 @@ export function CopyAnswer({ text }: { readonly text: string }): ReactNode {
       aria-label={label}
       title={label}
       onClick={() => {
-        run(copiedText(text));
+        run(untagged(text));
       }}
       className={cn("relative transition-colors", tone)}
     >

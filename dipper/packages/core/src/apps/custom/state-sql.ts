@@ -38,9 +38,11 @@ const RETIRE_DRAFT_PREFS = `UPDATE custom_apps.preference
   SET person = person || substr($2::text, length($1::text) + 1)
   WHERE scope = 'draft' AND lower(person) = $1`;
 
+/** Each column has to equal its value, since @> would match a list that only holds the filter's. */
 const MATCHING = `FROM custom_apps.record
   WHERE app_id = $1 AND scope = $2 AND table_name = $3
-    AND ($4::jsonb IS NULL OR data @> $4::jsonb)`;
+    AND NOT EXISTS (SELECT FROM jsonb_each($4::jsonb) AS wanted (name, value)
+      WHERE data -> wanted.name IS DISTINCT FROM wanted.value)`;
 
 const FIND_RECORDS = `SELECT ${RECORD_COLUMNS} ${MATCHING}
   ORDER BY updated_at DESC, id DESC

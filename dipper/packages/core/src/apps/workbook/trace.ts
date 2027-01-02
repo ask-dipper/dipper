@@ -46,13 +46,13 @@ function index({ rows, columns }: Sheet, edge: Edge) {
 
 interface Formula {
   readonly location: Reference;
-  readonly inputs: Reference[];
+  readonly reads: Reference[];
 }
 
 function dependents(formulas: Formula[]) {
   const sheets = new Map<string, Sheet>();
-  for (const { location, inputs } of formulas) {
-    for (const input of inputs) {
+  for (const { location, reads } of formulas) {
+    for (const input of reads) {
       let sheet = sheets.get(input.sheetId);
       if (!sheet) {
         sheet = { rows: [], columns: [] };

@@ -2,40 +2,30 @@
 
 import type { NumberFrom } from "@dipper/core/browser";
 
-const PLAIN_NUMBER = /^[+-]?\$?\s*(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
-const PERCENT_NUMBER = /^[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
+/** Commas each stand before three digits. Anything that could mean two numbers, as 1,5, is no number. */
+const TYPED = /^[+-]?\$?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)\s*%?$/;
 
 /** A number as a person types it, such as $50,000 or 12.5%, or undefined for anything else. */
 export function parsed(typed: string): number | undefined {
   const trimmed = typed.trim();
-  if (!PLAIN_NUMBER.test(trimmed)) {
+  if (!TYPED.test(trimmed)) {
     return undefined;
   }
-  const percent = trimmed.endsWith("%");
-  const value = Number(trimmed.replace(/[$,%\s]/g, ""));
-  if (!Number.isFinite(value)) {
-    return undefined;
-  }
-  return percent ? value / 100 : value;
+  const digits = trimmed.replace(/[$,%\s]/g, "");
+  // Moves the point in the text, since dividing would round: 1.1 / 100 isn't 0.011.
+  const value = Number(trimmed.endsWith("%") ? `${digits}e-2` : digits);
+  return Number.isFinite(value) ? value : undefined;
 }
 
 /**
  * Parses a typed axis bound. On a percent axis, both `25` and `25%` mean `0.25`, since the box
- * already shows a `%` suffix. On any other axis, uses `parsed` directly.
+ * already shows a `%` suffix, and dollars mean nothing.
  */
 export function parseAxisBound(typed: string, percent: boolean): number | undefined {
-  const trimmed = typed.trim();
-  if (trimmed === "") {
-    return undefined;
-  }
   if (!percent) {
-    return parsed(trimmed);
+    return parsed(typed);
   }
-  if (!PERCENT_NUMBER.test(trimmed)) {
-    return undefined;
-  }
-  const value = Number(trimmed.replace(/[,%\s]/g, ""));
-  return Number.isFinite(value) ? Number((value / 100).toPrecision(12)) : undefined;
+  return typed.includes("$") ? undefined : parsed(`${typed.trim().replace(/%$/, "")}%`);
 }
 
 /** Where a number read from data comes from, in a box that a typed number replaces. */

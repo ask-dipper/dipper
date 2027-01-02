@@ -1,0 +1,1 @@
+- A workspace file with a YAML alias that has no anchor, such as `*total`, or a bad merge is named with its problem. Before, Dipper itself broke on it. Upgrade step: none.

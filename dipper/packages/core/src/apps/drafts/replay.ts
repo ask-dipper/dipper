@@ -7,7 +7,7 @@ import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
 import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
-import { checkApp } from "../check.ts";
+import { checkAppIn } from "../check.ts";
 import { filesIn, folderIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
 import { applyOp, reapplyOp, type Editing } from "../ops/apply.ts";
 import { isSlideOp, type SlideOp } from "../ops/slides.ts";
@@ -25,7 +25,7 @@ export function formatted(text: string): Document {
 
 /** The app in the document, if it checks. */
 export function appIn(doc: Document, weekStart: Weekday): App | undefined {
-  const checked = checkApp(doc.toJS(), weekStart);
+  const checked = checkAppIn(doc, weekStart);
   return checked.ok ? checked.app : undefined;
 }
 
@@ -429,7 +429,7 @@ export function draftState(
     skipped,
   } = replayWhatApplies(draft.base.text, opened.code, draft.entries, weekStart);
   const { doc, drift } = withLiveSettings(draft, replayed, opened.text);
-  const checked = checkApp(doc.toJS(), weekStart);
+  const checked = checkAppIn(doc, weekStart);
   const app = checked.ok ? checked.app : undefined;
   return {
     doc,

@@ -159,25 +159,24 @@ export function cubeMap(text: string, cubeName: string): Omit<MemberNode, "cube"
 
 /**
  * The file's text with the cube of this name taken out, with the comment lines written above it,
- * or undefined when it is the file's only cube, so the file goes with it. Throws invalid_file
- * where the file has no such cube, or doesn't write its cubes as a list with one to a line.
+ * or undefined when the file holds nothing else, so the file goes with it. Views beside its only
+ * cube stay. Throws invalid_file where the file has no such cube, or doesn't write its cubes as a
+ * list with one to a line.
  */
 export function dropCube(text: string, cubeName: string): string | undefined {
-  const cubes = parseDocument(text).get("cubes", true);
-  const index = isSeq(cubes)
-    ? cubes.items.findIndex((item) => isMap(item) && item.get("name") === cubeName)
-    : -1;
-  const item = isSeq(cubes) ? cubes.items[index] : undefined;
-  if (!isSeq(cubes) || !isMap(item) || cubes.flow === true) {
-    throw unreadable(`has no cube named ${cubeName}, written in a list with one to a line`);
+  const { contents } = parseDocument(text);
+  if (!isMap(contents)) {
+    throw unreadable("holds no cubes");
   }
-  if (cubes.items.length === 1) {
-    return undefined;
+  const found = findItem(contents, "cubes", cubeName);
+  const cubes = found.items.items;
+  if (cubes.length === 1) {
+    return contents.items.length === 1 ? undefined : applySplices(text, [dropSplice(text, found)]);
   }
-  const before = cubes.items[index - 1];
+  const before = cubes[cubes.indexOf(found.item) - 1];
   // What is written between the cube before it and this one is this one's own comment.
-  const at = isMap(before) ? lineEnd(text, before) : lineStart(text, startOf(item));
-  return applySplices(text, [{ at, drop: lineEnd(text, item) - at, text: "" }]);
+  const at = isMap(before) ? lineEnd(text, before) : lineStart(text, startOf(found.item));
+  return applySplices(text, [{ at, drop: lineEnd(text, found.item) - at, text: "" }]);
 }
 
 function cubeIn(doc: Document, cubeName: string): YAMLMap {

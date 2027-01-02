@@ -218,6 +218,18 @@ def records(document: Mapping[str, object], key: str = "data") -> list[object]:
     return cast(list[object], found)
 
 
+def account_zone(client: RESTClient) -> str:
+    """The time zone of the key's one account, whose days reports count in."""
+    zones = [
+        resource_object(resource_object(item).get("attributes")).get("timezone")
+        for document in documents(client, "accounts", {"fields[account]": "timezone"})
+        for item in records(document)
+    ]
+    if len(zones) != 1 or not isinstance(zone := zones[0], str) or not zone.strip():
+        raise ValueError("Klaviyo did not name one account and its time zone")
+    return zone
+
+
 @dataclass(frozen=True)
 class Field:
     """A declared attribute: requested by name and kept as one column."""

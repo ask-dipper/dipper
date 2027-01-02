@@ -2,6 +2,7 @@
 // it and its table, or the mart whose columns its SQL written by hand returns, and its key. Every column the cube's members read by name must be the new
 // mart's, and Cube counts a key dbt doesn't test there before anything is written.
 import type { Context } from "../command.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { CommandError } from "../errors.ts";
 import { optionalMartTables, warehouseTable } from "../model/warehouse.ts";
 import type { Mart, MartTables } from "../marts/dbt.ts";
@@ -10,7 +11,7 @@ import type { Located, ModelCube } from "../model/model.ts";
 import { editCube } from "../model/member-edit.ts";
 import { withKeyCounts } from "./key-count.ts";
 import { changeKey, type KeyCount } from "./key-change.ts";
-import { testsKey } from "./key-sql.ts";
+import { keySql, testsKey } from "./key-sql.ts";
 import { lookupsIn } from "../model/lookups.ts";
 import { isColumnName } from "../model/names.ts";
 import { columnOf, findMart } from "./members.ts";
@@ -89,16 +90,26 @@ function mustRead(cube: ModelCube, mart: Mart): void {
 }
 
 /** The count Cube makes of the cube's key as it stands, on a mart that doesn't test it. */
-function keptKeyCount(located: Located, text: string, mart: Mart): KeyCount | undefined {
+function keptKeyCount(
+  located: Located,
+  text: string,
+  mart: Mart,
+  warehouse: Warehouse | undefined,
+): KeyCount | undefined {
   const keys = (located.cube.dimensions ?? []).filter(({ primary_key: key }) => key === true);
-  const [key] = keys;
-  if (key === undefined || (isColumnName(key.sql ?? "") && testsKey(mart, [key.sql ?? ""]))) {
+  if (
+    keys.length === 0 ||
+    testsKey(
+      mart,
+      keys.map(({ sql = "" }) => sql),
+    )
+  ) {
     return undefined;
   }
-  return {
-    ...withKeyCounts({ ...located, text }, `{CUBE}.${key.name}`),
-    columns: [key.name],
-  };
+  const columns = keys.map(({ name }) => name);
+  // Each dimension as a member, since its name need not be a column of the table.
+  const members = columns.map((name) => `{CUBE.${name}}`);
+  return { ...withKeyCounts({ ...located, text }, keySql(members, warehouse)), columns };
 }
 
 /**
@@ -128,7 +139,7 @@ function moved(
       ? { own: {}, meta: { mart: reading.mart.name } }
       : { own: { sql_table: reading.table }, meta: { [FACTS_KEY]: carriedFacts(home.cube) } };
   const at = editCube(text, home.cube.name, to);
-  const count = keptKeyCount(home, at, reading.mart);
+  const count = keptKeyCount(home, at, reading.mart, known.warehouse);
   return {
     text: at,
     ...(reading.table === undefined ? {} : { table: reading.table }),
@@ -140,7 +151,10 @@ function moved(
 interface Placing {
   readonly home: Located;
   readonly text: string;
-  readonly known: MartTables & { readonly model: readonly Located[] };
+  readonly known: MartTables & {
+    readonly model: readonly Located[];
+    readonly warehouse: Warehouse | undefined;
+  };
 }
 
 /** The cube's file with its mart, table, and key as asked. Undefined where the change names none. */
@@ -153,7 +167,10 @@ export async function planReading(
     return undefined;
   }
   const tables = await optionalMartTables(context.repoDir);
-  const { mart, ...at } = moved({ home, text, known: { model, ...tables } }, ask);
+  const { mart, ...at } = moved(
+    { home, text, known: { model, ...tables, warehouse: context.cube.warehouse } },
+    ask,
+  );
   if (ask.primary_key === undefined) {
     return at;
   }

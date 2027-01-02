@@ -1,8 +1,9 @@
 import { expect, it } from "bun:test";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { RoutineRun, RoutineView } from "@dipper/core/browser";
 import { CALENDAR, fakeApi } from "../../../../test/client/fake-api.ts";
 import { KEEPER } from "../../../../test/client/chat/sample-keeper.ts";
+import { ApiError } from "../../api.ts";
 import { RoutinePage } from "./routine-page.tsx";
 
 const TASK_ROUTINE: RoutineView = {
@@ -95,4 +96,44 @@ it("says why an alert that came true told nobody, and that email can't be picked
     "Yes",
     "Yes. It's in Inbox, but the email couldn't be sent.",
   ]);
+});
+
+it("tells an admin that someone else's runs are theirs alone, with nothing to retry", async () => {
+  const api = fakeApi({
+    calendar: async () => Promise.resolve(CALENDAR),
+    getRoutine: async () => Promise.resolve(TASK_ROUTINE),
+    routineRuns: async () =>
+      Promise.reject(
+        new ApiError("Only a routine's owner can read its runs.", { code: "forbidden" }),
+      ),
+  });
+  render(<RoutinePage api={api} id={TASK_ROUTINE.id} me="lee@acme.com" />);
+  expect(await screen.findByText("Only its owner can see its runs.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+});
+
+it("keeps a change still saving on the routine it was made to", async () => {
+  const saved = Promise.withResolvers<RoutineView>();
+  const api = fakeApi({
+    calendar: async () => Promise.resolve(CALENDAR),
+    getRoutine: async (id) => Promise.resolve({ ...ALERT, id, name: `Alert ${id}` }),
+    routineRuns: async () => Promise.resolve([]),
+    changeDelivery: async () => saved.promise,
+  });
+  const page = (id: string) => <RoutinePage api={api} id={id} me={KEEPER.email} />;
+  const email = () => screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked");
+  const { rerender } = render(page("one"));
+  fireEvent.click(await screen.findByRole("radio", { name: "Email" }));
+  await waitFor(() => {
+    expect(email()).toBe("true");
+  });
+  rerender(page("two"));
+  await screen.findByRole("heading", { name: "Alert two" });
+  expect(email()).toBe("false");
+  await act(async () => {
+    saved.resolve(ALERT);
+    await saved.promise;
+  });
+  expect(email()).toBe("false");
 });

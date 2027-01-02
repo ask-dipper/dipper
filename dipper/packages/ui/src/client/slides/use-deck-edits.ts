@@ -51,6 +51,7 @@ export function useDeckEdits(
 } {
   const [ahead, setAhead] = useState<Slides>();
   const unsaved = useRef<Unsaved>(undefined);
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef({ saved, save });
   useLayoutEffect(() => {
     latest.current = { saved, save };
@@ -68,8 +69,10 @@ export function useDeckEdits(
     unsaved.current = { base: deck, deck };
     const ops = diffSlidesToOps(base, deck);
     if (ops.length > 0) {
-      await send(ops);
+      lastSave.current = send(ops);
     }
+    // Edits that came to nothing wait too, since the page shows the deck the save before them left.
+    await lastSave.current;
     if (unsaved.current.deck === deck) {
       unsaved.current = undefined;
       setAhead(undefined);

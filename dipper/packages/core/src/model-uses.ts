@@ -1,7 +1,7 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
 // skills, functions, and settings in the client repo, other cubes' SQL, app drafts, people's routines,
-// routines, personal skills, and Home choices. One module owns both finding references and rewriting
+// personal skills, and Home choices. One module owns both finding references and rewriting
 // external stores so every reference-bearing surface stays in sync. What the person can't open is
 // counted, never named (model-use-names.ts).
 import type { Dirent } from "node:fs";

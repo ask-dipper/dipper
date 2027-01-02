@@ -42,6 +42,16 @@ describe("renameGroupIn", () => {
     );
   });
 
+  it("quotes a new name that YAML would read as something else", () => {
+    const app = "access: { groups: [brand, finance] }\n";
+    expect(renameGroupIn("app", app, "brand", "true")).toBe(
+      'access: { groups: ["true", finance] }\n',
+    );
+    expect(renameGroupIn("access", "groups:\n  brand: Ads\n", "brand", "null")).toBe(
+      'groups:\n  "null": Ads\n',
+    );
+  });
+
   it("renames inside a skill's front matter, and leaves its body as it is", () => {
     const skill = "---\nname: recap\naccess: { groups: [brand] }\n---\n\nAsk brand about it.\n";
     expect(renameGroupIn("skill", skill, "brand", "growth")).toBe(

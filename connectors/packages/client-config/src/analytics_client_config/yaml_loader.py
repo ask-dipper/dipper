@@ -28,7 +28,7 @@ class _ConfigLoader(yaml.SafeLoader):
             for index, item in enumerate(cast(list[Node], node.value)):
                 self.check_keys(item, f"{path}[{index}]", visited)
         elif isinstance(node, MappingNode):
-            self.flatten_mapping(node)
+            # A ``<<`` merge is still one key here, so a block may override it.
             seen: set[str] = set()
             for key, value in cast(list[tuple[Node, Node]], node.value):
                 if not isinstance(key, ScalarNode):
@@ -51,7 +51,8 @@ def read_yaml(text: str, origin: str) -> object:
         return cast(object, yaml.load(text, Loader=_ConfigLoader))
     except ConfigError as error:
         raise ConfigError(f"{origin}: {error}") from None
-    except yaml.YAMLError as error:
+    except (yaml.YAMLError, ValueError, LookupError) as error:
+        # A tag its text does not fit, such as ``!!int one``, raises the last two.
         location = ""
         if isinstance(error, MarkedYAMLError) and error.problem_mark:
             mark = error.problem_mark

@@ -56,6 +56,10 @@ finish() {
   fi
 }
 trap finish EXIT
+# Without these, a signal ends the script with the last command's status, which may be 0.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 if [[ -n $given ]]; then
   cat >"$backup/database.dump"

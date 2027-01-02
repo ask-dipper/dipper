@@ -13,11 +13,14 @@ import {
   rewriteDerivedSql,
   series,
   sparklineSource,
+  upstreamsOf,
   type App,
   type AppOp,
   type Component,
   type MapComponent,
+  type SqlDataset,
 } from "@dipper/contracts";
+import { CommandError } from "../../errors.ts";
 import { freeName, renameFunctionReads, renameInputs } from "../rename-inputs.ts";
 import { placedComponents } from "../tree.ts";
 
@@ -85,7 +88,7 @@ function rewriteDataset(
   inputRenames: ReadonlyMap<string, string>,
   datasetRenames: ReadonlyMap<string, string>,
 ): Dataset {
-  if (inputRenames.size === 0 && datasetRenames.size === 0) {
+  if (inputRenames.size === 0 && datasetRenames.size === 0 && !("sources" in dataset)) {
     return dataset;
   }
   // A dashboard takes neither of a notebook's own kinds, and a notebook's are never copied from.
@@ -96,9 +99,40 @@ function rewriteDataset(
     return renameFunctionReads(dataset, inputRenames, datasetRenames);
   }
   if (isDerived(dataset)) {
-    return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, datasetRenames) };
+    return namedSql(dataset, inputRenames, datasetRenames);
   }
   return renameInputs(dataset, inputRenames);
+}
+
+/**
+ * Refuses SQL that reads one dataset under two names. Naming it twice would join it with itself, and
+ * mix up which one each column is from.
+ */
+function requireDistinct(datasets: Readonly<Record<string, Dataset>>, name: string): void {
+  const sources = datasets[name]?.source === "derived" ? upstreamsOf(datasets, name) : [];
+  const twice = sources.find((source, index) => sources.indexOf(source) !== index);
+  if (twice !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `The chart can't be copied: its dataset ${name} reads ${twice} under two names, because its filters make two of the datasets in its SQL the same.`,
+    );
+  }
+}
+
+/**
+ * The SQL naming each dataset it reads as the copy has it. One that `sources` reads under another
+ * dataset's name is named itself, since the app copied to may not have that other dataset.
+ */
+function namedSql(
+  { sources = {}, ...dataset }: SqlDataset,
+  inputRenames: ReadonlyMap<string, string>,
+  datasetRenames: ReadonlyMap<string, string>,
+): SqlDataset {
+  const redirected = Object.entries(sources).map(
+    ([alias, source]) => [alias, datasetRenames.get(source) ?? source] as const,
+  );
+  const names = new Map([...datasetRenames, ...redirected]);
+  return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, names) };
 }
 
 function withoutSharedScale(
@@ -205,6 +239,7 @@ function planDatasets(
     if (original === undefined) {
       return [];
     }
+    requireDistinct(sourceDatasets, source);
     // Upstream datasets come first, so `renames` already holds the ones this dataset reads.
     const dataset = rewriteDataset(original, inputRenames, renames);
     const name = place(source, dataset);

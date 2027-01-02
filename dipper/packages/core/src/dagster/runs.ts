@@ -134,8 +134,8 @@ function limitsOf(config: Static<typeof Flight>["instance"]["runQueueConfig"]): 
   }
   const { maxConcurrentRuns: atOnce } = config;
   return {
-    // Dagster writes "no limit" as -1.
-    ...(atOnce > 0 ? { atOnce } : {}),
+    // Dagster writes "no limit" as -1, and 0 lets no run start.
+    ...(atOnce >= 0 ? { atOnce } : {}),
     tags: tagLimitsOf(config.tagConcurrencyLimitsYaml),
   };
 }

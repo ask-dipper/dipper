@@ -74,6 +74,8 @@ export interface ChatView {
   readonly asked?: boolean | undefined;
   /** Why the last run, message, or chat action failed. */
   readonly problem?: string | undefined;
+  /** Why the last read of the conversation failed, until one works. */
+  readonly unreadable?: string | undefined;
   /** Whether sending the last message again addresses the problem. */
   readonly canResend?: boolean | undefined;
   /** Progress message while the agent retries the model call. */

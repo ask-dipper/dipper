@@ -86,13 +86,20 @@ export function highlightCells(highlight: Highlight | undefined): string[] {
   return (highlight ?? []).flatMap((rule) => rule.cell ?? []);
 }
 
+/** A day alone, which stands for every time in it. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A time such as 2026-11-02T13:30:00.000 as its day, to compare with a day. */
+const dayOf = (cell: string): string => cell.replace(/^(\d{4}-\d{2}-\d{2})T.*$/, "$1");
+
 /** How a cell compares with the value: below 0 when smaller, 0 when equal. Undefined when unlike. */
 function compare(cell: Row[string], value: SettledWhen["value"]): number | undefined {
   if (typeof cell === "number" && typeof value === "number") {
     return cell - value;
   }
   if (typeof cell === "string" && typeof value === "string") {
-    return cell < value ? -1 : Number(cell > value);
+    const held = DAY.test(value) ? dayOf(cell) : cell;
+    return held < value ? -1 : Number(held > value);
   }
   if (typeof cell === "boolean" && typeof value === "boolean") {
     return Number(cell) - Number(value);
@@ -109,9 +116,15 @@ const MEETS: Readonly<Record<SettledWhen["op"], (order: number) => boolean>> = {
   lte: (order) => order <= 0,
 };
 
+/** The column the row holds a field under: its own name, or a date's under its bucket. */
+const columnIn = (row: Row, field: string): string =>
+  Object.hasOwn(row, field)
+    ? field
+    : (Object.keys(row).find((name) => name.startsWith(`${field}.`)) ?? field);
+
 /** Whether the row meets the condition. An empty cell, or one of another type, meets none. */
 function meets(when: SettledWhen, row: Row): boolean {
-  const order = compare(row[when.field] ?? null, when.value);
+  const order = compare(row[columnIn(row, when.field)] ?? null, when.value);
   return order !== undefined && MEETS[when.op](order);
 }
 
@@ -135,7 +148,7 @@ export function highlightOf(
     if (rule.cell === undefined) {
       whole = rule.color;
     } else {
-      cells[rule.cell] = rule.color;
+      cells[columnIn(row, rule.cell)] = rule.color;
     }
   }
   return { row: whole, cells };

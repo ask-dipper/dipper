@@ -4,7 +4,7 @@ import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { alertChannel, refuseEmail } from "./email.ts";
 import { kept } from "../kept.ts";
-import { parseCron, parseInstant } from "../schedule/cron.ts";
+import { askedCron, parseInstant } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
 import { personKey } from "../access/person.ts";
 import { callerOf, openJobs } from "../jobs/open.ts";
@@ -84,7 +84,7 @@ function recurringTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "i
   if (runAt !== undefined) {
     throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
   }
-  const source = schedule === undefined ? existing.schedule : parseCron(cronLine(schedule)).source;
+  const source = schedule === undefined ? existing.schedule : askedCron(cronLine(schedule));
   return { schedule: source, runAt: null, delivery };
 }
 

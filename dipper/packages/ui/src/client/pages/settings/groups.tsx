@@ -213,8 +213,9 @@ function NewNamed({ noun, change, busy }: NewNamedProps): ReactNode {
         }
         void change(newNamedKey(noun), async (api) => {
           await api.createHolding({ kind: noun, name }, about.trim());
-          setName("");
-          setAbout("");
+          // Keeps what was typed for the next one while this one was being added.
+          setName((now) => (now === name ? "" : now));
+          setAbout((now) => (now === about ? "" : now));
         });
       }}
     >

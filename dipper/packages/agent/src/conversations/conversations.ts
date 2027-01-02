@@ -25,6 +25,7 @@ import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../b
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
+import { shortened } from "../content/shortened.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -332,14 +333,13 @@ async function mark(
   if (words === "") {
     delete listed.preview;
   } else {
-    listed.preview = words.length > 160 ? `${words.slice(0, 159).trimEnd()}…` : words;
+    listed.preview = shortened(words, 160);
   }
 }
 
 /** A title from a first message: its first line, tags as their words, up to 60 characters. */
 function titleFrom(text: string): string {
-  const line = withoutTags(text.trim().split("\n", 1)[0] ?? "");
-  return line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…`;
+  return shortened(withoutTags(text.trim().split("\n", 1)[0] ?? ""), 60);
 }
 
 /**

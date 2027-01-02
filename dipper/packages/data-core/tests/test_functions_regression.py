@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from dipper_data_core.functions.support import InputProblemError
+from dipper_data_core.sandbox.function_run import Given, Sent, execute
+from dipper_data_core.sandbox.pipe import Column
 from function_runs import at, num, stats
 from scipy.stats import linregress
 
@@ -142,3 +144,66 @@ def test_a_what_if_needs_every_factor() -> None:
     asked = {"outcome": "sales", "factors": FACTORS, "scenarios": [{"spend": 3}]}
     with pytest.raises(InputProblemError, match="spend, discount, email"):
         stats("predict_outcome", weeks(), **asked)
+
+
+@pytest.mark.parametrize("level", [0.1, 7, 123.45])
+def test_an_outcome_that_never_changes_has_no_links(level: float) -> None:
+    # A year varies little beside its size, which is where a careless solve loses digits.
+    frame = weeks().assign(sales=level, year=2018.0 + np.arange(WEEKS) % 8)
+    result = stats("explain_factors", frame, outcome="sales", factors=[*FACTORS, "year"])
+    assert not result.table("factors")["clear"].any()
+    assert result.table("factors")["strength"].abs().max() == 0
+    assert result.number("explained") == 0
+
+
+def test_rounding_in_an_exact_sum_is_not_a_link() -> None:
+    rng = np.random.default_rng(1)
+    for _ in range(50):
+        frame = pd.DataFrame(
+            {
+                "gross": rng.normal(1000, 300, 60),
+                "discounts": rng.normal(50, 9, 60),
+                "moon": rng.normal(5, 1, 60),
+            }
+        )
+        frame["net"] = frame["gross"] - frame["discounts"]
+        asked = {"outcome": "net", "factors": ["gross", "discounts", "moon"]}
+        factors = stats("explain_factors", frame, **asked).table("factors")
+        clear = factors.loc[factors["clear"].astype(bool), "factor"].tolist()
+        assert sorted(clear) == ["discounts", "gross"]
+
+
+def test_a_what_if_takes_true_and_false() -> None:
+    noise = np.random.default_rng(7).normal(0, 1, 60)
+    on_sale = [row % 3 > 0 for row in range(60)]
+    sales = [10 + 5 * sale + float(off) for sale, off in zip(on_sale, noise, strict=True)]
+    columns = [
+        Column(name="on_sale", title="On sale", type="boolean"),
+        Column(name="sales", title="Sales", type="number"),
+    ]
+    given = Given(
+        name="builtins.stats.predict_outcome",
+        tables={"data": Sent(columns=columns, values=[[*on_sale], [*sales]])},
+        params={
+            "outcome": "sales",
+            "factors": ["on_sale"],
+            "scenarios": [{"on_sale": True}, {"on_sale": False}],
+        },
+    )
+    result = execute(given)
+    assert result.problem is None
+    predicted = [row["predicted"] for row in result.tables["scenarios"].rows]
+    assert predicted == pytest.approx([15, 10], abs=1)
+
+
+def test_a_what_if_past_numbers_below_zero_shows_their_sign() -> None:
+    frame = pd.DataFrame({"degrees": np.linspace(-20, 5, 60), "sales": np.arange(60.0)})
+    asked = {"outcome": "sales", "factors": ["degrees"], "scenarios": [{"degrees": 30}]}
+    assert "degrees (-20 to 5)" in stats("predict_outcome", frame, **asked).warnings
+
+
+def test_a_row_with_no_period_is_not_read_as_the_latest() -> None:
+    frame = weeks()
+    frame.loc[3, "week"] = pd.NaT
+    with pytest.raises(InputProblemError, match="week has rows with no value"):
+        stats("explain_factors", frame, outcome="sales", factors=FACTORS, time="week")

@@ -13,7 +13,10 @@ export interface InboxStore {
   readonly count: (person: string) => Promise<number>;
   readonly save: (thread: InboxThread, delivery?: Delivery) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
-  /** Removes every Inbox row belonging to this email so a reused address inherits none. */
+  /**
+   * Takes this email off every Inbox item, so a reused address inherits none. The items' words are
+   * kept (concept/privacy-and-retention.md).
+   */
   readonly forgetPerson: (person: string) => Promise<void>;
 }
 /** While an alert is waiting for chat, show its up-to-date stored notices. */

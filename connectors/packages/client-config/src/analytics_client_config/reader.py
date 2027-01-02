@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from datetime import date
 from typing import cast
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.lanes import Cadence, Lane, in_lane
 
@@ -76,6 +77,19 @@ class Reader:
 
     def optional_text(self, key: str, pattern: re.Pattern[str]) -> str | None:
         return self.text(key, pattern) if self.has(key) else None
+
+    def time_zone(self, key: str) -> str:
+        """A zone named by region, which every host reads alike, or UTC."""
+        zone = self.text(key)
+        try:
+            if zone != "UTC" and (
+                "/" not in zone or zone.startswith(("posix/", "right/"))
+            ):
+                raise ValueError
+            _ = ZoneInfo(zone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise self.error("must be an IANA time zone", key) from None
+        return zone
 
     def integer(self, key: str, default: int, minimum: int) -> int:
         value = self.raw(key) if self.has(key) else default

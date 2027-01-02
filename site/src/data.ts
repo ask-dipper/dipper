@@ -1,5 +1,5 @@
 // Sample content for the askdipper.com page. Every number belongs to Acme, the made-up brand
-// in fixtures/client. Nothing here is a customer, a benchmark, or a price.
+// in dipper/fixtures/client. Nothing here is a customer, a benchmark, or a price.
 
 export interface Point {
   readonly label: string;
@@ -164,7 +164,7 @@ export const STOCK: readonly {
   { name: "Wool Throw Blanket", onHand: 260, perWeek: 12 },
 ];
 
-/** Sources Pipelines loads today (pipelines/contract.json), grouped the way a brand thinks of them. */
+/** Sources Dipper Connectors loads today (connectors/contract.json), grouped the way a brand thinks of them. */
 export const SOURCE_GROUPS: readonly {
   readonly kind: string;
   readonly names: string;

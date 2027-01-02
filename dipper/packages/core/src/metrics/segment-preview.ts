@@ -19,9 +19,15 @@ import type { SegmentPreview } from "../model/segment-preview-result.ts";
 /** How many of the cube's metrics a segment's preview shows. */
 const MOST_METRICS = 2;
 
-/** The cube's count of rows, when it has one with no filter of its own that the model shows. */
-const rowCount = (cube: ModelCube): string | undefined =>
-  (cube.measures ?? []).find((measure) => measure.type === "count")?.name;
+/**
+ * The count a segment is measured by: the cube's count of every row, or its first count where each
+ * has SQL or a filter of its own, such as one that leaves out cancelled orders.
+ */
+function rowCount(cube: ModelCube): string | undefined {
+  const counts = (cube.measures ?? []).filter(({ type }) => type === "count");
+  const every = counts.find(({ sql, filters = [] }) => sql === undefined && filters.length === 0);
+  return (every ?? counts[0])?.name;
+}
 
 /**
  * The cube's metrics a segment is shown by, as full names: its count of rows first, then its

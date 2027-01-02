@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
+import { PassThrough, Writable } from "node:stream";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeHosts, json, laptop, printed, startHost } from "../../test/fake-host.ts";
@@ -178,6 +179,24 @@ describe("--out", () => {
       ok: true,
       result: { filename: "weekly-sales-days.csv", csv: CSV },
     });
+  });
+
+  test("says when what reads stdout stops before the end, such as head", async () => {
+    const host = await startHost({
+      "/api/downloads/dataset": (_got, response) => {
+        response.writeHead(200, { "content-type": "text/csv" }).end(CSV);
+      },
+    });
+    const { run } = await laptop(token(host.url));
+    const closed = new Writable({
+      write(_chunk, _encoding, done) {
+        done(Object.assign(new Error("write EPIPE"), { code: "EPIPE", syscall: "write" }));
+      },
+    });
+    const streams = { input: new PassThrough(), output: closed };
+    const saved = await run(["export.dataset", "{}", "--out", "-"], { streams });
+    expect(saved.code).toBe(1);
+    expect(saved.err).toBe("dipper: Couldn't write the file to stdout: write EPIPE");
   });
 
   test("a download cut short leaves the earlier file and no partial one", async () => {

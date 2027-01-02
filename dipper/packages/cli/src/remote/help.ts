@@ -3,7 +3,7 @@
 import type { Arguments } from "../arguments.ts";
 import { readOf, type Caller } from "../caller.ts";
 import { formatCommandHelp, helpSelectors } from "../format-help.ts";
-import { argumentError, CallError, complain, outputEnvelope, type Output } from "../io.ts";
+import { argumentError, CallError, complain, type Output } from "../io.ts";
 import { USAGE } from "../usage.ts";
 import { RemoteCommand, RemoteCommands, RemoteGroups } from "@dipper/core/browser";
 
@@ -53,17 +53,6 @@ async function aboutOne(caller: Caller, target: string, values: Arguments["value
   }
 }
 
-function reportRemoteError(error: CallError, target: string | undefined, io: Output): number {
-  if (target === undefined) {
-    io.out(USAGE);
-  }
-  if (io.json) {
-    return outputEnvelope(io, { ok: false, error: { code: error.code, message: error.message } });
-  }
-  complain(io, error);
-  return 1;
-}
-
 /** Prints help from the server's catalog. */
 export async function remoteHelp(
   { values, positionals }: Arguments,
@@ -85,6 +74,10 @@ export async function remoteHelp(
     if (!(error instanceof CallError)) {
       throw error;
     }
-    return reportRemoteError(error, target, io);
+    if (target === undefined) {
+      io.out(USAGE);
+    }
+    complain(io, error);
+    return 1;
   }
 }

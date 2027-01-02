@@ -83,7 +83,12 @@ models:
     expect(paths).toContain("transform/seeds/exchange_tags.csv");
     expect(paths).toContain("transform/seeds/exchange_tags.yml");
     expect(paths).toContain("transform/snapshots/snap_products.yml");
-    const { summary } = (await dbtDraftSummary(context, "fct_exchanges", 1)) ?? {};
+    const { summary, othersEdit } = (await dbtDraftSummary(context, "fct_exchanges", 1)) ?? {};
+    expect(othersEdit).toBe(false);
+    const recased = { ...context, person: { ...context.person, email: "Omar@Acme.com" } };
+    expect(await dbtDraftSummary(recased, "fct_exchanges", 1)).toMatchObject({ othersEdit: false });
+    const other = { ...context, person: { ...context.person, email: "li@acme.com" } };
+    expect(await dbtDraftSummary(other, "fct_exchanges", 1)).toMatchObject({ othersEdit: true });
     expect(summary).toContain("dbt seed exchange_tags");
     expect(summary).toContain("dbt snapshot snap_products");
   });

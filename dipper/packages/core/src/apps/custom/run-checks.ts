@@ -65,11 +65,7 @@ function testTarget(context: Context, app: App, test: string): RenderTarget {
   const target = pageTarget(app, new URLSearchParams({ draft: "1", test }), context, MISSING);
   const url = new URL(target.url);
   url.pathname = `/api/custom-apps/${app.id}/frame`;
-  return { ...target, url: url.href, ...stopsWith(context) };
-}
-
-function stopsWith({ signal }: Context): Pick<RenderTarget, "signal"> {
-  return signal === undefined ? {} : { signal };
+  return { ...target, url: url.href };
 }
 
 /** Who is viewing is fixed for the run. Anything else the app reads can change on its own. */
@@ -86,7 +82,7 @@ async function replay(
     return { path, status: "failed", live: false, problems: [parsed.problem] };
   }
   const target = pageTarget(app, new URLSearchParams({ customCapture: "draft" }), context, MISSING);
-  const report = await interact({ ...target, ...stopsWith(context) }, parsed.steps);
+  const report = await interact(target, parsed.steps);
   const live = readLiveData(report);
   if (report.status !== "failed") {
     return { path, status: "passed", live, problems: [] };

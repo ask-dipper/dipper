@@ -239,6 +239,7 @@ class RoutingTests(unittest.TestCase):
             "CHANGELOG.md",
             "ROADMAP.md",
             "GLOSSARY.md",
+            "CONTRIBUTING.md",
         ]:
             self.assertTrue(is_doc(path), path)
 

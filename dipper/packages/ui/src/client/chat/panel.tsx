@@ -340,7 +340,10 @@ function useTranscript(view: ChatController["view"]) {
   const stored = useMemo(() => historyRows(history, conversation ?? ""), [history, conversation]);
   const rows = useMemo(() => rowsOf(view, stored, level), [view, stored, level]);
   const queries = useMemo(() => queriesOf({ history, live }), [history, live]);
-  const empty = rows.length === 0 && view.questions.length === 0 && view.problem === undefined;
+  const empty =
+    rows.length === 0 &&
+    view.questions.length === 0 &&
+    (view.problem ?? view.unreadable) === undefined;
   return { rows, queries, empty };
 }
 

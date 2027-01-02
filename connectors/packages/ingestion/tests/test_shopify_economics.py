@@ -4,14 +4,13 @@ from decimal import Decimal
 
 import pytest
 
+from analytics_ingestion.shopify.errors import ContractError
 from analytics_ingestion.shopify.jsonvalue import JsonObject, objects
 from analytics_ingestion.shopify.order_model import (
     NESTED_TABLES,
     ORDER_COLUMNS,
 )
 from analytics_ingestion.shopify.order_parse import (
-    OrderException,
-    ParsedOrder,
     RefundChildren,
     parse_order,
 )
@@ -153,7 +152,7 @@ def rich_shop() -> FakeShop:
     return shop
 
 
-def parse(shop: FakeShop) -> ParsedOrder:
+def parse(shop: FakeShop) -> JsonObject:
     order_id = "gid://shopify/Order/1"
     children = {
         refund_id: RefundChildren(
@@ -165,7 +164,7 @@ def parse(shop: FakeShop) -> ParsedOrder:
         for refund_id, child in shop.refund_children.items()
     }
     parsed = parse_order(SHOP, shop.orders[order_id], shop.lines[order_id], children)
-    assert isinstance(parsed, ParsedOrder)
+    assert parsed is not None
     return parsed
 
 
@@ -204,8 +203,8 @@ def test_sales_keep_signed_money_and_type_specific_context(kind: str) -> None:
         }
     ]
     parsed = parse_order(SHOP, source, [], {})
-    assert isinstance(parsed, ParsedOrder)
-    agreement = objects(parsed.content["agreements"], "agreements")[0]
+    assert parsed is not None
+    agreement = objects(parsed["agreements"], "agreements")[0]
     assert agreement["refund_id"] == "gid://shopify/Refund/1"
     mapped = objects(agreement["sales"], "sales")[0]
     assert mapped["total_amount_shop_amount"] == Decimal("-1.123456789")
@@ -243,16 +242,28 @@ def test_international_tax_inclusive_order_keeps_source_currency_and_address() -
     )
     source["discountApplications"] = [manual]
     parsed = parse_order(SHOP, source, [], {})
-    assert isinstance(parsed, ParsedOrder)
-    assert parsed.content["original_total_price_shop_amount"] == Decimal("12.123456789")
-    assert parsed.content["original_total_price_presentment_amount"] == Decimal("10.00")
-    assert parsed.content["original_total_price_presentment_currency"] == "EUR"
-    assert parsed.content["shipping_address_country_code"] == "FR"
-    assert parsed.content["shipping_address_province_code"] is None
-    assert parsed.content["taxes_included"] is True
-    application = objects(parsed.content["discount_applications"], "discounts")[0]
+    assert parsed is not None
+    assert parsed["original_total_price_shop_amount"] == Decimal("12.123456789")
+    assert parsed["original_total_price_presentment_amount"] == Decimal("10.00")
+    assert parsed["original_total_price_presentment_currency"] == "EUR"
+    assert parsed["shipping_address_country_code"] == "FR"
+    assert parsed["shipping_address_province_code"] is None
+    assert parsed["taxes_included"] is True
+    application = objects(parsed["discount_applications"], "discounts")[0]
     assert application["value_amount"] == Decimal("1.25")
     assert application["value_currency"] == "EUR"
+
+
+def test_long_rates_and_percentages_round_to_the_stored_scale() -> None:
+    shop = rich_shop()
+    source = shop.orders["gid://shopify/Order/1"]
+    source["taxLines"] = [{**tax(), "rate": 0.08875000000000001}]
+    seventh = {"__typename": "PricingPercentageValue", "percentage": 100 / 7}
+    source["discountApplications"] = [{**discount(0), "value": seventh}]
+    content = parse(shop)
+    assert objects(content["tax_lines"], "taxes")[0]["rate"] == Decimal("0.08875")
+    [application] = objects(content["discount_applications"], "discounts")
+    assert application["value_percentage"] == Decimal("14.285714286")
 
 
 def test_parsed_rows_fill_exactly_the_declared_columns() -> None:
@@ -282,7 +293,7 @@ def test_parsed_rows_fill_exactly_the_declared_columns() -> None:
             for child in objects(row[key], key):
                 walk((*path, key), child)
 
-    walk((), parsed.content)
+    walk((), parsed)
     assert seen == {(), *NESTED_TABLES}
 
 
@@ -293,4 +304,5 @@ def test_missing_line_fulfillment_evidence_rejects_new_observation(field: str) -
     item = line(1)
     item.update(unfulfilledQuantity=1, nonFulfillableQuantity=0, requiresShipping=True)
     del item[field]
-    assert isinstance(parse_order(SHOP, order(1), [item], {}), OrderException)
+    with pytest.raises(ContractError, match=field):
+        _ = parse_order(SHOP, order(1), [item], {})

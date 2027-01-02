@@ -108,6 +108,20 @@ describe("converse", () => {
     });
   });
 
+  it("starts nothing for a caller who had already stopped waiting", async () => {
+    const waiting = fakeSandbox(async (run) => {
+      await run.read();
+      await run.read();
+    });
+    const limits = { ...LIMITS, ms: 500 };
+    expect(
+      await rejectionOf(
+        converse(waiting, { code: "", call: ok, signal: AbortSignal.abort(), limits }),
+      ),
+    ).toMatchObject({ message: "The run was stopped before it finished." });
+    expect(waiting.stops).toBe(0);
+  });
+
   it("stops when the caller stops waiting", async () => {
     const stop = new AbortController();
     const waiting = fakeSandbox(async (run) => {

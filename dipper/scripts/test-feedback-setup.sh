@@ -43,3 +43,11 @@ if grep -q restart "$root/calls"; then exit 1; fi
 run <<<$'example-web.service\n\ngithub_pat_test_2\nRESTART'
 grep -qx 'DIPPER_PRIVATE_FEEDBACK_TOKEN=github_pat_test_2' "$file"
 grep -q 'try-restart example-web.service' "$root/calls"
+# A step that fails leaves no copy of the token behind.
+printf '#!/bin/sh\nexit 1\n' >"$root/mv"
+chmod +x "$root/mv"
+if bash "$wizard" example-host >"$root/output" 2>&1 <<<$'example-web.service\n\ngithub_pat_test_3\nno'; then exit 1; fi
+if grep -rq github_pat_test_3 "$root/.config"; then
+  echo "The token was left behind." >&2
+  exit 1
+fi

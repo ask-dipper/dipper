@@ -46,7 +46,11 @@ export function useKeptBox({ text, keep, multiline = false }: KeptBoxOptions): K
         return;
       }
       // A change that fails has told the page why (drafts/use-draft.ts), and the old text returns.
-      void kept.then(clear, clear);
+      // Anything typed since stays.
+      const settle = (): void => {
+        setTyped((now) => (now === typed ? undefined : now));
+      };
+      void kept.then(settle, settle);
     },
     onKeyDown: (event) => {
       if (event.key === "Enter" && (!multiline || event.metaKey || event.ctrlKey)) {

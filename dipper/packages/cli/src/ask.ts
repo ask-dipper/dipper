@@ -15,7 +15,7 @@ import {
 } from "@dipper/core";
 import type { Arguments } from "./arguments.ts";
 import type { Caller } from "./caller.ts";
-import { argumentError, CallError, reportFailure, type Output } from "./io.ts";
+import { argumentError, CallError, printable, reportFailure, type Output } from "./io.ts";
 import { ServerError } from "./remote/errors.ts";
 import { commandLine } from "./usage.ts";
 
@@ -229,12 +229,6 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
     "\n",
   );
 }
-
-/**
- * Text without control characters but line breaks and tabs. A reply can quote a web page or a
- * customer's words, which must not drive the terminal.
- */
-const printable = (text: string): string => text.replaceAll(/(?![\n\t])\p{Cc}/gu, "");
 
 /** Sends the message and prints the reply. Returns the exit code: 1 when it ended unfinished. */
 export async function ask({ text, conversation, attach = [] }: Ask, io: AskIo): Promise<number> {

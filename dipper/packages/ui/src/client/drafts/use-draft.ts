@@ -152,7 +152,7 @@ function useUndoKey(undo: () => void, on: boolean, can: () => boolean): void {
       return undefined;
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (isShortcut(event, "z") && !event.shiftKey && !isTyping(event.target) && can()) {
+      if (isShortcut(event, "z") && !isTyping(event.target) && can()) {
         event.preventDefault();
         undo();
       }

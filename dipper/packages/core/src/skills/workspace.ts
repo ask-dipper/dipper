@@ -3,6 +3,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withRepoChange } from "../model/change-repo.ts";
 import { MARKDOWN_PARTS } from "../parse.ts";
+import { printYaml } from "../repo/yaml-print.ts";
 import { skillFile } from "./file.ts";
 import { patchPersonal } from "./personal-writes.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
@@ -17,7 +18,7 @@ function switchedFile(before: string | undefined, name: string, enabled: boolean
   }
   const doc = parseDocument(parts[1] ?? "");
   doc.set("dipperEnabled", enabled);
-  return `---\n${doc.toString()}---\n${parts[2] ?? ""}`;
+  return `---\n${printYaml(doc)}---\n${parts[2] ?? ""}`;
 }
 
 async function presetConfig(
@@ -38,7 +39,7 @@ async function presetConfig(
     );
   }
   doc.setIn(["skills", "off"], enabled ? off.filter((n) => n !== name) : [...off, name]);
-  return doc.toString();
+  return printYaml(doc);
 }
 
 /** Switches a skill on or off for everyone who can run it: its owner's own, or the workspace's. */

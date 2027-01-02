@@ -22,21 +22,30 @@ export interface CustomAppPageProps {
   readonly api: SandboxApi & Pick<Api, "getCustomApp">;
 }
 
-function useEscapeExit(active: boolean, onExit: () => void): void {
+function useFullscreen() {
+  const [on, setOn] = useState(false);
+  const exit = useCallback(() => {
+    setOn(false);
+  }, []);
   useEffect(() => {
-    if (!active) {
+    if (!on) {
       return undefined;
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onExit();
+      // A dialog over the app closes first.
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        exit();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [active, onExit]);
+  }, [on, exit]);
+  const enter = (): void => {
+    setOn(true);
+  };
+  return { on, enter, exit };
 }
 
 function HeaderControls({
@@ -72,32 +81,44 @@ function HeaderControls({
   );
 }
 
-function FullscreenShell({
+/**
+ * The app under its header, or alone over the whole window. The app keeps its place in the tree
+ * either way, since a frame that moves starts its app again from the top.
+ */
+function Shell({
   title,
-  canvas,
-  onExit,
+  fullscreen,
+  header,
+  children,
 }: {
   readonly title: string;
-  readonly canvas: ReactNode;
-  readonly onExit: () => void;
+  readonly fullscreen: ReturnType<typeof useFullscreen>;
+  readonly header: ReactNode;
+  readonly children: ReactNode;
 }): ReactNode {
   return (
     <div
-      role="region"
-      aria-label={`${title} full screen`}
-      className="fixed inset-0 z-50 flex flex-col bg-background"
+      {...(fullscreen.on ? { role: "region", "aria-label": `${title} full screen` } : {})}
+      className={
+        fullscreen.on
+          ? "fixed inset-0 z-50 flex flex-col bg-background"
+          : "flex min-h-[calc(100dvh-var(--chrome,3.5rem))] flex-1 flex-col"
+      }
     >
-      {canvas}
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="fixed right-4 bottom-4 z-50 gap-1.5 bg-card shadow-pop"
-        onClick={onExit}
-      >
-        <Minimize2Icon aria-hidden="true" className="size-3.5" />
-        Exit full screen
-      </Button>
+      {fullscreen.on ? null : header}
+      {children}
+      {fullscreen.on ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="fixed right-4 bottom-4 z-50 gap-1.5 bg-card shadow-pop"
+          onClick={fullscreen.exit}
+        >
+          <Minimize2Icon aria-hidden="true" className="size-3.5" />
+          Exit full screen
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -157,43 +178,35 @@ export function CustomAppPage({
   api,
 }: CustomAppPageProps): ReactNode {
   const [safetyOpen, setSafetyOpen] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
-  const exitFullscreen = useCallback(() => {
-    setFullscreen(false);
-  }, []);
-  useEscapeExit(fullscreen, exitFullscreen);
-
+  const fullscreen = useFullscreen();
   const isDraft = draft.view !== undefined;
   const custom = (draft.view?.app ?? app).custom;
   const versionKey = String(draft.view?.version ?? 0);
   const tables = useCustomTables(api, app.id, isDraft, safetyOpen, draft.view?.customReview);
-  const canvas = (
-    <SandboxFrame
-      appId={app.id}
-      title={title}
-      isDraft={isDraft}
-      versionKey={versionKey}
-      api={api}
-    />
-  );
-  if (fullscreen) {
-    return <FullscreenShell title={title} canvas={canvas} onExit={exitFullscreen} />;
-  }
   const controls = (
     <HeaderControls
       onSafety={() => {
         setSafetyOpen(true);
       }}
-      onFullscreen={() => {
-        setFullscreen(true);
-      }}
+      onFullscreen={fullscreen.enter}
     />
   );
-  return (
-    <div className="flex min-h-[calc(100dvh-var(--chrome,3.5rem))] flex-1 flex-col">
+  const header = (
+    <>
       <CustomAppHeader {...{ title, heading, timezone, draft, controls }} />
       <DraftNote view={draft.view} />
-      {canvas}
+    </>
+  );
+  return (
+    <Shell {...{ title, fullscreen, header }}>
+      <SandboxFrame
+        appId={app.id}
+        title={title}
+        isDraft={isDraft}
+        versionKey={versionKey}
+        api={api}
+        onEscape={fullscreen.on ? fullscreen.exit : undefined}
+      />
       {custom === undefined ? null : (
         <DataSafetyDialog
           open={safetyOpen}
@@ -203,6 +216,6 @@ export function CustomAppPage({
           {...{ title, custom, tables }}
         />
       )}
-    </div>
+    </Shell>
   );
 }

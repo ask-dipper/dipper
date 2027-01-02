@@ -5,7 +5,7 @@ import { setTimeout as after } from "node:timers/promises";
 import type { TurnState } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, Harness } from "@earendil-works/pi-durable";
-import { newestFirst } from "../content/transcript.ts";
+import { lastModelMessage } from "../conversations/latest.ts";
 import { runningOver } from "../conversations/running.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { failureLine } from "./events.ts";
@@ -36,15 +36,9 @@ async function timeUp({ ms, signal }: Limit, stop: AbortSignal): Promise<boolean
  * one it retried is followed by the retry, so only a failure that comes last stands.
  */
 async function problemOf(conversation: Conversation): Promise<string | undefined> {
-  for await (const { model } of newestFirst(conversation)) {
-    const last = model?.at(-1);
-    if (last === undefined) {
-      continue;
-    }
-    if (last.role === "assistant" && last.stopReason === "error") {
-      return failureLine(last.errorMessage);
-    }
-    break;
+  const last = await lastModelMessage(conversation);
+  if (last?.role === "assistant" && last.stopReason === "error") {
+    return failureLine(last.errorMessage);
   }
   return (await stoppedAtLimit(conversation)) ? STOPPED : undefined;
 }

@@ -3,10 +3,8 @@
 import type { Transition } from "motion/react";
 import {
   createContext,
-  type Dispatch,
   type ReactNode,
   type RefObject,
-  type SetStateAction,
   useContext,
   useEffect,
   useMemo,
@@ -76,7 +74,7 @@ export interface TooltipData {
 
 export interface TooltipState {
   readonly tooltipData: TooltipData | null;
-  readonly setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
+  readonly setTooltipData: (data: TooltipData | null) => void;
 }
 
 export interface ChartContextValue extends TooltipState, ChartReveal, YScales {

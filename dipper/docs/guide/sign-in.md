@@ -29,6 +29,8 @@ page works on its own.
    [ask your first question](ask-a-question.md). If you opened a link to a
    specific dashboard or app, Dipper takes you straight there instead.
 
+You stay signed in until you go 7 days without using Dipper in that browser.
+
 If your session expires while you’re looking at an app, signing in again brings
 you back to the same page with your filters intact.
 

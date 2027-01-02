@@ -213,14 +213,14 @@ function Discard({ actions, count }: DiscardProps): ReactNode {
   );
 }
 
-/**
- * The person's yes to publish though some saved checks prove nothing. It covers only the run it was
- * given on, so a new version or another run asks again.
- */
 /** A custom app's draft holds its files as they are, with no list of changes to undo one of. */
 export const takesUndo = ({ app, customReview }: DraftView): boolean =>
   customReview === undefined || (app !== null && app.custom === undefined);
 
+/**
+ * The person's yes to publish though some saved checks prove nothing. It covers only the run it was
+ * given on, so a new version or another run asks again.
+ */
 function useAcceptance({ version, customReview }: DraftView) {
   const [acceptedRun, setAcceptedRun] = useState<string>();
   const run = `${String(version)} ${customReview?.saved?.ranAt ?? ""}`;

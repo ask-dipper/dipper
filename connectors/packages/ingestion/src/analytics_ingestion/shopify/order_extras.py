@@ -46,8 +46,8 @@ class _Moved(Exception):
     """The order changed or vanished while its lists were read."""
 
 
-def with_extras(client: ShopifyClient, followed: Followed) -> tuple[Followed, int]:
-    """The orders with their extra data merged in, and how many moved."""
+def with_extras(client: ShopifyClient, followed: Followed) -> Followed:
+    """The orders with their extra data merged in, without those that moved."""
     ids = [gid(data.get("id"), "Order", "order.id") for data, _ in followed]
     nodes: list[JsonObject | None] = []
     for batch in batched(ids, EXTRAS_PER_REQUEST):
@@ -61,7 +61,7 @@ def with_extras(client: ShopifyClient, followed: Followed) -> tuple[Followed, in
         except _Moved:
             continue
         kept.append(({**data, **extras}, lines))
-    return kept, len(followed) - len(kept)
+    return kept
 
 
 class _Extras:

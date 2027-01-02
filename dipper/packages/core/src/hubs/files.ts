@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Value } from "typebox/value";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Weekday } from "../dates/calendar.ts";
+import { readDocument } from "../parse.ts";
 import { repoText } from "../repo/files.ts";
 import { ifMissing, CommandError } from "../errors.ts";
 import { parsedFiles } from "../repo/parsed-files.ts";
@@ -34,11 +35,11 @@ export async function listHubIds(repoDir: string): Promise<string[]> {
 
 /** Checks a hub file's text. Its id must match the file's name. */
 export function checkHubText(text: string, id: string, weekStart: Weekday): CheckedHub {
-  const document = parseDocument(text);
-  if (document.errors.length > 0) {
-    return { ok: false, problems: document.errors.map((error) => error.message) };
+  const read = readDocument(parseDocument(text));
+  if ("problems" in read) {
+    return { ok: false, problems: read.problems };
   }
-  const checked = checkHub(document.toJS(), weekStart);
+  const checked = checkHub(read.value, weekStart);
   if (!checked.ok || checked.hub.id === id) {
     return checked;
   }

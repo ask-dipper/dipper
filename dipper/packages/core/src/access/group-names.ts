@@ -8,6 +8,7 @@ import {
   isPair,
   isScalar,
   isSeq,
+  parse,
   parseDocument,
   visit,
   type Document,
@@ -108,8 +109,10 @@ function spliced(text: string, splices: readonly Splice[], at = 0): string {
 /** The text with each name of the group swapped for its new name, and nothing else changed. */
 export function renameGroupIn(kind: GroupFileKind, text: string, from: string, to: string): string {
   const { at, yaml } = yamlPart(kind, text);
+  // YAML reads a bare `true` or `null` as no name at all.
+  const written = parse(to) === to ? to : JSON.stringify(to);
   const splices = namesOf(parseDocument(yaml), kind, from).flatMap(({ range }): Splice[] =>
-    range ? [[range[0], range[1], to]] : [],
+    range ? [[range[0], range[1], written]] : [],
   );
   return spliced(text, splices, at);
 }

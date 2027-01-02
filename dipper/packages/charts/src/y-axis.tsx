@@ -18,18 +18,8 @@ export interface YAxisProps {
   readonly numTicks?: number | undefined;
   /** Exact tick values, in place of the scale's own. Overrides numTicks. */
   readonly tickValues?: readonly number[] | undefined;
-  /** Custom formatter for tick labels (e.g. USD), in place of 1000 as "1k". */
-  readonly formatValue?: ((value: number) => string) | undefined;
-}
-
-function formatLabel(value: number, formatValue?: (value: number) => string): string {
-  if (formatValue !== undefined) {
-    return formatValue(value);
-  }
-  if (value >= 1000) {
-    return `${(value / 1000).toFixed(0)}k`;
-  }
-  return String(value);
+  /** Writes a tick's label, such as in dollars. */
+  readonly formatValue: (value: number) => string;
 }
 
 interface YAxisTickItem {
@@ -44,11 +34,12 @@ function buildYAxisTicks(
   marginTop: number,
 ): YAxisTickItem[] {
   const { numTicks = Y_AXIS_DEFAULT_TICK_COUNT, tickValues: exactTicks, formatValue } = props;
-  const tickValues = exactTicks ?? resolveYAxisTicks(yScale, numTicks, MIN_TICK_SPACING);
+  const tickValues =
+    exactTicks ?? resolveYAxisTicks(yScale, numTicks, MIN_TICK_SPACING, formatValue);
   return tickValues.map((value) => ({
     value,
     y: yScale(value) + marginTop,
-    label: formatLabel(value, formatValue),
+    label: formatValue(value),
   }));
 }
 
