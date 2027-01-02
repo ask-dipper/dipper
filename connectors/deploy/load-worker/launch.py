@@ -25,6 +25,14 @@ def client_folder(mounts: dict[str, str]) -> Path:
     return repo
 
 
+def control_folders(given: list[str]) -> dict[str, str]:
+    loads = dict(item.split("=", 1) for item in given)
+    for name, folder in loads.items():
+        if not re.fullmatch("[a-z_]+", name) or not Path(folder).is_absolute():
+            raise ValueError("Write each load as source=/its/private/folder")
+    return loads
+
+
 def start(a: argparse.Namespace) -> None:
     ids = docker(
         "ps",
@@ -64,17 +72,13 @@ def start(a: argparse.Namespace) -> None:
     ):
         raise RuntimeError("Unexpected warehouse")
     [network] = service["NetworkSettings"]["Networks"]
-    if not a.control.is_absolute() or not a.control.is_dir():
-        raise ValueError("Need private control directory")
-    legacy = Path(mounts["/var/lib/analytics/ingestion"]) / "roster"
-    if not legacy.is_dir():
-        raise RuntimeError("Legacy state missing")
+    loads = control_folders(a.load)
     args = [
         "docker",
         "run",
         "-d",
         "--name",
-        a.project + "-roster-worker",
+        a.project + "-load-worker",
         "--network",
         network,
         "--restart",
@@ -89,16 +93,16 @@ def start(a: argparse.Namespace) -> None:
         "--pids-limit",
         "240",
         "--read-only",
-        "--log-driver=none",
+        "--log-driver=local",
+        "--log-opt",
+        "max-size=5m",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
         "--tmpfs",
         "/tmp:exec,size=1400m,mode=1777",
-        "--mount",
-        f"type=bind,source={legacy},target=/legacy,readonly",
-        "--mount",
-        f"type=bind,source={a.control},target=/control",
     ]
+    for name, folder in loads.items():
+        args.extend(["--mount", f"type=bind,source={folder},target=/control/{name}"])
 
     def ro(path: str, src: str | Path) -> None:
         args.extend(["--mount", f"type=bind,source={src},target={path},readonly"])
@@ -109,16 +113,18 @@ def start(a: argparse.Namespace) -> None:
         "/run/secrets/snowflake_private_key",
     ):
         ro(path, mounts[path])
-    for f in ("roster.json", "source-settings.pub"):
-        ro("/run/secrets/sources/" + f, Path(mounts["/run/secrets/sources"]) / f)
+    # The folder, so a key replaced in Dipper reaches the next run.
+    ro("/run/secrets/sources", mounts["/run/secrets/sources"])
+    state = mounts["/var/lib/analytics/ingestion"]
+    if "roster" in loads:
+        # Only to check that Dagster is locked out of it.
+        ro("/legacy", Path(state) / "roster")
+    if set(loads) - {"roster"}:
+        args.extend(
+            ["--mount", f"type=bind,source={state},target=/var/lib/analytics/ingestion"]
+        )
     settings = {k: env[k] for k in keys}
-    settings.update(
-        ROSTER_VERSION=a.version,
-        ROSTER_TIMEZONE=a.zone,
-        ROSTER_FIRST=a.first,
-        ROSTER_DATABASE=a.database,
-        ROSTER_ROLE=a.role,
-    )
+    settings.update(LOADS=",".join(loads), LOAD_DATABASE=a.database, LOAD_ROLE=a.role)
     for key in settings:
         args.extend(["-e", key])
     subprocess.run([*args, a.image], env={**os.environ, **settings}, check=True)
@@ -133,10 +139,7 @@ if __name__ == "__main__":
         "role",
         "base",
         "image",
-        "version",
-        "zone",
-        "first",
     ]:
         parser.add_argument("--" + name, required=True)
-    parser.add_argument("--control", type=Path, required=True)
+    parser.add_argument("--load", action="append", required=True)
     start(parser.parse_args())

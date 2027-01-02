@@ -16,6 +16,8 @@ class Guard:
     """
 
     failure: str | None = None
+    # Only for a caller that knows which kinds of error are safe to quote.
+    error: BaseException | None = None
     places: tuple[tuple[str, int | None], ...] = ()
 
     def __enter__(self) -> Self:
@@ -24,12 +26,13 @@ class Guard:
     def __exit__(
         self,
         kind: type[BaseException] | None,
-        _error: BaseException | None,
+        error: BaseException | None,
         trace: TracebackType | None,
     ) -> bool:
         if kind is None or not issubclass(kind, Exception):
             return False
         self.failure = kind.__name__
+        self.error = error
         self.places = tuple(
             (os.path.basename(frame.filename), frame.lineno)
             for frame in traceback.extract_tb(trace)[-6:]

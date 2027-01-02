@@ -116,7 +116,7 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 ## Assigning a load to a separate worker
 
 An operator can transfer a single load with one daily schedule to the
-[private worker](../../connectors/deploy/roster-worker/README.md). Keep the
+[private worker](../../connectors/deploy/load-worker/README.md). Keep the
 Dagster job and schedule in the catalog, with the schedule stopped. Fence
 the old writer before routing requests. Under `DIPPER_DATA_DIR`, install a
 private `load-worker.json` alongside the worker's control directory:
