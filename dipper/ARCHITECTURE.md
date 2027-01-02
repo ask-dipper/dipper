@@ -334,7 +334,7 @@ The checks are part of the design, since most of this code was written by agents
 ```mermaid
 flowchart LR
   commit(["git commit"]) --> hook["Commit hook<br/>secret scan, data-file check,<br/>format and lint-fix"]
-  hook --> push(["git push"]) --> prepush["Push hook<br/>blocked names, secrets"]
+  hook --> push(["git push"]) --> prepush["Push hook<br/>blocked names, secrets,<br/>quick checks"]
   prepush --> ci["CI on main<br/>every check, and the tests<br/>the push can affect"]
   ci --> nightly["Passing push<br/>update the nightly prerelease"]
   stable["Scheduled or manual run<br/>with pending entries"] --> release["All checks, unit and Python tests<br/>then a numbered release"]
