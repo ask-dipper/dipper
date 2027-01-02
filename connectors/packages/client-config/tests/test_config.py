@@ -345,6 +345,7 @@ def test_invalid_settings_name_the_field(extra: str, message: str) -> None:
         ("key: [unclosed\n", r"client\.yaml: file is not valid YAML"),
         ("version: !!int one\n", r"client\.yaml: file is not valid YAML"),
         ("version: !!bool one\n", r"client\.yaml: file is not valid YAML"),
+        ("version: !!int ''\n", r"client\.yaml: file is not valid YAML"),
     ],
 )
 def test_invalid_top_level_settings(text: str, message: str) -> None:

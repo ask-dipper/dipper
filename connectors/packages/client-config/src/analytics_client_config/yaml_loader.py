@@ -51,7 +51,7 @@ def read_yaml(text: str, origin: str) -> object:
         return cast(object, yaml.load(text, Loader=_ConfigLoader))
     except ConfigError as error:
         raise ConfigError(f"{origin}: {error}") from None
-    except (yaml.YAMLError, ValueError, KeyError) as error:
+    except (yaml.YAMLError, ValueError, LookupError) as error:
         # A tag its text does not fit, such as ``!!int one``, raises the last two.
         location = ""
         if isinstance(error, MarkedYAMLError) and error.problem_mark:
