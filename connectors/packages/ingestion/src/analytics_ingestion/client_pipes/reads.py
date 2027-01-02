@@ -73,7 +73,8 @@ def _pairs(text: str) -> _Fields:
 def _body_fields(body: str) -> _Fields:
     """The body's fields: a JSON object's, those of each in a JSON list, or a
     form's. GraphQL may also come as the whole body, so text that isn't JSON
-    counts as a query too."""
+    counts as a query too. A server may skip a byte order mark at the start."""
+    body = body.removeprefix("\ufeff")
     try:
         found = cast(object, json.loads(body))
     except ValueError:

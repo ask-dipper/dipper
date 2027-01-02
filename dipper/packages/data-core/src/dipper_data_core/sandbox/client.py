@@ -12,7 +12,7 @@ answer: text, and at most one table, which the chat shows labeled Custom calcula
 import math
 from collections.abc import Mapping, Sequence
 from datetime import date
-from typing import Literal, Protocol
+from typing import Literal, Protocol, SupportsFloat
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
@@ -177,9 +177,23 @@ def cell(value: object) -> Cell:
 
 
 def _scalar(value: object) -> object:
-    """A NumPy number as Python's own, and anything else as it is, such as an array of several."""
+    """A NumPy value as Python's own, and anything else as it is, such as an array of several."""
     item = getattr(value, "item", None)
-    return item() if callable(item) and getattr(value, "size", 1) == 1 else value
+    if not callable(item) or getattr(value, "size", 1) != 1:
+        return value
+    found = item()
+    unit, astype = str(getattr(value, "dtype", "")), getattr(value, "astype", None)
+    if (
+        callable(astype)
+        and isinstance(found, int)
+        and unit in {"datetime64[ns]", "timedelta64[ns]"}
+    ):
+        # Python's own times have no nanoseconds, so NumPy gives these as a count of them.
+        return _scalar(astype(unit.replace("[ns]", "[us]")))
+    if isinstance(found, SupportsFloat) and type(found).__name__ == "longdouble":
+        return float(found)
+    # A long complex number has no Python type either.
+    return value if type(found) is type(value) else found
 
 
 type Kind = Literal["number", "string", "time", "boolean"]
@@ -197,7 +211,7 @@ def _kind(value: object) -> Kind:
 
 
 def _column(name: str, values: list[object]) -> Column:
-    kinds: set[Kind] = {_kind(value) for value in values if not _is_missing(value)}
+    kinds: set[Kind] = {_kind(value) for value in map(_scalar, values) if not _is_missing(value)}
     kind: Kind = kinds.pop() if len(kinds) == 1 else "string"
     return Column(name=name, title=name, type=kind)
 

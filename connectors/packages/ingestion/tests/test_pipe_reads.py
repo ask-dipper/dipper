@@ -51,6 +51,8 @@ def test_a_change_hidden_in_a_read_is_refused() -> None:
     assert "in a header" in str(
         problem(Request("GET", BASE + "tickets", headers=padded))
     )
+    for marked in ('\ufeff{"_method": "delete"}', b'\xef\xbb\xbf{"_method": "delete"}'):
+        assert "in its body" in str(problem(Request("POST", search, data=marked)))
     twice = "_method=DELETE&_method=GET"
     assert "in its body" in str(problem(Request("POST", search, data=twice)))
 

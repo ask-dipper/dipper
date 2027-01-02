@@ -4,11 +4,18 @@ The run has no network. Dipper holds the container's standard input and output, 
 is a line the run writes, and Dipper's answer is the next line it reads.
 """
 
-from typing import IO, Literal
+from typing import IO, Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import AfterValidator, BaseModel, ConfigDict, JsonValue
 
-type Cell = str | int | float | bool | None
+
+def _sendable(text: str) -> str:
+    """The text with each half of a split character, which UTF-8 can't hold, as U+FFFD."""
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
+type Text = Annotated[str, AfterValidator(_sendable)]
+type Cell = Text | int | float | bool | None
 
 
 class _Message(BaseModel):
@@ -59,8 +66,8 @@ class Call(_Message):
 class Column(_Message):
     """One column of the table a script returns."""
 
-    name: str
-    title: str
+    name: Text
+    title: Text
     type: Literal["number", "string", "time", "boolean"]
 
 
@@ -68,16 +75,16 @@ class Table(_Message):
     """The one table a run may return, shaped as a query's result."""
 
     columns: list[Column]
-    rows: list[dict[str, Cell]]
+    rows: list[dict[Text, Cell]]
 
 
 class Done(_Message):
     """The run's last line: what it printed, its answer, and the error that stopped it, if any."""
 
-    printed: str
-    answer: str | None = None
+    printed: Text
+    answer: Text | None = None
     table: Table | None = None
-    error: str | None = None
+    error: Text | None = None
 
 
 class End(_Message):

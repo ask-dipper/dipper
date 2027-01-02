@@ -15,12 +15,16 @@ from dipper_data_core.functions.support import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from dipper_data_core.functions.support import Vector
 
 DAY, WEEK, MONTH, QUARTER = 1, 7, 28, 90
 SHORTEST_YEAR = 365
 MIN_SEASONS = 3
 REPEATS = 0.5
+# The most slopes to hold at once: a long series has more than a code run's memory can.
+SLOPES_HELD = 5_000_000
 
 
 @dataclass
@@ -78,10 +82,51 @@ def candidates(times: pd.Series) -> list[int]:
     return [4] if QUARTER <= days < SHORTEST_YEAR else []
 
 
+def _slopes(values: Vector, season: int) -> Iterator[Vector]:
+    """The slopes between every two periods a whole number of seasons apart, one gap at a time."""
+    for lag in range(season, len(values), season):
+        yield (values[lag:] - values[:-lag]) / lag
+
+
+def _ranked(values: Vector, season: int, rank: int, count: int) -> float:
+    """The slope at a rank from the smallest, of `count`, holding few of them at once.
+
+    Each round reads a sample of the slopes still in range and cuts the range just past where the
+    rank should be, then counts them all to keep the side that holds it. So the answer is exact.
+    """
+    low, high, below = -np.inf, np.inf, 0
+    while True:
+        step = -(-count // SLOPES_HELD)
+        # A copy, as a part of an array keeps the whole of it in memory.
+        held = np.concatenate(
+            [
+                found[(found >= low) & (found <= high)][::step].copy()
+                for found in _slopes(values, season)
+            ]
+        )
+        if step == 1:
+            return float(np.partition(held, rank - below)[rank - below])
+        place = (rank - below) / count
+        place += -0.01 if place > 1 / 2 else 0.01
+        at = int(place * len(held))
+        cut = float(np.partition(held, at)[at])
+        under = sum(int(np.count_nonzero(found < cut)) for found in _slopes(values, season))
+        upto = sum(int(np.count_nonzero(found <= cut)) for found in _slopes(values, season))
+        if rank < under:
+            high, count = float(np.nextafter(cut, -np.inf)), under - below
+        elif rank >= upto:
+            low, count, below = float(np.nextafter(cut, np.inf)), below + count - upto, upto
+        else:
+            return cut
+
+
 def slope_of(values: Vector, season: int) -> float:
     """The middle of the slopes between every two periods a whole number of seasons apart."""
-    lags = range(season, len(values), season)
-    return float(np.median(np.concatenate([(values[lag:] - values[:-lag]) / lag for lag in lags])))
+    count = sum(len(values) - lag for lag in range(season, len(values), season))
+    if count <= SLOPES_HELD:
+        return float(np.median(np.concatenate(list(_slopes(values, season)))))
+    ranks = {(count - 1) // 2, count // 2}
+    return float(np.mean([_ranked(values, season, rank, count) for rank in sorted(ranks)]))
 
 
 def detrended(values: Vector) -> Vector:
