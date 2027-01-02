@@ -367,6 +367,25 @@ export const EditedApp = Type.Object(
 );
 export type EditedApp = Static<typeof EditedApp>;
 
+/** What a change to a slide deck returns: the deck as it was saved, for everyone who can open it. */
+export const SavedDeck = Type.Object(
+  {
+    id: AppId,
+    live: Type.Literal(true, {
+      description:
+        "The change is saved, and everyone who can open the deck sees it. There is no draft and nothing to publish.",
+    }),
+    app: App,
+    can: AppCan,
+    message: Type.String({ description: "What changed, as the deck's history says it." }),
+    changed: Type.Array(ComponentId, { description: "The components the change touched." }),
+    path: Type.String({ description: "The deck's address in the web app." }),
+    url: DraftLink.url,
+  },
+  strict,
+);
+export type SavedDeck = Static<typeof SavedDeck>;
+
 /** What draft.publish returns: the app as published, and the commit message made from the changes. */
 export const Published = Type.Object(
   {

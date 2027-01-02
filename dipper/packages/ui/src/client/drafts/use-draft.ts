@@ -141,12 +141,12 @@ async function atSeen<T>(
 }
 
 /**
- * Undoes on ⌘Z (Ctrl+Z off a Mac) while the draft has changes, except while typing in a field.
+ * Undoes on ⌘Z (Ctrl+Z off a Mac) while `on`, except while typing in a field.
  * `can` checks at the key press itself, so a press right after another sends no second undo.
  * A layout effect listens in the same commit that shows the draft: a passive effect runs a task
  * later, so a press the moment the Undo button shows would do nothing.
  */
-function useUndoKey(undo: () => void, on: boolean, can: () => boolean): void {
+export function useUndoKey(undo: () => void, on: boolean, can: () => boolean): void {
   useLayoutEffect(() => {
     if (!on) {
       return undefined;

@@ -17,8 +17,10 @@ import type { DraftOnPage } from "../drafts/use-draft.ts";
 import { usePageChat } from "../page-chat.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDeckComments, type CommentsApi, type Where } from "./deck-comments.ts";
+import type { LiveDeck } from "./live-deck.ts";
 import { useSlideImages } from "./slide-images.ts";
 import { SlidesPage } from "./slides-page.tsx";
+import type { SaveDeckEdits } from "./use-deck-edits.ts";
 
 type LiveSlidesApi = AppApi &
   CommentsApi &
@@ -39,7 +41,12 @@ interface LiveSlidesPageProps extends Setting {
   readonly title: string;
   readonly heading?: ReactNode;
   readonly app: App & { readonly slides: Slides };
-  readonly draft: DraftOnPage;
+  /** The draft the deck had before decks saved live, and how edits are saved. */
+  readonly draft: Pick<DraftOnPage, "view"> & {
+    readonly actions: { readonly edit: SaveDeckEdits };
+  };
+  /** The saved deck, when edits are saved live. */
+  readonly live?: LiveDeck | undefined;
   readonly editable: boolean;
   readonly api: LiveSlidesApi;
 }
@@ -78,7 +85,7 @@ function formatCommentPrompt(
     const body = thread.messages.map((m) => `${m.author}: ${m.text}`).join(" | ");
     return `${String(idx + 1)}. Thread ${thread.id}, ${slideLabel}, ${target}: ${body}`;
   });
-  return `Update slide deck "${appId}" in a draft to address these pinned comments, then run app.check. Then answer each thread with app.slides.comments.reply, saying in a sentence what you changed or why you didn't, with changedElementIds. Leave resolving them to me.\n\n${lines.join("\n")}`;
+  return `Update slide deck "${appId}" to address these pinned comments, then run app.check. Then answer each thread with app.slides.comments.reply, saying in a sentence what you changed or why you didn't, with changedElementIds. Leave resolving them to me.\n\n${lines.join("\n")}`;
 }
 
 function useSendToDipper(appId: string) {
@@ -147,7 +154,7 @@ function useDeckReads(
 function editorActions(
   api: LiveSlidesApi,
   app: string,
-  draft: DraftOnPage,
+  draft: LiveSlidesPageProps["draft"],
 ): Pick<
   Parameters<typeof SlidesPage>[0],
   "onSaveEdits" | "onAddImage" | "onAddBrandFile" | "onAddBrandFont" | "onChangeBrandLibrary"
@@ -187,11 +194,22 @@ function useOpenedAt({ slides }: Slides) {
   return opened;
 }
 
+/** Reads the newest saved deck, for one that saves live. */
+function newestOf(live: LiveDeck | undefined, refresh: () => Promise<void>) {
+  return live === undefined
+    ? undefined
+    : async () => {
+        await refresh();
+        return live.newest();
+      };
+}
+
 export function LiveSlidesPage({
   title,
   heading,
   app,
   draft,
+  live,
   editable,
   api,
   ...setting
@@ -201,20 +219,22 @@ export function LiveSlidesPage({
   const { images } = useSlideImages(app.id, app.slides, api.getSlideImage);
   const opened = useOpenedAt(app.slides);
   const [where, setWhere] = useState<Where>({ slide: opened.initialSlideId });
-  const { comments, visitors } = useDeckComments(app.id, api, where);
+  const { comments, visitors, refresh } = useDeckComments(app.id, api, where, live);
   const onWhere = useCallback((slide: string, element: string | null) => {
     setWhere({ slide, ...(element === null ? {} : { element }) });
   }, []);
   const brandLibrary = useBrandLibrary(api);
   const sendToDipper = useSendToDipper(app.id);
   const { exportApp } = api;
-  // A file is made of the published app, so a deck with a draft has none to download.
+  // A file is made of the saved deck, so one with a draft from before has none to download.
   const canExport = exportApp !== undefined && draft.view === undefined;
 
   return (
     <SlidesPage
       {...setting}
       {...(editable ? editorActions(api, app.id, draft) : {})}
+      saving={editable ? live?.saving : undefined}
+      readNewest={editable ? newestOf(live, refresh) : undefined}
       app={app}
       title={title}
       heading={heading}

@@ -17,12 +17,12 @@ import { AppCheck } from "../apps/check-result.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
+import { draftsRepo, leaveDeckDraft, salesCube } from "../test/drafts-repo.ts";
 
 describe("slide decks", () => {
   const cube = salesCube();
 
-  it("creates a slide deck draft, edits slides and elements, and runs visual QA", async () => {
+  it("creates a slide deck, edits slides and elements, and runs visual QA", async () => {
     const repo = await draftsRepo(cube.cube);
 
     const created = await repo.run("li@acme.com", "app.create", {
@@ -72,7 +72,6 @@ describe("slide decks", () => {
 
     const checked = await repo.run("li@acme.com", "app.check", {
       app: "october-review",
-      draft: true,
     });
     const slidesOf = (reply: typeof checked) =>
       reply.ok ? Value.Parse(AppCheck, reply.result).slides : undefined;
@@ -93,7 +92,7 @@ describe("slide decks", () => {
         },
       ],
     });
-    const input = { app: "october-review", draft: true };
+    const input = { app: "october-review" };
     expect(slidesOf(await repo.run("li@acme.com", "app.check", input))).toMatchObject([
       { slideId: "s2", elementId: "aside", code: "text_overflow", severity: "warning" },
     ]);
@@ -209,8 +208,18 @@ describe("slide decks", () => {
   it("keeps a discarded deck's draft when what it stored couldn't be cleared", async () => {
     const repo = await draftsRepo(cube.cube);
     const deck = { kind: "app", name: "october-review" };
-    const start = { app: "october-review", title: "October review", kind: "slides" };
-    expect(await repo.run("li@acme.com", "app.create", start)).toMatchObject({ ok: true });
+    const file = {
+      id: "october-review",
+      title: "October review",
+      owner: "li@acme.com",
+      layout: [],
+    };
+    await leaveDeckDraft(repo, {
+      app: "october-review",
+      by: "li@acme.com",
+      ops: [],
+      deck: JSON.stringify({ ...file, slides: starterSlides("October review") }),
+    });
     const clearApp = async () => Promise.reject(new CommandError("upstream", "No database."));
     const away = { ...repo.as("li@acme.com"), customState: { ...memoryCustomState(), clearApp } };
     expect(await runCommand("draft.discard", deck, away)).toMatchObject({

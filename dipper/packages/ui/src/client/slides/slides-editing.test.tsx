@@ -40,7 +40,7 @@ function openDeck(
         {...CALENDAR}
         title="Review"
         app={app}
-        draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
+        draft={{ view: undefined, actions: { ...DRAFT_ACTIONS, edit } }}
         editable
         api={fakeApi({
           listSlideComments: async () => Promise.reject(new Error("Not read.")),

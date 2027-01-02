@@ -218,6 +218,7 @@ export {
   FilterChoice,
   segmentOptions,
   LiveApp,
+  SeenDeck,
   Name,
   ComponentId,
   OpenedApp,

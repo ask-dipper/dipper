@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, Undo2Icon } from "lucide-react";
 import {
   checkSlideDeck,
   resolveWorkspaceLayouts,
@@ -26,6 +26,7 @@ import {
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+import { Button } from "../../vendor/shadcn/button.tsx";
 import type { AppApi, Inputs } from "../api.ts";
 import { FilterBar } from "../app-view/filter-bar.tsx";
 import { useAppPage } from "../app-view/app-view.tsx";
@@ -36,6 +37,8 @@ import { dayOf } from "../data/when.ts";
 import type { ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { PageProvider, type Page } from "../page.ts";
+import { useUndoKey } from "../drafts/use-draft.ts";
+import { undoKeys } from "../navigation/keys.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDark } from "../theme/mode.ts";
 import { Problem } from "../states/problem.tsx";
@@ -54,6 +57,8 @@ import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
 import { useDeckEdits, type SaveDeckEdits } from "./use-deck-edits.ts";
 import { errorMessage } from "../data/load.ts";
+import { useHeldIndex } from "./held-index.ts";
+import type { Saving } from "./live-deck.ts";
 import { useElementKeys, useSlideNavigationKeys } from "./deck-keys.ts";
 import {
   duplicateElementOnSlide,
@@ -92,6 +97,10 @@ export interface SlidesPageProps extends Setting {
   readonly initialBrandOpen?: boolean | undefined;
   /** Saves hand edits. Without it they stay on the page. */
   readonly onSaveEdits?: SaveDeckEdits | undefined;
+  /** How saves stand, for a deck that saves live. */
+  readonly saving?: Saving | undefined;
+  /** Reads the newest saved deck, which Undo takes the person's change out of. */
+  readonly readNewest?: (() => Promise<Slides>) | undefined;
   /** Keeps a picture for the deck, or rejects with why it can't. */
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
   /** Keeps a logo or font with the company's brand. */
@@ -272,18 +281,55 @@ function SlidesHeader({
   count,
   heading,
   problem,
+  saves,
 }: {
   readonly title: string;
   readonly count: number;
   readonly heading?: ReactNode;
   readonly problem?: string | undefined;
+  readonly saves?: ReactNode;
 }): ReactNode {
   const bar = heading === undefined ? <DeckTitle title={title} count={count} /> : heading;
   return (
     <>
-      <div className="border-b border-border px-4 py-2.5">{bar}</div>
+      <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2.5">
+        <div className="min-w-0 flex-1">{bar}</div>
+        {saves}
+      </div>
       <Problem text={problem} className="px-4 py-2" />
     </>
+  );
+}
+
+/** Undo, and a quiet line that says whether the person's changes are saved. */
+function DeckSaves({
+  saving,
+  state: { unsaved, undo },
+}: {
+  readonly saving: Saving | undefined;
+  readonly state: Pick<ReturnType<typeof useDeckEdits>, "unsaved" | "undo">;
+}): ReactNode {
+  if (saving === undefined) {
+    return null;
+  }
+  const { busy, problem } = saving;
+  const said = busy || unsaved ? "Saving…" : problem === undefined ? "Saved" : "Couldn’t save";
+  return (
+    <div data-export-hidden className="flex shrink-0 items-center gap-1 text-label text-fg-3">
+      <span role="status">{said}</span>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="text-fg-2 hover:text-foreground"
+        aria-label="Undo"
+        title={`Undo your last change (${undoKeys()})`}
+        disabled={undo === undefined}
+        onClick={undo}
+      >
+        <Undo2Icon />
+      </Button>
+    </div>
   );
 }
 
@@ -425,28 +471,42 @@ function useElementMutations(
   return { updateElement, removeElement };
 }
 
+/** Undoes with the keys too. A leftover draft's heading hears them itself. */
+function useDeckUndoKey(undo: (() => void) | undefined, on: boolean): void {
+  useUndoKey(
+    () => undo?.(),
+    on && undo !== undefined,
+    () => true,
+  );
+}
+
+function useSayWhere(
+  onWhere: SlidesPageProps["onWhere"],
+  slide: string | undefined,
+  selectedId: string | null,
+): void {
+  useEffect(() => {
+    if (slide !== undefined) {
+      onWhere?.(slide, selectedId);
+    }
+  }, [onWhere, slide, selectedId]);
+}
+
 function useSlideEditor(props: SlidesPageProps) {
-  const { deck, commit, send } = useDeckEdits(props.app.slides, props.onSaveEdits);
+  const edits = useDeckEdits(props.app.slides, props.onSaveEdits, props.readNewest);
+  const { deck, commit } = edits;
   const [activeId, setActiveId] = useState<string>(
     () => props.initialSlideId ?? props.app.slides.slides[0]?.id ?? "s1",
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const brand = useBrandLibrary(props);
   const panels = useSlidePanelState(props);
-  const activeIndex = Math.max(
-    0,
-    deck.slides.findIndex((slide) => slide.id === activeId),
-  );
+  const activeIndex = useHeldIndex(deck.slides, activeId);
+  useDeckUndoKey(edits.undo, !panels.presenting);
   const activeSlide = deck.slides[activeIndex] ?? deck.slides[0];
   const selectedElement = activeSlide?.elements.find((item) => item.id === selectedId);
   const { updateElement, removeElement } = useElementMutations(activeSlide, commit, setSelectedId);
-  const { onWhere } = props;
-  const slideShown = activeSlide?.id;
-  useEffect(() => {
-    if (slideShown !== undefined) {
-      onWhere?.(slideShown, selectedId);
-    }
-  }, [onWhere, slideShown, selectedId]);
+  useSayWhere(props.onWhere, activeSlide?.id, selectedId);
   const selectSlide = useCallback((id: string) => {
     setActiveId(id);
     setSelectedId(null);
@@ -468,7 +528,7 @@ function useSlideEditor(props: SlidesPageProps) {
     },
   );
   return {
-    deck,
+    ...edits,
     activeIndex,
     activeSlide,
     selectedId,
@@ -479,8 +539,6 @@ function useSlideEditor(props: SlidesPageProps) {
     ...panels,
     selectSlide,
     setSelectedId,
-    commit,
-    send,
     updateElement,
     removeElement,
   };
@@ -942,13 +1000,15 @@ const EXPORTED: Readonly<Record<ExportFormat, string>> = {
 };
 
 /** Downloads the deck in a format, and what the page says about the last one. */
-function useDeckExport(onExport: SlidesPageProps["onExport"]) {
+function useDeckExport(onExport: SlidesPageProps["onExport"], settle: () => Promise<void>) {
   const [status, setStatus] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const run = async (format: ExportFormat, slideId: string): Promise<void> => {
     setStatus("Exporting…");
     setProblem(undefined);
     try {
+      // The file is made of the saved deck, so what was just changed is saved first.
+      await settle();
       await onExport?.(format, slideId);
       setStatus(EXPORTED[format]);
       setTimeout(() => {
@@ -1086,7 +1146,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   const editable = props.editable === true;
   const state = useSlideEditor(props);
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
-  const exported = useDeckExport(props.onExport);
+  const exported = useDeckExport(props.onExport, state.settle);
   const image = useAddImage(props.onAddImage, state);
   const fontNames = useFontNames(state, props);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
@@ -1103,7 +1163,8 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
               title={props.title}
               count={state.deck.slides.length}
               heading={props.heading}
-              problem={exported.problem ?? image.problem}
+              problem={exported.problem ?? image.problem ?? props.saving?.problem}
+              saves={<DeckSaves saving={props.saving} state={state} />}
             />
             <DeckInputs props={props} page={page} />
             <SlidesToolbarHost
