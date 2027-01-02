@@ -24,6 +24,7 @@ import {
   type SlideResults,
   type Slides,
   type TextElement,
+  isBoldText,
 } from "@dipper/contracts";
 import type { SlotMap } from "../../theme/result.ts";
 import type { Palette } from "../../theme/palette.ts";
@@ -110,7 +111,8 @@ function textColorOf(el: TextElement, pal: PptxPalette): string {
   return hexOf(el.color, fallback);
 }
 
-const BOLD_ROLES = new Set(["title", "eyebrow", "heading"]);
+/** The roles PowerPoint shows bold, as well as a title, unless the text says otherwise. */
+const BOLD_ROLES = new Set(["eyebrow", "heading"]);
 
 function textShapeXml(
   shapeId: number,
@@ -126,7 +128,7 @@ function textShapeXml(
       : `<a:solidFill><a:srgbClr val="${hexOf(el.background, pal.surface)}"/></a:solidFill>`;
   const body = paragraphsXml(resolvePlainText(el.content, results), {
     size: Math.max(900, pt * 100),
-    bold: el.bold === true || BOLD_ROLES.has(role),
+    bold: isBoldText(el) || (el.bold === undefined && BOLD_ROLES.has(role)),
     italic: el.italic === true,
     colorHex: textColorOf(el, pal),
     font:
@@ -335,31 +337,30 @@ function footerShapesXml(
     return [];
   }
   const out: string[] = [];
-  const footerY = SLIDE_HEIGHT - 44;
+  const { footerSize, footerColor } = deck.theme ?? {};
+  // A larger footer grows upward, as on the page.
+  const h = footerSize === undefined ? 28 : Math.max(28, Math.ceil(footerSize * 1.4));
+  const footerY = SLIDE_HEIGHT - 16 - h;
+  const look = {
+    size: footerSize === undefined ? 950 : Math.round(footerSize * PX_TO_PT * 100),
+    bold: false,
+    italic: false,
+    colorHex: hexOf(footerColor, pal.muted),
+    font: pal.bodyFont,
+  };
   if (deck.theme?.footer !== undefined && deck.theme.footer.trim() !== "") {
-    const body = paragraphsXml(deck.theme.footer, {
-      size: 950,
-      bold: false,
-      italic: false,
-      colorHex: pal.muted,
-      font: pal.bodyFont,
-      align: "l",
-    });
+    const body = paragraphsXml(deck.theme.footer, { ...look, align: "l" });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: 72 + taken.left, y: footerY, w: 700, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: 72 + taken.left, y: footerY, w: 700, h })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   if (deck.theme?.showSlideNumbers === true) {
     const body = paragraphsXml(`${String(slideNum)} / ${String(totalSlides)}`, {
-      size: 950,
-      bold: false,
-      italic: false,
-      colorHex: pal.muted,
-      font: pal.bodyFont,
+      ...look,
       align: "r",
     });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: SLIDE_WIDTH - 192 - taken.right, y: footerY, w: 120, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: SLIDE_WIDTH - 192 - taken.right, y: footerY, w: 120, h })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   return out;

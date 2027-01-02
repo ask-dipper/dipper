@@ -29,11 +29,15 @@ import {
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
 import { freezeNumbers } from "./app-freeze.ts";
+import { readBrandLibrary } from "../apps/slides-brand.ts";
+import { isLayoutOp, layoutOp } from "../apps/slides-layouts.ts";
 import { copyOps, copySources, isCopy } from "../apps/recipes/copy-ops.ts";
 import {
   AppEditOp,
   type AppOp,
+  type ApplySlideLayout,
   type CopyComponent,
+  EMPTY_SLIDE_LIBRARY,
   MAX_APP_EDIT_OPS,
   AppId,
   segmentOptions,
@@ -121,7 +125,7 @@ async function frozenOps(
   context: Context,
   id: string,
   ops: readonly AppEditOp[],
-): Promise<(AppOp | CopyComponent)[]> {
+): Promise<(AppOp | CopyComponent | ApplySlideLayout)[]> {
   const [first] = ops;
   if (first?.op === "slide.freeze" && ops.length === 1) {
     return [{ op: "slide.frozen.set", frozen: await freezeNumbers(context, id, first) }];
@@ -138,8 +142,8 @@ async function frozenOps(
 }
 
 /**
- * Works each copy out into the ops a draft keeps. The apps copied from are read once, before the
- * draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
+ * Works each copy and layout out into the ops a draft keeps. The apps copied from and the company's
+ * layouts are read once, before the draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
  * call never take the same name.
  */
 async function plannedOps(
@@ -148,20 +152,31 @@ async function plannedOps(
   sent: readonly AppEditOp[],
 ): Promise<(draft: DraftBody) => AppOp[]> {
   const ops = await frozenOps(context, id, sent);
-  if (!ops.some(isCopy)) {
-    const plain = ops.filter((op) => !isCopy(op));
+  const plain = ops.flatMap((op) => (isCopy(op) || isLayoutOp(op) ? [] : [op]));
+  if (plain.length === ops.length) {
     return () => plain;
   }
   const sources = await copySources(context, ops);
+  const library = ops.some(isLayoutOp)
+    ? await readBrandLibrary(context.repoDir)
+    : EMPTY_SLIDE_LIBRARY;
+  const planned = (now: DraftBody, op: (typeof ops)[number]): AppOp[] => {
+    if (isCopy(op)) {
+      return copyOps(appOf(context, now), op, sources);
+    }
+    return isLayoutOp(op)
+      ? [layoutOp(replay(now.base.text, now.entries, context.weekStart), op, library)]
+      : [op];
+  };
   return (draft) => {
-    const plain: AppOp[] = [];
+    const all: AppOp[] = [];
     let current = draft;
     for (const op of ops) {
-      const next = isCopy(op) ? copyOps(appOf(context, current), op, sources) : [op];
+      const next = planned(current, op);
       current = partway(context, current, entriesOf(context, next));
-      plain.push(...next);
+      all.push(...next);
     }
-    return plain;
+    return all;
   };
 }
 

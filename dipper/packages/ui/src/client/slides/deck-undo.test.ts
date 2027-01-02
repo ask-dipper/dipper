@@ -48,3 +48,12 @@ it("puts the order back around a slide someone else added", () => {
   const ids = undoIn(now, before, after).slides.map(({ id }) => id);
   expect(ids).toEqual(["s1", "s2", "theirs"]);
 });
+
+it("puts back the theme a deck had, with the look", () => {
+  const plain: Slides = { version: 1, slides: [{ id: "s1", elements: [] }] };
+  const day: Slides = { ...plain, theme: { ink: "#111111" }, themeId: "day" };
+  const night: Slides = { ...plain, theme: { ink: "#ffffff" }, themeId: "night" };
+  expect(undoIn(night, day, night)).toEqual(day);
+  expect(undoIn(day, plain, day)).toEqual({ ...plain, theme: {} });
+  expect(undoIn(day, plain, night)).toEqual(day);
+});

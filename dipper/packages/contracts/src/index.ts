@@ -173,7 +173,7 @@ export {
   ComponentCode,
   MAX_APP_EDIT_OPS,
 } from "./apps/ops/schema.ts";
-export type { CopyComponent, Request } from "./apps/ops/schema.ts";
+export type { ApplySlideLayout, CopyComponent, Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
   GAP_PX,
@@ -395,6 +395,8 @@ export {
   SlideBox,
   SlideLayoutName,
   SlideTheme,
+  isBoldText,
+  SLIDE_COMPONENT_WORDS,
   TextElement,
   ComponentElement,
   SlideComponent,
@@ -436,7 +438,7 @@ export {
 export {
   WorkspaceSlideTheme,
   WorkspaceSlideLibrary,
-  type WorkspaceSlideLayout,
+  WorkspaceSlideLayout,
   EMPTY_SLIDE_LIBRARY,
   libraryProblems,
   starterSlides,
@@ -444,6 +446,13 @@ export {
   resolveWorkspaceLayouts,
   createSlideFromWorkspaceLayout,
   captureSlideAsLayout,
+  layoutElements,
+  addLayouts,
+  moveLayouts,
+  removeLayout,
+  freeLayoutId,
+  MAX_LAYOUTS,
+  type SlideLayoutSource,
   themeColorOrDefault,
   type ResolvedSlideLayout,
 } from "./apps/slides-brand.ts";

@@ -1,9 +1,12 @@
 // Renders typed slide elements on the 1600x900 canvas. Charts, tables and KPIs are Dipper's own
 // components, drawn as a dashboard draws them, from the page around the deck (page.ts).
+import { ChartColumnIcon, HashIcon, TableIcon } from "lucide-react";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   CUSTOM_CALCULATION,
+  isBoldText,
   resolveMetricSegments,
+  SLIDE_COMPONENT_WORDS,
   slideComponent,
   type ComponentElement,
   type ImageElement,
@@ -27,6 +30,8 @@ export interface SlideRenderContext {
   readonly images: SlideImages;
   readonly theme?: SlideTheme | undefined;
   readonly frozenLabel?: string | undefined;
+  /** Set for a layout's preview, whose charts and live numbers are drawn empty and read nothing. */
+  readonly sample?: boolean | undefined;
 }
 
 /** Lowest layer first, as they are drawn. */
@@ -136,7 +141,7 @@ function cardFonts(theme: SlideTheme | undefined): CSSProperties {
 function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
   const role = element.role;
   const display = role === "title" || role === "callout";
-  const weight = element.bold === true || role === "title" ? 700 : 400;
+  const weight = isBoldText(element) ? 700 : 400;
   return {
     fontFamily: textFontFamilyOf(element, theme),
     fontSize: `${String(fontSizeOf(element))}px`,
@@ -220,6 +225,12 @@ function RichTextContent({
   });
 }
 
+/** A layout's words, with a mark where each live number goes. */
+const sampleWords = (content: string): string =>
+  resolveMetricSegments(content, {})
+    .map((segment) => (segment.kind === "text" ? segment.text : "…"))
+    .join("");
+
 function TextView({
   element,
   context,
@@ -257,7 +268,11 @@ function TextView({
   }
   return (
     <div style={style} className="h-full w-full overflow-hidden whitespace-pre-wrap break-words">
-      <RichTextContent content={element.content} context={context} />
+      {context.sample === true ? (
+        sampleWords(element.content)
+      ) : (
+        <RichTextContent content={element.content} context={context} />
+      )}
     </div>
   );
 }
@@ -337,6 +352,41 @@ function ComponentCard({
         <div className="min-h-0 flex-1">
           <ComponentView component={component} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PlaceholderIcon({
+  type,
+}: {
+  readonly type: ComponentElement["component"]["type"];
+}): ReactNode {
+  const look = { className: "size-full max-h-28 max-w-28", strokeWidth: 1.25 };
+  if (type === "kpi") {
+    return <HashIcon {...look} />;
+  }
+  return type === "table" ? <TableIcon {...look} /> : <ChartColumnIcon {...look} />;
+}
+
+/** Where a layout's chart, table or number goes, with its title and what it is. */
+function ComponentPlaceholder({
+  element: { component },
+  theme,
+}: {
+  readonly element: ComponentElement;
+  readonly theme?: SlideTheme | undefined;
+}): ReactNode {
+  const words = SLIDE_COMPONENT_WORDS[component.type];
+  return (
+    <div
+      className="flex h-full w-full flex-col overflow-hidden rounded-card border border-border bg-card p-6 text-card-foreground"
+      data-slide-theme=""
+      style={{ ...componentVars(theme), ...cardFonts(theme) }}
+    >
+      <span className="truncate text-title font-semibold">{component.title ?? words}</span>
+      <div className="flex min-h-0 flex-1 items-center justify-center text-fg-3">
+        <PlaceholderIcon type={component.type} />
       </div>
     </div>
   );
@@ -471,7 +521,11 @@ export function SlideElementView({
         />
       );
     case "component":
-      return <ComponentCard slide={slide} element={element} theme={context.theme} still={still} />;
+      return context.sample === true ? (
+        <ComponentPlaceholder element={element} theme={context.theme} />
+      ) : (
+        <ComponentCard slide={slide} element={element} theme={context.theme} still={still} />
+      );
     case "shape":
       return <ShapeView element={element} theme={context.theme} />;
     case "image":

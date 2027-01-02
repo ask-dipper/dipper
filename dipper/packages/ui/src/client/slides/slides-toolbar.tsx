@@ -30,18 +30,20 @@ import {
   Trash2Icon,
   TypeIcon,
 } from "lucide-react";
-import type {
-  DeckVisitor,
-  ResolvedSlideLayout,
-  SlideCheckIssue,
-  SlideElement,
-  TextElement,
+import {
+  isBoldText,
+  type DeckVisitor,
+  type ResolvedSlideLayout,
+  type SlideCheckIssue,
+  type SlideElement,
+  type TextElement,
 } from "@dipper/core/browser";
 import type { useCopy } from "../components/copy.ts";
 import type { ElementPatch } from "./deck-ops.ts";
 import { VisitorStack } from "./presence.tsx";
 import { FileButton } from "./file-button.tsx";
 import { FontMenu } from "./font-menu.tsx";
+import { LayoutGroups, type PreviewSetting } from "./layout-previews.tsx";
 import { fontSizeOf } from "./slide-elements.tsx";
 import { ToolbarMenu } from "./toolbar-menu.tsx";
 
@@ -64,7 +66,7 @@ interface SlidesToolbarProps {
   readonly onToggleCommentMode?: (() => void) | undefined;
   readonly brandOpen?: boolean | undefined;
   readonly onToggleBrand?: (() => void) | undefined;
-  readonly layouts: readonly ResolvedSlideLayout[];
+  readonly previews: PreviewSetting;
   readonly frozenLabel?: string | undefined;
   readonly exportStatus?: string | undefined;
   readonly onToggleFreeze?: (() => void) | undefined;
@@ -75,7 +77,7 @@ interface SlidesToolbarProps {
   readonly onPresent: () => void;
   readonly onCopySlideLink: () => void;
   readonly onToggleQaBadges: () => void;
-  readonly onAddSlide: (layoutId: string) => void;
+  readonly onAddSlide: (layout: ResolvedSlideLayout) => void;
   readonly onJumpToIssue: (slideId: string, elementId?: string) => void;
 }
 
@@ -84,58 +86,17 @@ const ICON_BTN =
 const ICON_ACTIVE =
   "inline-flex h-8 items-center justify-center gap-1 rounded-md bg-muted px-2 text-foreground transition-colors";
 
-function LayoutThumbGraphic({ id }: { readonly id: string }): ReactNode {
-  if (id === "title" || id === "section") {
-    return (
-      <div className="flex h-full flex-col justify-center gap-1 p-2">
-        <div className="h-1.5 w-3/4 rounded-mark bg-foreground/70" />
-        <div className="h-1 w-1/2 rounded-mark bg-muted-foreground/40" />
-      </div>
-    );
-  }
-  if (id === "metric_grid" || id === "executive_summary") {
-    return (
-      <div className="flex h-full flex-col gap-1 p-1.5">
-        <div className="h-1 w-1/2 rounded-mark bg-foreground/60" />
-        <div className="grid flex-1 grid-cols-3 gap-1">
-          <div className="rounded-mark bg-muted" />
-          <div className="rounded-mark bg-muted" />
-          <div className="rounded-mark bg-muted" />
-        </div>
-        <div className="h-3 rounded-mark bg-muted/70" />
-      </div>
-    );
-  }
-  if (id === "two_column" || id === "chart_takeaway" || id === "table_commentary") {
-    return (
-      <div className="flex h-full flex-col gap-1 p-1.5">
-        <div className="h-1 w-2/3 rounded-mark bg-foreground/60" />
-        <div className="grid flex-1 grid-cols-2 gap-1">
-          <div className="rounded-mark bg-muted" />
-          <div className="rounded-mark bg-muted/60" />
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-full flex-col gap-1 p-1.5">
-      <div className="h-1 w-1/2 rounded-mark bg-foreground/60" />
-      <div className="flex-1 rounded-mark bg-muted/50" />
-    </div>
-  );
-}
-
-/** A toolbar button and what it opens, which Esc or a press outside closes. */
+/** Every layout as it would look in the deck. Picking one adds a slide made from it. */
 function AddSlideMenu({
-  layouts,
+  previews,
   onPick,
 }: {
-  readonly layouts: readonly ResolvedSlideLayout[];
-  readonly onPick: (layoutId: string) => void;
+  readonly previews: PreviewSetting;
+  readonly onPick: (layout: ResolvedSlideLayout) => void;
 }): ReactNode {
   return (
     <ToolbarMenu
-      className="max-h-96 w-80 overflow-y-auto p-2.5"
+      className="max-h-[min(38rem,75dvh)] w-[30rem] max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
       button={
         <>
           <PlusIcon className="size-3.5" />
@@ -144,26 +105,25 @@ function AddSlideMenu({
       }
     >
       {(close) => (
-        <div className="grid grid-cols-3 gap-2">
-          {layouts.map((layout) => (
+        <LayoutGroups setting={previews} className="grid grid-cols-3 gap-x-3 gap-y-3.5">
+          {(layout, preview) => (
             <button
-              key={layout.id}
               type="button"
               onClick={() => {
-                onPick(layout.id);
+                onPick(layout);
                 close();
               }}
-              className="group flex flex-col gap-1 text-left"
+              className="group flex min-w-0 flex-col gap-1.5 rounded-md text-left"
             >
-              <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-background transition-colors group-hover:border-primary/50">
-                <LayoutThumbGraphic id={layout.id} />
+              <div className="w-full rounded-md group-hover:ring-2 group-hover:ring-ring/50">
+                {preview}
               </div>
-              <span className="truncate text-caption text-fg-2 group-hover:text-foreground">
+              <span className="w-full text-caption break-words text-fg-2 group-hover:text-foreground">
                 {layout.label}
               </span>
             </button>
-          ))}
-        </div>
+          )}
+        </LayoutGroups>
       )}
     </ToolbarMenu>
   );
@@ -480,7 +440,9 @@ export function SlidesToolbar(props: SlidesToolbarProps): ReactNode {
     <div className="relative flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-1.5">
       <div className="flex items-center gap-1">
         <ViewMenu {...props} />
-        {props.editable ? <AddSlideMenu layouts={props.layouts} onPick={props.onAddSlide} /> : null}
+        {props.editable ? (
+          <AddSlideMenu previews={props.previews} onPick={props.onAddSlide} />
+        ) : null}
         {props.frozenLabel !== undefined ? (
           <span className="ml-1 inline-flex items-center gap-1 rounded-chip bg-muted px-2 py-0.5 text-caption text-fg-2">
             <LockIcon className="size-3" />
@@ -603,7 +565,7 @@ function TextFormatButtons({
   readonly element: TextElement;
   readonly onUpdate: (patch: ElementPatch) => void;
 }): ReactNode {
-  const size = fontSizeOf(element);
+  const bold = isBoldText(element);
   return (
     <>
       <FontMenu
@@ -613,7 +575,7 @@ function TextFormatButtons({
         }}
       />
       <FontSizeButtons
-        size={size}
+        size={fontSizeOf(element)}
         onChange={(fontSize) => {
           onUpdate({ fontSize });
         }}
@@ -621,11 +583,11 @@ function TextFormatButtons({
       <button
         type="button"
         aria-label="Bold"
-        aria-pressed={element.bold === true}
+        aria-pressed={bold}
         onClick={() => {
-          onUpdate({ bold: !(element.bold === true) });
+          onUpdate({ bold: !bold });
         }}
-        className={`rounded-md p-1 hover:bg-muted ${element.bold === true ? "bg-muted" : ""}`}
+        className={`rounded-md p-1 hover:bg-muted ${bold ? "bg-muted" : ""}`}
       >
         <BoldIcon className="size-3.5" />
       </button>

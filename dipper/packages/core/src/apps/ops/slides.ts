@@ -102,11 +102,32 @@ function reorderSlides(doc: Document, op: Extract<SlideOp, { op: "slide.reorder"
   list.items.splice(0, list.items.length, ...next);
 }
 
-function applyLayout(doc: Document, op: Extract<SlideOp, { op: "slide.apply_layout" }>): void {
+function applyLayout(
+  doc: Document,
+  op: Extract<SlideOp, { op: "slide.apply_layout" | "slide.layout.set" }>,
+): void {
   const { map } = findSlide(slideList(doc), op.id);
-  map.set("layout", op.layout);
-  const elements = buildLayoutElements(op.layout, op.id);
+  const elements =
+    op.op === "slide.layout.set" ? op.elements : buildLayoutElements(op.layout, op.id);
+  if (op.layout === undefined) {
+    map.delete("layout");
+  } else {
+    map.set("layout", op.layout);
+  }
+  if (op.op === "slide.layout.set" && op.background !== undefined) {
+    map.set("background", op.background);
+  }
   map.set("elements", doc.createNode(elements, WRITTEN_OUT));
+}
+
+function setTheme(doc: Document, op: Extract<SlideOp, { op: "slide.theme.set" }>): void {
+  const root = slidesRoot(doc);
+  root.set("theme", doc.createNode(op.theme, WRITTEN_OUT));
+  if (op.themeId === null) {
+    root.delete("themeId");
+  } else if (op.themeId !== undefined) {
+    root.set("themeId", op.themeId);
+  }
 }
 
 function editElement(doc: Document, op: Extract<SlideOp, { op: `slide.element.${string}` }>): void {
@@ -140,10 +161,10 @@ export function editSlides(doc: Document, op: SlideOp): void {
     removeSlide(doc, op);
   } else if (op.op === "slide.reorder") {
     reorderSlides(doc, op);
-  } else if (op.op === "slide.apply_layout") {
+  } else if (op.op === "slide.apply_layout" || op.op === "slide.layout.set") {
     applyLayout(doc, op);
   } else if (op.op === "slide.theme.set") {
-    slidesRoot(doc).set("theme", doc.createNode(op.theme, WRITTEN_OUT));
+    setTheme(doc, op);
   } else if (op.op === "slide.frozen.set") {
     slidesRoot(doc).set("frozen", doc.createNode(op.frozen, WRITTEN_OUT));
   } else if (op.op === "slide.unfreeze") {

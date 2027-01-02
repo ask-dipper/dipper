@@ -155,3 +155,26 @@ it("writes a KPI's value, a table and an axis in the deck's number font, when it
     expect(write({})).not.toContain("JetBrains Mono");
   }
 });
+
+it("writes a title bold unless it says otherwise, and keeps other text as it was", () => {
+  const words = { id: "say", kind: "text", at, content: "Hello" } as const;
+  expect(fileOf([{ ...words, role: "title" }])).toContain(' b="1"');
+  expect(fileOf([{ ...words, role: "title", bold: false }])).not.toContain(' b="1"');
+  expect(fileOf([{ ...words, role: "heading" }])).toContain(' b="1"');
+  expect(fileOf([{ ...words, role: "body" }])).not.toContain(' b="1"');
+});
+
+it("writes the footer and slide numbers in the theme's size and color", () => {
+  const slides = ["s1", "s2"].map((id) => ({ id, elements: [] }));
+  const write = (theme: SlideTheme): string =>
+    Buffer.from(
+      buildSlidesPptx(
+        { version: 1, slides, theme: { footer: "Acme", showSlideNumbers: true, ...theme } },
+        { results: {} },
+      ),
+    ).toString("utf8");
+  const styled = write({ footerSize: 20, footerColor: "#123456" });
+  expect(styled.match(/sz="1200"[^>]*><a:solidFill><a:srgbClr val="123456"/gu)).toHaveLength(2);
+  const plain = write({ muted: "#545b69" });
+  expect(plain.match(/sz="950"[^>]*><a:solidFill><a:srgbClr val="545B69"/giu)).toHaveLength(2);
+});

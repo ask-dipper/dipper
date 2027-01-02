@@ -3,6 +3,7 @@ import {
   createSlideFromWorkspaceLayout,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
+  type ResolvedSlideLayout,
   type Slide,
   type SlideBox,
   type SlideElement,
@@ -61,14 +62,13 @@ function starterSlideElement(kind: "text" | "shape", elementId: string): SlideEl
       };
 }
 
-/** A free id: the prefix, then a number no id there has. */
-export function nextSlideItemId(prefix: string, existing: readonly string[]): string {
-  const taken = new Set(existing);
-  let n = existing.length + 1;
-  while (taken.has(`${prefix}${String(n)}`)) {
-    n += 1;
-  }
-  return `${prefix}${String(n)}`;
+/**
+ * A new id: the prefix, then 8 random characters, so two people who add something at the same
+ * moment never pick the same one.
+ */
+export function newSlideItemId(prefix: string, existing: readonly string[]): string {
+  const id = `${prefix}${crypto.randomUUID().slice(0, 8)}`;
+  return existing.includes(id) ? newSlideItemId(prefix, existing) : id;
 }
 
 /** Fields to change on an element. A font of undefined goes back to the theme's. */
@@ -100,15 +100,20 @@ export function mapSlide(deck: Slides, slideId: string, fn: (slide: Slide) => Sl
 export function insertSlideAfter(
   deck: Slides,
   afterIndex: number,
-  layoutId: string,
-  library?: WorkspaceSlideLibrary,
+  { id: layoutId, from }: Pick<ResolvedSlideLayout, "id" | "from">,
+  company: {
+    readonly library?: WorkspaceSlideLibrary;
+    /** The names of the deck's datasets, which are all its slides' charts can read. */
+    readonly datasets?: readonly string[];
+  } = {},
 ): { next: Slides; id: string } {
-  const id = nextSlideItemId(
+  const id = newSlideItemId(
     "s",
     deck.slides.map((slide) => slide.id),
   );
   const slides = [...deck.slides];
-  slides.splice(afterIndex + 1, 0, createSlideFromWorkspaceLayout(id, layoutId, library));
+  const use = { ...company, themeId: deck.themeId, from };
+  slides.splice(afterIndex + 1, 0, createSlideFromWorkspaceLayout(id, layoutId, use));
   return { next: { ...deck, slides }, id };
 }
 
@@ -117,7 +122,7 @@ export function insertElementOnSlide(
   slideId: string,
   added: "text" | "shape" | SlideImage,
 ): { next: Slides; id: string } {
-  const id = nextSlideItemId(
+  const id = newSlideItemId(
     `${typeof added === "string" ? added : "image"}_`,
     deck.slides.find((slide) => slide.id === slideId)?.elements.map((item) => item.id) ?? [],
   );
@@ -142,7 +147,7 @@ export function duplicateElementOnSlide(
   slide: Slide,
   element: SlideElement,
 ): { next: Slides; id: string } {
-  const id = nextSlideItemId(
+  const id = newSlideItemId(
     "el_",
     slide.elements.map((item) => item.id),
   );
@@ -171,7 +176,7 @@ export function duplicateSlideAt(deck: Slides, index: number): { next: Slides; i
   if (source === undefined) {
     return { next: deck, id: deck.slides[0]?.id ?? "s1" };
   }
-  const id = nextSlideItemId(
+  const id = newSlideItemId(
     "s",
     deck.slides.map((s) => s.id),
   );
