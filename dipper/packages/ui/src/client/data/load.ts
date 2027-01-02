@@ -87,19 +87,20 @@ function kept<T>(before: Answer<T> | undefined, next: Answer<T>): Answer<T> | un
   if (!again || before.load.state !== "loaded") {
     return next;
   }
-  if (accessLost(next.load)) {
+  if (next.load.state === "failed" && lostCode(next.load.code)) {
     return next;
   }
   const same = next.load.state === "loaded" && Value.Equal(before.load.value, next.load.value);
   return same || next.load.state === "failed" ? before : next;
 }
 
-function accessLost(load: Load<unknown>): boolean {
-  return (
-    load.state === "failed" &&
-    ["not_found", "forbidden", "archived", "restricted", "unauthorized"].includes(load.code ?? "")
-  );
-}
+const lostCode = (code: string | undefined): boolean =>
+  ["not_found", "forbidden", "archived", "restricted", "unauthorized"].includes(code ?? "");
+
+/** Whether a read failed because the person can't see the thing any more, not for a passing reason. */
+export const accessLost = (error: unknown): boolean =>
+  error instanceof ApiError && lostCode(error.code);
+
 interface Poll<T> {
   readonly ticks: number;
   /** Poll on every new tick while the last accepted response is busy. */

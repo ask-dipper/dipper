@@ -158,8 +158,8 @@ function SelectControl({ name, input, value, onChange }: SelectProps) {
   const label = inputLabel(name, input);
   const { options: list, truncated } =
     load.state === "loaded" ? load.value : { options: [], truncated: false };
-  if (truncated === true) {
-    // This one can search the values its list has no room for.
+  if (truncated === true || load.state === "failed") {
+    // This one can search the values its list has no room for, and says why there is no list.
     return (
       <FilterControl
         name={name}

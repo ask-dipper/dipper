@@ -34,6 +34,8 @@ export interface SandboxFrameProps {
   readonly versionKey?: string | undefined;
   readonly api: SandboxApi;
   readonly onNavigate?: ((path: string) => void) | undefined;
+  /** Escape pressed while the app holds the keyboard, unless the app used it. */
+  readonly onEscape?: (() => void) | undefined;
   readonly capture?: boolean;
   readonly className?: string | undefined;
 }
@@ -89,13 +91,14 @@ interface AppHost extends Pick<BridgeDispatch, "appId" | "isDraft" | "api" | "on
   readonly dispatch: typeof dispatchBridgeCall;
   readonly capture: boolean;
   readonly onRuntimeError: (message: string) => void;
+  readonly onEscape: (() => void) | undefined;
   readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
 }
 
 /** Does what the app's frame asks, until the app leaves the page. */
 function useAppHost(
   frame: React.RefObject<HTMLIFrameElement | null>,
-  { dispatch, capture, onRuntimeError, ...call }: AppHost,
+  { dispatch, capture, onRuntimeError, onEscape, ...call }: AppHost,
 ): void {
   const leaving = useRef<AbortController>(undefined);
   useEffect(
@@ -119,6 +122,8 @@ function useAppHost(
       onRuntimeError(message.message);
     } else if (message.type === "dipper:key" && !capture) {
       pressOnPage(message);
+    } else if (message.type === "dipper:escape") {
+      onEscape?.();
     } else if (message.type === "dipper:request") {
       void answer(message);
     }
@@ -153,6 +158,7 @@ function SandboxFrameInner({
   isDraft,
   api,
   onNavigate = navigate,
+  onEscape,
   className,
   capture = false,
 }: Omit<SandboxFrameProps, "versionKey">): ReactNode {
@@ -164,13 +170,10 @@ function SandboxFrameInner({
   );
   const picture = useCapture(capture);
   const onFrameLoad = useFrameLoad(frameRef, picture.onLoad);
+  const host = { appId, isDraft, api, onNavigate, onEscape, capture };
   useAppHost(frameRef, {
+    ...host,
     dispatch: picture.dispatch,
-    capture,
-    appId,
-    isDraft,
-    api,
-    onNavigate,
     onRuntimeError: runtime.report,
     onConfirmAction: action.confirm,
   });

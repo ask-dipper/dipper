@@ -5,6 +5,8 @@ import { draftView, fakeApi, liveApp } from "../../../test/client/fake-api.ts";
 import type { Api } from "../api.ts";
 import { OpenAppProvider, openAppStore } from "../data/open-app.ts";
 import type { Editor, mount } from "./editor.ts";
+import { navigate } from "../navigation/router.tsx";
+import { ApiError } from "../response.ts";
 import { WorkbookPage } from "./page.tsx";
 import type { Move } from "./structure.ts";
 
@@ -43,6 +45,20 @@ const start: Workbook = {
   version: 1,
   sheets: [{ id: "data", name: "Data", kind: "sheet", cells: { A1: { value: 10 } } }],
 };
+const orders: WorkbookSheet = {
+  id: "orders",
+  kind: "warehouse",
+  name: "Orders",
+  source: { layout: "flat", dataset: { measures: ["orders.count"] } },
+  placement: {
+    preview: "0".repeat(64),
+    refreshedAt: "2026-01-04T00:00:00Z",
+    rows: [],
+    columns: [],
+  },
+  cells: { A1: { value: 100 } },
+};
+const loaded: Workbook = { ...start, sheets: [...start.sheets, orders] };
 const cell = { sheetId: "data", name: "Data", range: "A1" };
 const app = (workbook: Workbook) =>
   liveApp({ id: "sales", title: "Sales", layout: [], workbook }, { edit: true });
@@ -62,13 +78,14 @@ async function open(workbook = start, commands: Partial<Api> = {}) {
   const preview = vi.fn<Editor["preview"]>(() => () => undefined);
   const editing = vi.fn(() => false);
   const focus = vi.fn(() => cell);
+  const finish = vi.fn(async () => Promise.resolve(true));
   mountGrid.mockImplementationOnce((_, { highlight }) => {
     highlight(cell);
     return {
       preview,
       editing,
       focus,
-      finish: async () => Promise.resolve(true),
+      finish,
       dark: vi.fn(),
       add: vi.fn(),
       dispose: vi.fn(),
@@ -113,7 +130,18 @@ async function open(workbook = start, commands: Partial<Api> = {}) {
   const latest = (revision: number) => {
     rerender(page(revision));
   };
-  return { grid, preview, focus, editing, getApp, editWorkbook, selection, refresh, latest };
+  return {
+    grid,
+    preview,
+    focus,
+    finish,
+    editing,
+    getApp,
+    editWorkbook,
+    selection,
+    refresh,
+    latest,
+  };
 }
 
 it("uses the working draft when the published workbook has an earlier revision", async () => {
@@ -127,23 +155,9 @@ it("uses the working draft when the published workbook has an earlier revision",
 });
 
 it("updates changed source data even at the same revision and skips an unchanged read", async () => {
-  const source: WorkbookSheet = {
-    id: "orders",
-    kind: "warehouse",
-    name: "Orders",
-    source: { layout: "flat", dataset: { measures: ["orders.count"] } },
-    placement: {
-      preview: "0".repeat(64),
-      refreshedAt: "2026-01-04T00:00:00Z",
-      rows: [],
-      columns: [],
-    },
-    cells: { A1: { value: 100 } },
-  };
-  const loaded = { ...start, sheets: [...start.sheets, source] };
   const updated = {
     ...start,
-    sheets: [...start.sheets, { ...source, cells: { A1: { value: 120 } } }],
+    sheets: [...start.sheets, { ...orders, cells: { A1: { value: 120 } } }],
   };
   const { refresh, preview } = await open(loaded);
   await refresh()(app(loaded));
@@ -154,21 +168,8 @@ it("updates changed source data even at the same revision and skips an unchanged
 
 it("says over another tab that a warehouse tab left rows out", async () => {
   const cut = "Shows the first 999 of 1,200 rows, all that fit.";
-  const orders: WorkbookSheet = {
-    id: "orders",
-    kind: "warehouse",
-    name: "Orders",
-    source: { layout: "flat", dataset: { measures: ["orders.count"] } },
-    placement: {
-      preview: "0".repeat(64),
-      refreshedAt: "2026-01-04T00:00:00Z",
-      rows: [],
-      columns: [],
-    },
-    status: { loadedAt: "2026-01-04T00:00:00Z", truncated: true, cut, canSnapshot: false },
-    cells: {},
-  };
-  await open({ ...start, sheets: [...start.sheets, orders] });
+  const status = { loadedAt: "2026-01-04T00:00:00Z", truncated: true, cut, canSnapshot: false };
+  await open({ ...start, sheets: [...start.sheets, { ...orders, status }] });
   expect(screen.getByText(`Orders · ${cut}`)).toBeDefined();
 });
 
@@ -259,4 +260,74 @@ it("keeps the working revision if a draft disappears during reload and accepts a
   });
   expect(preview).toHaveBeenCalledWith(start, discarded, cell);
   expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+});
+
+/** Comes back to the tab, and waits until the page has read the spreadsheet `reads` times. */
+async function comeBack(getApp: Api["getApp"], reads: number) {
+  fireEvent.focus(window);
+  await waitFor(() => {
+    expect(getApp).toHaveBeenCalledTimes(reads);
+  });
+  await act(async () => Promise.resolve());
+}
+const gone = () => screen.queryByText("Spreadsheet unavailable");
+
+it("keeps a published spreadsheet open while its draft uses other data", async () => {
+  const { getApp } = await open(loaded, {
+    getDraft: async () => Promise.resolve(draftView(app(start))),
+  });
+  getApp.mockResolvedValueOnce({ ...app(loaded), draft });
+  await comeBack(getApp, 1);
+  expect(gone()).toBeNull();
+});
+
+it("reads the published spreadsheet again when its draft goes during the check", async () => {
+  const getDraft = async () => Promise.reject(new ApiError("No draft.", { code: "not_found" }));
+  const { getApp } = await open(loaded, { getDraft });
+  getApp.mockResolvedValueOnce({ ...app(start), draft }).mockResolvedValueOnce(app(loaded));
+  await comeBack(getApp, 2);
+  expect(gone()).toBeNull();
+
+  // A draft it no longer matches anywhere still takes the grid away.
+  getApp.mockResolvedValueOnce({ ...app(start), draft }).mockResolvedValueOnce(app(start));
+  await comeBack(getApp, 4);
+  expect(gone()).not.toBeNull();
+});
+
+it.each([
+  ["invalid_file", false],
+  ["upstream", false],
+  ["restricted", true],
+  ["unauthorized", true],
+])("takes the grid away only when access is lost (%s)", async (code, lost) => {
+  const { getApp } = await open(loaded);
+  getApp.mockRejectedValueOnce(new ApiError("No.", { code }));
+  await comeBack(getApp, 1);
+  expect(gone() !== null).toBe(lost);
+});
+
+it("says to finish a cell before leaving, without calling the spreadsheet unsaved", async () => {
+  const { finish } = await open();
+  finish.mockResolvedValueOnce(false);
+  const before = window.location.href;
+  await act(async () => {
+    navigate("/apps");
+    await Promise.resolve();
+  });
+  expect(await screen.findByText("Finish editing the current cell before leaving.")).toBeDefined();
+  expect(window.location.href).toBe(before);
+  expect(screen.queryByText("Not saved")).toBeNull();
+});
+
+it("names an editable copy after the ones already there", async () => {
+  const status = { loadedAt: "2026-01-04T00:00:00Z", truncated: false, canSnapshot: true };
+  await open({
+    ...start,
+    sheets: [
+      { ...orders, status },
+      { id: "copy", name: "Orders copy", kind: "sheet", cells: {} },
+    ],
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Make editable copy" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Sheet name").value).toBe("Orders copy 2");
 });

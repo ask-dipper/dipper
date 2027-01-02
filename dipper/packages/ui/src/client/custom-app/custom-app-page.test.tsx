@@ -23,6 +23,33 @@ function pageApi(overrides: Partial<Api> = {}): PageApi {
   });
 }
 
+/** Opens the published app, and its frame. */
+async function openedFrame(overrides?: Partial<Api>): Promise<HTMLIFrameElement> {
+  render(
+    <OpenedApp
+      id="retention-crm"
+      opened={{ app: liveApp(CRM_APP, { edit: true }), draft: undefined }}
+      api={pageApi(overrides)}
+      reopen={vi.fn()}
+      setting={SETTING}
+    />,
+  );
+  const frame = await screen.findByTitle("Retention CRM");
+  if (!(frame instanceof HTMLIFrameElement)) {
+    throw new Error("Expected the app's frame.");
+  }
+  return frame;
+}
+
+/** Tells the page something from the app's frame. */
+function say(frame: HTMLIFrameElement, data: unknown): void {
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", { data, origin: "null", source: frame.contentWindow }),
+    );
+  });
+}
+
 describe("CustomAppPage", () => {
   it("renders the custom app shell, Data & safety dialog, and immersive full screen", async () => {
     const chat: PageChat = { conversations: [], ask: vi.fn(), open: vi.fn() };
@@ -59,6 +86,45 @@ describe("CustomAppPage", () => {
     expect(screen.getByRole("button", { name: /Exit full screen/ })).toBeDefined();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Retention CRM full screen" })).toBeNull();
+  });
+
+  it("keeps the app running into full screen and out, and leaves it on the app's own Escape", async () => {
+    const frame = await openedFrame();
+    fireEvent.click(screen.getByRole("button", { name: /Full screen/ }));
+    expect(screen.getByTitle("Retention CRM")).toBe(frame);
+    say(frame, { type: "dipper:escape" });
+    expect(screen.queryByRole("region", { name: "Retention CRM full screen" })).toBeNull();
+    expect(screen.getByTitle("Retention CRM")).toBe(frame);
+  });
+
+  it("closes an action's question with Escape before full screen", async () => {
+    const frame = await openedFrame({
+      previewCustomAction: async () =>
+        Promise.resolve({
+          app: "retention-crm",
+          appTitle: "Retention CRM",
+          command: "app.create",
+          input: {},
+          summary: "Create an app.",
+          description: "Creates an app.",
+          details: "app.create",
+          role: "editor",
+          canApprove: true,
+        }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Full screen/ }));
+    say(frame, {
+      type: "dipper:request",
+      id: "1",
+      method: "actions.request",
+      payload: { command: "app.create" },
+    });
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("region", { name: "Retention CRM full screen" })).toBeDefined();
   });
 
   it("shows capability diff, automated checks, and migrations in Review for a custom app draft", async () => {
@@ -178,37 +244,18 @@ describe("CustomAppPage", () => {
   });
 
   it("presses Dipper's shortcuts on the page when the app's frame holds the keyboard", async () => {
-    render(
-      <OpenedApp
-        id="retention-crm"
-        opened={{ app: liveApp(CRM_APP, { edit: true }), draft: undefined }}
-        api={pageApi()}
-        reopen={vi.fn()}
-        setting={SETTING}
-      />,
-    );
-    const frame = await screen.findByTitle("Retention CRM");
-    if (!(frame instanceof HTMLIFrameElement)) {
-      throw new Error("Expected the app's frame.");
-    }
+    const frame = await openedFrame();
     const pressed: string[] = [];
     const onKey = (event: KeyboardEvent): void => {
       pressed.push(`${event.metaKey ? "meta+" : ""}${event.shiftKey ? "shift+" : ""}${event.key}`);
     };
     window.addEventListener("keydown", onKey);
-    const say = (data: unknown): void => {
-      act(() => {
-        window.dispatchEvent(
-          new MessageEvent("message", { data, origin: "null", source: frame.contentWindow }),
-        );
-      });
-    };
     const key = { type: "dipper:key", metaKey: true, ctrlKey: false, shiftKey: false };
-    say({ ...key, key: "j" });
-    say({ ...key, key: "k" });
-    say({ ...key, key: "j", shiftKey: true });
+    say(frame, { ...key, key: "j" });
+    say(frame, { ...key, key: "k" });
+    say(frame, { ...key, key: "j", shiftKey: true });
     // Only Dipper's own shortcuts cross: an app can't press any other key on the page.
-    say({ ...key, key: "z" });
+    say(frame, { ...key, key: "z" });
     window.removeEventListener("keydown", onKey);
     expect(pressed).toEqual(["meta+j", "meta+k", "meta+shift+j"]);
   });

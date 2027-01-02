@@ -19,6 +19,7 @@ import { formatAsOf } from "../data/as-of.ts";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
+import { copyName, type SheetTab } from "./structure.ts";
 import { NameField } from "./tabs.tsx";
 import { useWording } from "../wording/level.tsx";
 import { WORKBOOK } from "../wording/workbook.ts";
@@ -30,20 +31,23 @@ interface Props {
   readonly timezone: string;
   readonly refresh?: Refresh | undefined;
   readonly sheet: WarehouseSheet;
+  readonly tabs: readonly SheetTab[];
   readonly copy: Copy | undefined;
 }
 
 function Snapshot({
   sheet,
+  tabs,
   copy,
   close,
 }: {
   readonly sheet: WarehouseSheet;
+  readonly tabs: readonly SheetTab[];
   readonly copy: Copy;
   readonly close: () => void;
 }) {
   const say = useWording(WORKBOOK);
-  const [name, setName] = useState(() => `${sheet.name.slice(0, 26)} copy`);
+  const [name, setName] = useState(() => copyName(tabs, sheet.name));
   const valid = Value.Check(SheetName, name.trim());
   return (
     <ActionDialog
@@ -218,7 +222,7 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
   );
 }
 
-export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNode {
+export function WarehouseBar({ sheet, tabs, copy, refresh, timezone }: Props): ReactNode {
   const [open, setOpen] = useState(false);
   const { status } = sheet;
   const time = status?.loadedAt ?? sheet.placement.refreshedAt;
@@ -252,6 +256,7 @@ export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNo
       {copy && open ? (
         <Snapshot
           sheet={sheet}
+          tabs={tabs}
           copy={copy}
           close={() => {
             setOpen(false);
