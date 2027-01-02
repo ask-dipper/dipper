@@ -1,7 +1,7 @@
 ---
 title: Build a slide deck
 for: everyone
-commands: [app.create, app.edit, app.slides.layouts, app.slides.brand.get, app.slides.brand.save, app.check, app.slides.images.fetch, view.screenshot]
+commands: [app.create, app.edit, app.slides.layouts, app.slides.brand.get, app.slides.brand.save, app.check, app.slides.images.fetch, view.screenshot, app.copy, app.set, draft.publish, draft.discard]
 ---
 
 # Build a slide deck

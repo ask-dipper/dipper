@@ -54,6 +54,7 @@ import {
   type QueryInput,
   RecentApp,
   RENDER_LIMIT_MS,
+  SkillDetail,
   SkillSummary,
   DeckVisitor,
   SlideComments,
@@ -803,8 +804,36 @@ export const api = {
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,
   ): Promise<HomeMetrics> =>
     run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
-  /** The skills the person can run, by name, for the chat's / menu and search. */
-  listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
+  /** The skills the person can run, by name, for the chat's / menu, search, and the Skills page. */
+  listSkills: async (input?: { include_off?: boolean }): Promise<SkillSummary[]> =>
+    run("skill.list", input ?? {}, Type.Array(SkillSummary)),
+  /** One skill's instructions, inputs, output, and saved details. */
+  getSkill: async (name: string, options?: { saved?: true }): Promise<SkillDetail> =>
+    run("skill.get", options?.saved === true ? { name, saved: true } : { name }, SkillDetail),
+  /** Saves a personal skill (or a copy of another skill under a new name). */
+  saveSkill: async (input: {
+    name: string;
+    text: string;
+    version?: number;
+  }): Promise<{ version: number; warnings: string[] }> =>
+    run(
+      "skill.save",
+      input,
+      Type.Object({ version: Type.Integer(), warnings: Type.Array(Type.String()) }),
+    ),
+  /** Switches a personal, workspace, or built-in skill on or off. */
+  switchSkill: async (name: string, enabled: boolean): Promise<{ enabled: boolean }> =>
+    run("skill.switch", { name, enabled }, Type.Object({ enabled: Type.Boolean() })),
+  /** Publishes a skill into skills/<name>/SKILL.md in the client repo. */
+  publishSkill: async (name: string, text: string): Promise<{ file: string; warnings: string[] }> =>
+    run(
+      "skill.publish",
+      { name, text },
+      Type.Object({ file: Type.String(), warnings: Type.Array(Type.String()) }),
+    ),
+  /** Removes a personal or workspace skill. */
+  removeSkill: async (name: string): Promise<{ name: string }> =>
+    run("skill.remove", { name }, Type.Object({ name: Type.String() })),
   theme: async (): Promise<ThemeResult> => run("theme.get", {}, ThemeResult),
   /** This month's AI model spend against the client's caps, by person for an admin. */
   usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),

@@ -8,6 +8,7 @@ export const TOP_PAGES = [
   { id: "home", title: "Home", path: "/" },
   { id: "apps", title: "Apps", path: "/apps" },
   { id: "metrics", title: "Metrics", path: "/metrics" },
+  { id: "skills", title: "Skills", path: "/skills" },
   { id: "settings", title: "Settings", path: "/settings" },
   { id: "data-health", title: "Data health", path: "/data-health" },
   { id: "routines", title: "Routines", path: "/routines" },
@@ -35,7 +36,7 @@ export function findTopPage(id: string): TopPage | undefined {
   return TOP_PAGE_BY_ID.get(id);
 }
 
-type PlainPageId = Exclude<TopPageId, "apps" | "metrics" | "routines">;
+type PlainPageId = Exclude<TopPageId, "apps" | "metrics" | "skills" | "routines">;
 
 /** A page in the web app. An app's input values come already written as its search. */
 export type Destination =
@@ -44,6 +45,7 @@ export type Destination =
   | { readonly page: "routines"; readonly routine?: string }
   | { readonly page: "apps"; readonly search?: string }
   | { readonly page: "metrics"; readonly metric?: string }
+  | { readonly page: "skills"; readonly skill?: string }
   | { readonly page: "app"; readonly app: string; readonly search?: URLSearchParams }
   | {
       readonly page: "hub";
@@ -71,6 +73,8 @@ function topPathOf(to: Exclude<Destination, { readonly page: "app" | "hub" }>): 
       return withQuery("/apps", searching(to.search));
     case "metrics":
       return `/metrics${after("#", to.metric)}`;
+    case "skills":
+      return `/skills${after("#", to.skill)}`;
     case "routines":
       return `/routines${after("/", to.routine)}`;
     case "inbox":
