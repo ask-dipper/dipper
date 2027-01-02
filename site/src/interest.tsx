@@ -28,17 +28,17 @@ type Status =
   | { readonly kind: "sent" }
   | { readonly kind: "failed"; readonly message: string };
 
-function failure(status: number): string {
-  if (status === 429) {
-    return "That’s a lot of tries. Wait a minute and send it again.";
-  }
-  if (status === 400) {
-    return "Check the email address and send it again.";
-  }
-  if (status === 503) {
-    return "We couldn’t save that just now. Try again in a few minutes.";
-  }
-  return "That didn’t send. Try again in a minute.";
+const UNSENT = "That didn’t send. Try again in a minute.";
+
+/** The Worker's own words for a send it turned down, or plain ones when something else answered. */
+async function failure(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" &&
+    body !== null &&
+    "message" in body &&
+    typeof body.message === "string"
+    ? body.message
+    : UNSENT;
 }
 
 /** Sends the form in place and reports how it went. */
@@ -56,13 +56,13 @@ function useSend(): {
       body: new FormData(form),
       headers: { Accept: "application/json" },
     })
-      .then((response) => {
+      .then(async (response) => {
         setStatus(
-          response.ok ? { kind: "sent" } : { kind: "failed", message: failure(response.status) },
+          response.ok ? { kind: "sent" } : { kind: "failed", message: await failure(response) },
         );
       })
       .catch(() => {
-        setStatus({ kind: "failed", message: failure(0) });
+        setStatus({ kind: "failed", message: UNSENT });
       });
   };
   return { status, send };

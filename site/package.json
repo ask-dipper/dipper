@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/server.tsx --outDir build/server && node scripts/prerender.ts",
     "check": "pnpm types && tsc -p . && tsc -p worker && prettier --check .",
+    "test": "node --test worker/access.test.mjs",
     "fix": "prettier --write .",
     "preview": "pnpm build && wrangler d1 migrations apply askdipper-interest --local && wrangler dev",
     "release": "pnpm build && wrangler d1 migrations apply askdipper-interest --remote && wrangler deploy",

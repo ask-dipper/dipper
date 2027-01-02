@@ -106,7 +106,11 @@ export function LineChart({
         return v === undefined ? [] : [`${fresh ? "M" : "L"}${String(x(i))} ${String(y(v))}`];
       })
       .join(" ");
-  const spoken = `${label}: ${points.map((p) => `${p.label} ${format(p.value)}`).join(", ")}`;
+  const spokenPoint = (p: Point): string => {
+    const now = `${p.label} ${format(p.value)}`;
+    return p.prior === undefined ? now : `${now} (last year ${format(p.prior)})`;
+  };
+  const spoken = `${label}: ${points.map(spokenPoint).join(", ")}`;
   const line = path((p) => p.value);
   const prior = path((p) => p.prior);
   const last = points.at(-1);

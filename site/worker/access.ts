@@ -45,6 +45,20 @@ ${message ? `<p role="alert">${message}</p>` : ""}
   );
 }
 
+/**
+ * Who a limit counts. One IPv6 customer gets a whole /64 of addresses, so those count as one;
+ * otherwise a script could take a new address for every try.
+ */
+export function sender(request: Request): string {
+  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  if (!address.includes(":")) return address;
+  const [left = [], right = []] = address
+    .split("::")
+    .map((half) => (half === "" ? [] : half.split(":")));
+  const zeros = Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0");
+  return [...left, ...zeros, ...right].slice(0, 4).join(":");
+}
+
 async function key(password: string) {
   return crypto.subtle.importKey(
     "raw",
@@ -74,9 +88,7 @@ export async function gate(request: Request, env: Env & { SITE_PASSWORD?: string
   }
   if (request.headers.get("Origin") !== url.origin)
     return prompt("Open the preview and try again.", 403);
-  const { success } = await env.SENDS.limit({
-    key: "login:" + (request.headers.get("CF-Connecting-IP") ?? "local"),
-  });
+  const { success } = await env.SENDS.limit({ key: "login:" + sender(request) });
   if (!success) return prompt("Too many attempts. Try again in a minute.", 429);
   const length = Number(request.headers.get("Content-Length"));
   if (!password || !(length > 0 && length <= 4096)) return prompt("Sign-in is unavailable.");

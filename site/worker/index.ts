@@ -1,4 +1,4 @@
-import { gate } from "./access.ts";
+import { gate, sender } from "./access.ts";
 import { FIELD_LIMITS, TRAP_FIELD } from "../src/interest-fields.ts";
 
 const FORM_PATH = "/api/interest";
@@ -150,9 +150,7 @@ async function receive(request: Request, env: Env, url: URL): Promise<Response> 
   if (!fromThisSite(request, url)) {
     throw new Refusal(403, "Send the form from askdipper.com.");
   }
-  const { success } = await env.SENDS.limit({
-    key: request.headers.get("CF-Connecting-IP") ?? "unknown",
-  });
+  const { success } = await env.SENDS.limit({ key: sender(request) });
   if (!success) {
     throw new Refusal(429, "That’s a lot of tries. Wait a minute and send it again.");
   }
@@ -172,7 +170,16 @@ export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     const blocked = await gate(request, env, url);
-    if (blocked) return blocked;
+    if (blocked) {
+      // The page's script can't show the sign-in page, so it gets the words instead.
+      return url.pathname === FORM_PATH && wantsJson(request)
+        ? reply(
+            request,
+            401,
+            "Your preview session ended. Open this site in a new tab and sign in, then send it again.",
+          )
+        : blocked;
+    }
     if (!url.pathname.startsWith("/api/")) {
       const asset = await env.ASSETS.fetch(request);
       const response = new Response(asset.body, asset);
