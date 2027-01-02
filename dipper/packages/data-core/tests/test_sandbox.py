@@ -131,6 +131,14 @@ sys.exit(0)
     assert end == Done(printed="", error="The script exited with 3.\n")
 
 
+def test_a_script_that_is_cancelled_did_not_finish(tmp_path: Path) -> None:
+    _, end = _run("import asyncio\nraise asyncio.CancelledError('stopped')\n", [], tmp_path)
+    assert end.error is not None
+    assert "CancelledError: stopped" in end.error
+    _, end = _run("import sys\nsys.exit(['no rows'])\n", [], tmp_path)
+    assert end.error == "The script exited with ['no rows'].\n"
+
+
 def test_the_traceback_starts_at_the_script(tmp_path: Path) -> None:
     _calls, end = _run("def f():\n    return 1 / 0\n\nf()\n", [], tmp_path)
     assert end.error is not None

@@ -11,6 +11,7 @@ answer: text, and at most one table, which the chat shows labeled Custom calcula
 
 import math
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, JsonValue
@@ -169,13 +170,16 @@ def cell(value: object) -> Cell:
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
+    if isinstance(value, date):
+        return value.isoformat()
+    scalar = _scalar(value)
+    return str(value) if scalar is value else cell(scalar)
+
+
+def _scalar(value: object) -> object:
+    """A NumPy number as Python's own, and anything else as it is, such as an array of several."""
     item = getattr(value, "item", None)
-    if callable(item):
-        return cell(item())
-    isoformat = getattr(value, "isoformat", None)
-    if callable(isoformat):
-        return str(isoformat())
-    return str(value)
+    return item() if callable(item) and getattr(value, "size", 1) == 1 else value
 
 
 type Kind = Literal["number", "string", "time", "boolean"]
@@ -186,10 +190,10 @@ def _kind(value: object) -> Kind:
         return "boolean"
     if isinstance(value, int | float):
         return "number"
-    if callable(getattr(value, "isoformat", None)):
+    if isinstance(value, date):
         return "time"
-    item = getattr(value, "item", None)
-    return _kind(item()) if callable(item) else "string"
+    scalar = _scalar(value)
+    return "string" if scalar is value else _kind(scalar)
 
 
 def _column(name: str, values: list[object]) -> Column:

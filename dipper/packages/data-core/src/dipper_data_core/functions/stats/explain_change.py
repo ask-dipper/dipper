@@ -8,6 +8,7 @@ Set `explain` to total to also split a total into volume, mix, and rate. It says
 from, never why. To learn which traits set two groups of rows apart, use explain_difference.
 """
 
+import math
 from typing import Literal
 
 import numpy as np
@@ -119,13 +120,14 @@ def _answer(table: pd.DataFrame, name: str, before: float, after: float) -> dict
     ordered = table.reindex(table["change"].abs().sort_values(ascending=False).index)
     change = after - before
     summary = f"{name.capitalize()} didn't change."
-    if change != 0:
+    # Adding decimals in another order can leave a tiny gap between equal totals.
+    if not math.isclose(before, after, rel_tol=1e-12):
         way = "rose" if change > 0 else "fell"
         summary = (
             f"{name.capitalize()} {way} by {about(change)}, {about(before)} to {about(after)}."
         )
-    if len(ordered):
-        most = float(ordered["change"].iloc[0])
+    most = float(ordered["change"].iloc[0]) if len(ordered) else 0.0
+    if most != 0:
         sign = "added" if most >= 0 else "took off"
         summary += f" {ordered.index[0]} {sign} the most, {about(most)}."
     effects = {

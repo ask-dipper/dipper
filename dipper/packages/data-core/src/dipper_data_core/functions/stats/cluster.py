@@ -143,8 +143,8 @@ def run(
     size_order = np.argsort(-np.bincount(labels, minlength=chosen), kind="stable")
     names = np.empty(chosen, dtype=np.int64)
     names[size_order] = np.arange(1, chosen + 1)
-    rows = data.copy()
-    rows["cluster"] = pd.Series([f"Cluster {name}" for name in names[labels]], index=used.index)
+    rows = data.assign(cluster=None)
+    rows.loc[whole, "cluster"] = [f"Cluster {name}" for name in names[labels]]
     warnings: list[str] = []
     if not whole.all():
         warnings.append(f"{int((~whole).sum())} rows have a missing value, so no cluster.")

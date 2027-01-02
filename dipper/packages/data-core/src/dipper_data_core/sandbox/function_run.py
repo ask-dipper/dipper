@@ -132,15 +132,16 @@ def _sendable(frame: pd.DataFrame, most: int) -> Table:
     records = first.where(first.notna(), None).to_dict(orient="records")
     table = client.table_of([{str(key): each for key, each in row.items()} for row in records])
     known = {str(name): frame.iloc[:, at] for at, name in enumerate(frame.columns)}
-    columns = [
-        column.model_copy(update={"type": _empty_type(known[column.name])})
-        if all(row[column.name] is None for row in table.rows)
-        else column
+    found = {
+        column.name: column
         for column in table.columns
+        if any(row[column.name] is not None for row in table.rows)
+    }
+    columns = [
+        found.get(name) or Column(name=name, title=name, type=_empty_type(values))
+        for name, values in known.items()
     ]
-    # A table with no rows still has its columns.
-    empty = [Column(name=str(name), title=str(name), type="string") for name in frame.columns]
-    return Table(columns=columns or empty, rows=table.rows)
+    return Table(columns=columns, rows=table.rows)
 
 
 def _empty_type(values: pd.Series) -> client.Kind:

@@ -11,6 +11,7 @@ from dipper_data_core.functions.support import (
     InputProblemError,
     is_number,
     need,
+    need_periods,
     numbers,
     words,
 )
@@ -24,6 +25,8 @@ MOST_LABELS = 20
 WEEKDAYS, MONTHS = 7, 12
 ROWS_EACH = 5
 SAME = 1e-9
+# What arithmetic on decimals leaves behind, as a share of the outcome's size.
+ROUNDING = 1e-10
 
 
 @dataclass
@@ -83,10 +86,7 @@ def design(
     if time is None and lags:
         msg = "lags need time, the column with the period."
         raise InputProblemError(msg)
-    rows = data if time is None else data.sort_values(time)
-    if time is not None and bool(rows[time].duplicated().any()):
-        msg = f"There is more than one row for the same {time}. Give one row per period."
-        raise InputProblemError(msg)
+    rows = data if time is None else _in_order(data, time)
     late = max((lags or {}).values(), default=0)
     if min((lags or {}).values(), default=0) < 0 or late >= len(rows):
         msg = "A lag is how many periods later the effect shows: 0 or more, and within the data."
@@ -102,6 +102,14 @@ def design(
     found = Design(names, np.column_stack(columns), allowed, numbers(kept, outcome), usual)
     _check(found)
     return found
+
+
+def _in_order(data: pd.DataFrame, time: str) -> pd.DataFrame:
+    need_periods(data, time)
+    if bool(data[time].duplicated().any()):
+        msg = f"There is more than one row for the same {time}. Give one row per period."
+        raise InputProblemError(msg)
+    return data.sort_values(time)
 
 
 def _factor_columns(
@@ -164,11 +172,17 @@ def fitted(matrix: Vector, outcome: Vector) -> Fit:
     size = np.sqrt((matrix**2).sum(axis=0))
     size[size == 0] = 1.0
     scaled = matrix / size
-    inverse = linalg.pinvh(scaled.T @ scaled)
-    effects = inverse @ scaled.T @ outcome
+    solve = linalg.pinv(scaled)
+    effects = solve @ outcome
+    left = outcome - scaled @ effects
+    # Left as it is, rounding would look like a tiny effect that is never off.
+    nothing = ROUNDING * float(np.linalg.norm(outcome))
+    effects[np.abs(effects) <= nothing] = 0
+    if float(np.linalg.norm(left)) <= nothing:
+        left = np.zeros_like(left)
     return Fit(
         effects / size,
-        outcome - scaled @ effects,
-        inverse / np.outer(size, size),
+        left,
+        solve @ solve.T / np.outer(size, size),
         len(outcome) - matrix.shape[1],
     )

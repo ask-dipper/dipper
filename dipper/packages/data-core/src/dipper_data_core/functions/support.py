@@ -45,9 +45,21 @@ def numbers(data: pd.DataFrame, column: str) -> Vector:
         msg = f"{column} has to hold only numbers."
         raise InputProblemError(msg) from error
     if not np.isfinite(values).all():
-        msg = f"{column} has rows with no value. Filter them out, or choose a longer period."
-        raise InputProblemError(msg)
+        raise _no_value(column)
     return values
+
+
+def need_periods(data: pd.DataFrame, time: str) -> None:
+    """Stop when a row has no period, which would otherwise sort as the latest one."""
+    need(data, time)
+    if bool(data[time].isna().any()):
+        raise _no_value(time)
+
+
+def _no_value(column: str) -> InputProblemError:
+    return InputProblemError(
+        f"{column} has rows with no value. Filter them out, or choose a longer period."
+    )
 
 
 def is_number(data: pd.DataFrame, column: str) -> bool:
@@ -66,11 +78,10 @@ def about(value: float) -> str:
     size = abs(value)
     if size >= WHOLE:
         return f"{size:,.0f}"
-    if size >= HUNDREDTHS:
-        number = f"{size:.1f}" if size >= TENTHS else f"{size:.2f}"
-    else:
-        number = f"{size:.2g}"
-    return number.rstrip("0").rstrip(".") if "." in number else number
+    if size < HUNDREDTHS:
+        return f"{size:.2g}"
+    number = f"{size:.1f}" if size >= TENTHS else f"{size:.2f}"
+    return number.rstrip("0").rstrip(".")
 
 
 def signed(value: float) -> str:
