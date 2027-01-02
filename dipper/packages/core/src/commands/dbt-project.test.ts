@@ -36,6 +36,7 @@ function passing(): DbtChecks {
       return Promise.resolve(run);
     },
     latest: async () => Promise.resolve(latest),
+    keep: async () => Promise.resolve({ ...run, load: "dbt_check_keep" }),
     rules: {
       start: async () => Promise.resolve(run),
       latest: async () => Promise.resolve(undefined),
@@ -327,6 +328,30 @@ test("A discard deletes the scratch build unless no check ever made one.", async
   expect(await discard(1, async () => Promise.resolve(undefined))).toBe(0);
   const silent = new CommandError("upstream", "Dagster didn't answer.");
   expect(await discard(3, async () => Promise.reject(silent))).toBe(1);
+});
+
+test("A developer keeps a check's tables by its draft, once there is a check.", async () => {
+  const { context } = await setup();
+  const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
+  expect(await edit(context, macro)).toMatchObject({ ok: true });
+  const checks = passing();
+  const keep = vi.fn(checks.keep);
+  const developer = { ...context, dbtChecks: { ...checks, keep } };
+  const asked = { ...NAMED, days: 7 };
+  expect(await runCommand("draft.check.keep", asked, developer)).toMatchObject(
+    refusal("has no check to keep", "not_found"),
+  );
+  expect(await runCommand("draft.check", { ...NAMED, version: 1 }, developer)).toMatchObject({
+    ok: true,
+  });
+  expect(await runCommand("draft.check.keep", asked, developer)).toMatchObject({
+    ok: true,
+    result: { run: { load: "dbt_check_keep" } },
+  });
+  expect(keep.mock.calls.map(([{ name, days }]) => [name, days])).toEqual([[NAMED.name, 7]]);
+  expect(await runCommand("draft.check.keep", { ...asked, days: 15 }, developer)).toMatchObject({
+    ok: false,
+  });
 });
 
 test("The first model of a layer changes dbt_project.yml, so the whole project is checked and built.", async () => {

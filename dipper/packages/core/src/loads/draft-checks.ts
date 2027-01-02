@@ -38,6 +38,8 @@ export interface DraftCheck {
   /** The draft's version now and its latest check, as the kind reports it. */
   readonly output: TSchema;
   readonly latest: (name: string, context: Context) => Promise<unknown>;
+  /** Keeps the scratch build of the draft's check for some days, where the kind's checks expire. */
+  readonly keep?: (name: string, days: number, context: Context) => Promise<LoadRun>;
 }
 
 /** A kind of versioned draft, with its check when Dipper Connectors checks its drafts. */

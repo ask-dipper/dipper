@@ -8,6 +8,7 @@ import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../loads/dbt-
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError, required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
+import { actor } from "../loads/guard.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { ProjectFile } from "./project.ts";
 import { runRules, type RulesResult } from "./rules-check.ts";
@@ -143,6 +144,18 @@ export function dbtCheckOf<D extends object>(
       const { version } = await readDraft(drafts, context, name);
       const latest = await checksOf(context).latest(name, context.signal);
       return checkedWaiting(context, version, latest);
+    },
+    keep: async (name, days, context) => {
+      await readDraft(drafts, context, name);
+      const checks = checksOf(context);
+      if ((await checks.latest(name, context.signal)) === undefined) {
+        throw new CommandError(
+          "not_found",
+          `The draft of ${name} has no check to keep. Check it with draft.check first.`,
+        );
+      }
+      const keep = { name: scratchName(name), days, tags: actor(context) };
+      return withWaiting(context, await checks.keep(keep, context.signal));
     },
   };
 }

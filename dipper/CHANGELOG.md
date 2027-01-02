@@ -7,6 +7,41 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.19.2
+
+- On a tall screen, a deck's slide sits in the middle of the page instead of at the top. Upgrade step: none.
+- Slides show fonts with a number in their name, such as Source Sans 3, and fonts given as a Google Fonts stylesheet URL. A custom app or component whose font couldn't be fetched once gets it on a later open. Upgrade step: none.
+- When a separate load worker refuses a request, such as before it is switched on, Dipper says why. Upgrade step: rebuild the load worker's image, if you run one.
+- Custom apps, custom dashboard components, and slide decks now support custom fonts (Google Fonts by family name or HTTPS font stylesheets and `.woff2`/`.woff`/`.ttf`/`.otf` URLs). Dipper fetches and inlines them on the server as `@font-face` rules so sandboxed frames and slide exports render them without external browser requests. Upgrade step: none.
+- Dipper replies to a comment on a slide deck without asking you first, in Manual and Auto. It still asks before a reply
+  that @mentions someone. Upgrade step: none.
+- On the Data health page, a load that a separate load worker runs shows when it only waits its turn
+  and why, and when it has loaded and its models are building, instead of showing as running
+  throughout. Upgrade step: update the load worker to the same release. An older one still shows
+  each run as running.
+- A slide deck's number font now shows, on KPI values, tables and chart axes, on the page and in its PowerPoint file. It was fetched and never used. Upgrade step: none.
+- Chat uses a custom font when you ask for one in a custom app or component. Its own instructions still said fonts from the web weren't allowed. The [custom code guide](docs/guide/custom-code-sdk.md#custom-fonts) says how. Upgrade step: none.
+- Share any app with one person, to view, comment or edit, from **Share…** in its menu, which was **Visibility…**.
+  Someone who can edit may change and publish that app whatever their role. Editors now see the emails of everyone
+  in the workspace, to pick whom to share with. Upgrade step: none.
+- Choose the theme every new slide deck starts with. Upgrade step: none.
+- Put a logo on every slide, in the corner and size you pick, and add your company's own fonts. PowerPoint files name
+  the font, so it shows where it is installed. Upgrade step: none.
+- A slide theme now sets every color: quiet text, good and bad, and up to 8 chart colors, which charts, tables and KPIs
+  on the slides follow. Type a color as its code. Upgrade step: none.
+- Save a slide in place of any of Dipper's layouts, with its pictures. Upgrade step: none.
+- The font menu on a slide and in the brand panel lists your company's fonts, common ones and Google fonts, and takes
+  any Google font by name. Upgrade step: none.
+- See who else has a slide deck open, which slide they are on and what they have selected. Upgrade step: none.
+- Name a coworker in a deck's comment with **@**, which puts it in their Inbox. Change or delete your own comments, and
+  see which threads are new to you. New comments show within a few seconds. Upgrade step: none.
+- Dipper answers in the comment's thread after changing a deck, with links to what it changed. Upgrade step: none.
+- Pick a font for any text on a slide from a menu in its toolbar. PowerPoint files keep it. Upgrade step: none.
+- Dipper looks at a deck one slide at a time, so it can check decks of nine slides or more, uses the company's
+  saved theme, and marks missing facts with a placeholder. Upgrade step: none.
+- Dipper copies a photo from a website into a slide deck, after asking you about each new site, so it shows in
+  screenshots, PDF, PNG and PowerPoint. The deck's check points out photos that are only linked. Upgrade step: none.
+
 ## 0.19.1
 
 - Dipper can take a picture of a dialog, menu or tab in a custom app, by clicking and filling

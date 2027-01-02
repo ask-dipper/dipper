@@ -146,6 +146,8 @@ it.each([undefined, "Oops."])("follows a run a script started: error %p", async 
   const dbtChecks = {
     start: async () => Promise.resolve(run),
     latest: async () => Promise.resolve(undefined),
+    keep: async () =>
+      Promise.resolve({ id: "keep-1", load: "dbt_check_keep", status: "queued" as const }),
     rules: {
       start: async () => Promise.resolve(rules),
       latest: async () => Promise.resolve({ ...passed, run: rules }),

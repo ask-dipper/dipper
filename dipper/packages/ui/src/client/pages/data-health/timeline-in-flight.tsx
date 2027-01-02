@@ -4,7 +4,8 @@ import { useId, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { formatCount } from "../../data/format.ts";
-import { runPartition, STATUS } from "./run-details.tsx";
+import { stageOf } from "../../data/run-status.ts";
+import { chipOf, runPartition } from "./run-details.tsx";
 import { durationInWords, type PastRun } from "./timeline-model.ts";
 
 interface HistoryGroup {
@@ -48,7 +49,20 @@ function summaryOf(batches: readonly PastRun[]): string {
     .join(" · ");
 }
 
+/** Running, and not waiting its turn partway. */
+const isWorking = (run: PastRun): boolean =>
+  run.status === "running" && stageOf(run)?.stage !== "waiting";
+
 function statusLine(run: PastRun, now: number): string {
+  const stage = stageOf(run);
+  if (stage !== undefined) {
+    const so = durationInWords(now - Date.parse(stage.at));
+    return {
+      waiting: ` is waiting, ${so} so far. ${stage.why ?? ""}`,
+      loading: ` is loading, ${so} so far.`,
+      building: ` has loaded. Its models are building, ${so} so far.`,
+    }[stage.stage];
+  }
   if (run.status === "running") {
     return run.startedAt === undefined
       ? " is starting."
@@ -68,7 +82,7 @@ function BatchButton({
   readonly index: number;
   readonly select: SelectBatch;
 }): ReactNode {
-  const { tone, word } = STATUS[run.status];
+  const { tone, word } = chipOf(run);
   return (
     <button
       type="button"
@@ -167,7 +181,7 @@ export function InFlight({
               aria-hidden="true"
               className={cn(
                 "size-2 shrink-0 translate-y-[-1px] rounded-full",
-                entry.status === "running" ? "bg-info" : "border-[1.5px] border-dashed border-fg-3",
+                isWorking(entry) ? "bg-info" : "border-[1.5px] border-dashed border-fg-3",
               )}
             />
             <span>

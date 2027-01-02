@@ -4,7 +4,7 @@ import { DBOS } from "@dbos-inc/dbos-sdk";
 import { build, checkIdle } from "./build.ts";
 import { type Ask, Failed, python } from "./python.ts";
 import { inTurn } from "./turns.ts";
-import { changed, getAudit, getRun, getSettings, note, rows, type State } from "./store.ts";
+import { changed, getAudit, getRun, getSettings, mark, note, rows, type State } from "./store.ts";
 
 /** Roster publishes a private copy whole. Every other source writes its tables as it goes. */
 const STAGED = new Set(["roster"]);
@@ -176,10 +176,14 @@ async function read(run: string, source: string, part: Part, signal: AbortSignal
     budget,
     urgent: row?.origin !== "history",
     signal,
-    waits: (reason: string) => note(run, reason),
+    waits: (reason: string) => {
+      note(run, reason);
+      mark(run, "waiting", `${reason}.`);
+    },
   };
   const job = { op: "read", source, token: tokenOf(run), part, stage } as const;
   const staged = await inTurn(turn, async () => {
+    mark(run, "loading");
     note(run, `Reading ${part.start} to ${part.end}`);
     return ask<Staged["staged"]>(job, run, signal, seconds * 1000);
   });
@@ -193,10 +197,11 @@ async function publish(
   work: Staged & { readonly part: Part; readonly last: boolean },
   signal: AbortSignal,
 ): Promise<Published> {
-  // Until this row says so nothing has started to publish, so a cancel needs no warehouse. After
-  // it, Roster's receipt settles the two. Other sources have none: here is already too late.
+  // Until the last part starts to publish, a cancel needs no warehouse: parts already published
+  // stay, and the next refresh reads the rest. After it, Roster's receipt settles the two. Other
+  // sources have none: here is already too late.
   const begun = await changed(
-    `update load_worker.runs set publishing=$2, committed=committed or ($2 and $3)
+    `update load_worker.runs set publishing=$2, committed=$2 and $3
      where id=$1 and not revoked`,
     [run, work.last, !STAGED.has(source)],
   );
@@ -210,7 +215,7 @@ async function publish(
   );
   if (done.state === "published") {
     await changed(
-      "update load_worker.runs set committed=true, recorded=$2 where id=$1",
+      "update load_worker.runs set committed=$2, recorded=$2 where id=$1",
       [run, work.last],
     );
     const until = done.complete_until;
