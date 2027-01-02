@@ -1,27 +1,10 @@
 // Complete Slides working view: filmstrip rail, 16:9 canvas with direct editing, speaker notes,
 // grid overview, visual QA badges, internal slide links, and full-screen presentation mode.
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  CopyIcon,
-  EyeIcon,
-  EyeOffIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import {
   checkSlideDeck,
   resolveWorkspaceLayouts,
-  SLIDE_HEIGHT,
-  SLIDE_WIDTH,
   EMPTY_SLIDE_LIBRARY,
   inputsToSearch,
   type App,
@@ -37,6 +20,7 @@ import {
 import type { AppApi, Inputs } from "../api.ts";
 import { FilterBar } from "../app-view/filter-bar.tsx";
 import { useAppPage } from "../app-view/app-view.tsx";
+import { useCopy } from "../components/copy.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import { pageAsOf } from "../data/as-of.ts";
 import { dayOf } from "../data/when.ts";
@@ -50,6 +34,7 @@ import { TextArea } from "../components/text-area.tsx";
 import type { SlideImages } from "./slide-images.ts";
 import type { SlideRenderContext } from "./slide-elements.tsx";
 import { SlideCanvas } from "./slide-canvas.tsx";
+import { SlideFilmstrip, SlideThumb } from "./slide-filmstrip.tsx";
 import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
 import { CommentsPanel } from "./comments-panel.tsx";
@@ -58,6 +43,7 @@ import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
 import { useDeckEdits, type SaveDeckEdits } from "./use-deck-edits.ts";
 import { errorMessage } from "../data/load.ts";
+import { useElementKeys, useSlideNavigationKeys } from "./deck-keys.ts";
 import {
   duplicateElementOnSlide,
   duplicateSlideAt,
@@ -99,280 +85,43 @@ export interface SlidesPageProps extends Setting {
   readonly onExport?: ((format: ExportFormat, slideId: string) => Promise<void>) | undefined;
 }
 
-function nudgeOffset(key: string, step: number): { dx: number; dy: number } | undefined {
-  const map: Readonly<Record<string, { dx: number; dy: number }>> = {
-    ArrowLeft: { dx: -step, dy: 0 },
-    ArrowRight: { dx: step, dy: 0 },
-    ArrowUp: { dx: 0, dy: -step },
-    ArrowDown: { dx: 0, dy: step },
-  };
-  return map[key];
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
-  );
-}
-
-function useSlideNavigationKeys(
-  enabled: boolean,
-  slides: readonly Slide[],
-  activeIndex: number,
-  onSelect: (id: string) => void,
-): void {
-  useEffect(() => {
-    if (!enabled || slides.length <= 1) {
-      return undefined;
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target)) {
-        return;
-      }
-      if (event.key === "ArrowDown" || event.key === "PageDown") {
-        event.preventDefault();
-        const next = slides[Math.min(slides.length - 1, activeIndex + 1)];
-        if (next !== undefined) {
-          onSelect(next.id);
-        }
-      } else if (event.key === "ArrowUp" || event.key === "PageUp") {
-        event.preventDefault();
-        const prev = slides[Math.max(0, activeIndex - 1)];
-        if (prev !== undefined) {
-          onSelect(prev.id);
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [activeIndex, enabled, onSelect, slides]);
-}
-
-function useKeyboardEditing(
-  active: boolean,
-  selected: SlideElement | undefined,
-  onUpdate: (id: string, patch: Partial<SlideElement>) => void,
-  onRemove: (id: string) => void,
-  onClear: () => void,
-): void {
-  useEffect(() => {
-    if (!active || selected === undefined) {
-      return undefined;
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target)) {
-        return;
-      }
-      if (event.key === "Escape") {
-        onClear();
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault();
-        onRemove(selected.id);
-      } else {
-        const delta = nudgeOffset(event.key, event.shiftKey ? 24 : 8);
-        if (delta !== undefined) {
-          event.preventDefault();
-          const x = Math.max(0, Math.min(SLIDE_WIDTH - selected.at.w, selected.at.x + delta.dx));
-          const y = Math.max(0, Math.min(SLIDE_HEIGHT - selected.at.h, selected.at.y + delta.dy));
-          onUpdate(selected.id, { at: { ...selected.at, x, y } });
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [active, onClear, onRemove, onUpdate, selected]);
-}
-
-function FilmstripActions({
-  slide,
-  count,
-  onToggleHidden,
-  onDuplicate,
-  onDelete,
-}: {
-  readonly slide: Slide;
-  readonly count: number;
-  readonly onToggleHidden: () => void;
-  readonly onDuplicate: () => void;
-  readonly onDelete: () => void;
-}): ReactNode {
-  return (
-    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
-      <button
-        type="button"
-        aria-label={slide.hidden === true ? "Show slide" : "Hide slide"}
-        onClick={onToggleHidden}
-        className="rounded-md p-0.5 hover:bg-muted"
-      >
-        {slide.hidden === true ? <EyeOffIcon className="size-3" /> : <EyeIcon className="size-3" />}
-      </button>
-      <button
-        type="button"
-        aria-label="Duplicate slide"
-        onClick={onDuplicate}
-        className="rounded-md p-0.5 hover:bg-muted"
-      >
-        <CopyIcon className="size-3" />
-      </button>
-      {count > 1 ? (
-        <button
-          type="button"
-          aria-label="Delete slide"
-          onClick={onDelete}
-          className="rounded-md p-0.5 text-destructive hover:bg-muted"
-        >
-          <Trash2Icon className="size-3" />
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** A slide drawn small, to look at and not to use. */
-function SlideThumb({
-  slide,
-  index,
-  count,
-  context,
-}: {
-  readonly slide: Slide;
-  readonly index: number;
-  readonly count: number;
-  readonly context: SlideRenderContext;
-}): ReactNode {
-  return (
-    <div inert>
-      <SlideCanvas slide={slide} slideIndex={index} slideCount={count} context={context} />
-    </div>
-  );
-}
-
-interface FilmstripItemProps {
-  readonly slide: Slide;
-  readonly index: number;
-  readonly count: number;
-  readonly isCurrent: boolean;
-  readonly isDropTarget: boolean;
-  readonly editable: boolean;
-  readonly context: SlideRenderContext;
-  readonly onSelect: () => void;
-  readonly onDragStart: () => void;
-  readonly onDragOver: () => void;
-  readonly onDrop: () => void;
-  readonly onDragEnd: () => void;
-  readonly onToggleHidden: () => void;
-  readonly onDuplicate: () => void;
-  readonly onDelete: () => void;
-}
-
-function FilmstripThumb(props: FilmstripItemProps): ReactNode {
-  const { slide, index, count, isCurrent, isDropTarget, editable, context } = props;
-  const frameCls = isDropTarget
-    ? "border-primary ring-2 ring-primary/30"
-    : isCurrent
-      ? "border-primary ring-2 ring-primary/20 shadow-card"
-      : "border-border/70 hover:border-foreground/30";
-  return (
-    <div className="relative min-w-0 flex-1">
-      <div className={`overflow-hidden rounded-md border transition-all ${frameCls}`}>
-        <SlideThumb slide={slide} index={index} count={count} context={context} />
-      </div>
-      <button
-        type="button"
-        aria-label={`Slide ${String(index + 1)}`}
-        aria-current={isCurrent ? true : undefined}
-        onClick={props.onSelect}
-        className="absolute inset-0 rounded-md"
-      />
-      {editable ? (
-        <div className="absolute right-1 bottom-1 rounded-md bg-card/90 px-0.5 opacity-0 shadow-card transition-opacity group-hover:opacity-100">
-          <FilmstripActions
-            slide={slide}
-            count={count}
-            onToggleHidden={props.onToggleHidden}
-            onDuplicate={props.onDuplicate}
-            onDelete={props.onDelete}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function FilmstripItem(props: FilmstripItemProps): ReactNode {
-  const { slide, index, isCurrent, editable } = props;
-  const rowCls = `group flex items-start gap-2 ${slide.hidden === true ? "opacity-45" : ""} ${editable ? "cursor-grab active:cursor-grabbing" : ""}`;
-  const numCls = `w-4 shrink-0 pt-1 text-right text-caption tabular-nums ${isCurrent ? "font-semibold text-foreground" : "text-muted-foreground"}`;
-  return (
-    <div
-      draggable={editable}
-      onDragStart={props.onDragStart}
-      onDragOver={(e) => {
-        if (editable) {
-          e.preventDefault();
-          props.onDragOver();
-        }
-      }}
-      onDrop={(e) => {
-        if (editable) {
-          e.preventDefault();
-          props.onDrop();
-        }
-      }}
-      onDragEnd={props.onDragEnd}
-      className={rowCls}
-    >
-      <span className={numCls}>{String(index + 1)}</span>
-      <FilmstripThumb {...props} />
-    </div>
-  );
-}
-
 function SpeakerNotesBar({
   notes,
   editable,
-  open,
-  onToggle,
+  onClose,
   onChange,
 }: {
   readonly notes: string;
   readonly editable: boolean;
-  readonly open: boolean;
-  readonly onToggle: () => void;
+  readonly onClose: () => void;
   readonly onChange: (next: string) => void;
 }): ReactNode {
   return (
     <div className="border-t border-border bg-card">
       <button
         type="button"
-        onClick={onToggle}
+        onClick={onClose}
         className="flex w-full items-center justify-between px-4 py-1.5 text-caption font-medium text-fg-2 hover:bg-muted/40"
       >
         <span>Speaker notes</span>
-        {open ? <ChevronDownIcon className="size-3.5" /> : <ChevronUpIcon className="size-3.5" />}
+        <ChevronDownIcon className="size-3.5" />
       </button>
-      {open ? (
-        <div className="px-4 pb-2.5">
-          {editable ? (
-            <TextArea
-              aria-label="Speaker notes"
-              value={notes}
-              onChange={(event) => {
-                onChange(event.target.value);
-              }}
-              placeholder="Add speaker notes for this slide..."
-              rows={2}
-              className="resize-none border-0 bg-transparent px-0 py-0.5 text-body text-fg-2"
-            />
-          ) : (
-            <p className="text-body text-fg-2">{notes || "No speaker notes for this slide."}</p>
-          )}
-        </div>
-      ) : null}
+      <div className="px-4 pb-2.5">
+        {editable ? (
+          <TextArea
+            aria-label="Speaker notes"
+            value={notes}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            placeholder="Add speaker notes for this slide..."
+            rows={2}
+            className="resize-none border-0 bg-transparent px-0 py-0.5 text-body text-fg-2"
+          />
+        ) : (
+          <p className="text-body text-fg-2">{notes || "No speaker notes for this slide."}</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -526,89 +275,6 @@ function DeckTitle({
   );
 }
 
-interface SlideFilmstripProps {
-  readonly slides: readonly Slide[];
-  readonly activeId: string | undefined;
-  readonly editable: boolean;
-  readonly context: SlideRenderContext;
-  readonly onSelect: (id: string) => void;
-  readonly onReorder: (from: number, to: number) => void;
-  readonly onToggleHidden: (id: string) => void;
-  readonly onDuplicate: (index: number) => void;
-  readonly onDelete: (slide: Slide, index: number) => void;
-}
-
-function useFilmstripDrag(onReorder: (from: number, to: number) => void) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [overIndex, setOverIndex] = useState<number | null>(null);
-  const reset = (): void => {
-    setDragIndex(null);
-    setOverIndex(null);
-  };
-  return {
-    isDropTarget: (index: number) =>
-      dragIndex !== null && overIndex === index && dragIndex !== index,
-    onDragStart: (index: number) => {
-      setDragIndex(index);
-    },
-    onDragOver: (index: number) => {
-      setOverIndex(index);
-    },
-    onDrop: (index: number) => {
-      if (dragIndex !== null && dragIndex !== index) {
-        onReorder(dragIndex, index);
-      }
-      reset();
-    },
-    onDragEnd: reset,
-  };
-}
-
-function SlideFilmstrip(props: SlideFilmstripProps): ReactNode {
-  const drag = useFilmstripDrag(props.onReorder);
-  return (
-    <aside
-      aria-label="Slide filmstrip"
-      className="flex w-56 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card/60 p-3"
-    >
-      {props.slides.map((slide, index) => (
-        <FilmstripItem
-          key={slide.id}
-          slide={slide}
-          index={index}
-          count={props.slides.length}
-          isCurrent={slide.id === props.activeId}
-          isDropTarget={drag.isDropTarget(index)}
-          editable={props.editable}
-          context={props.context}
-          onSelect={() => {
-            props.onSelect(slide.id);
-          }}
-          onDragStart={() => {
-            drag.onDragStart(index);
-          }}
-          onDragOver={() => {
-            drag.onDragOver(index);
-          }}
-          onDrop={() => {
-            drag.onDrop(index);
-          }}
-          onDragEnd={drag.onDragEnd}
-          onToggleHidden={() => {
-            props.onToggleHidden(slide.id);
-          }}
-          onDuplicate={() => {
-            props.onDuplicate(index);
-          }}
-          onDelete={() => {
-            props.onDelete(slide, index);
-          }}
-        />
-      ))}
-    </aside>
-  );
-}
-
 function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
@@ -651,7 +317,6 @@ function useSlidePanelState(props: SlidesPageProps) {
   const [overview, setOverview] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [showQaBadges, setShowQaBadges] = useState(props.initialShowQa === true);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(props.initialCommentsOpen === true);
   const [brandOpen, setBrandOpen] = useState(props.initialBrandOpen === true);
   const [commentMode, setCommentMode] = useState(false);
@@ -662,7 +327,6 @@ function useSlidePanelState(props: SlidesPageProps) {
     overview,
     notesOpen,
     showQaBadges,
-    copiedLink,
     commentsOpen,
     brandOpen,
     commentMode,
@@ -672,7 +336,6 @@ function useSlidePanelState(props: SlidesPageProps) {
     setOverview,
     setNotesOpen,
     setShowQaBadges,
-    setCopiedLink,
     setCommentsOpen,
     setBrandOpen,
     setCommentMode,
@@ -741,8 +404,9 @@ function useSlideEditor(props: SlidesPageProps) {
     activeIndex,
     selectSlide,
   );
-  useKeyboardEditing(
-    props.editable === true && !panels.presenting,
+  useElementKeys(
+    // Only while the canvas shows the selection, so no press changes what the person can't see.
+    props.editable === true && !panels.presenting && !panels.overview && !panels.commentMode,
     selectedElement,
     updateElement,
     removeElement,
@@ -759,7 +423,7 @@ function useSlideEditor(props: SlidesPageProps) {
     comments: props.comments.threads,
     ...brand,
     ...panels,
-    setActiveId,
+    selectSlide,
     setSelectedId,
     commit,
     send,
@@ -782,13 +446,13 @@ function duplicateSelected(state: ReturnType<typeof useSlideEditor>): void {
 
 function addElement(
   state: ReturnType<typeof useSlideEditor>,
-  slide: Slide,
+  slideId: string,
   added: "text" | "shape" | SlideImage,
 ): void {
   let newId: string | null = null;
   // The deck may have changed since a picture was picked, so the id comes from the one edited.
   state.commit((deck) => {
-    const { next, id } = insertElementOnSlide(deck, slide, added);
+    const { next, id } = insertElementOnSlide(deck, slideId, added);
     newId = id;
     return next;
   });
@@ -840,7 +504,7 @@ function SlideStageHost({
       }}
       onRemoveElement={state.removeElement}
       onAddElement={(kind) => {
-        addElement(state, activeSlide, kind);
+        addElement(state, activeSlide.id, kind);
       }}
       onAddImage={onAddImage}
       onAskDipper={() => {
@@ -858,7 +522,7 @@ function SlideMainPane({
   qaIssues,
   onAddImage,
 }: {
-  readonly onAddImage?: ((file: File, slide: Slide) => void) | undefined;
+  readonly onAddImage?: ((file: File, slideId: string) => void) | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
@@ -872,7 +536,7 @@ function SlideMainPane({
           slides={deck.slides}
           context={context}
           onPick={(id) => {
-            state.setActiveId(id);
+            state.selectSlide(id);
             state.setOverview(false);
           }}
         />
@@ -887,7 +551,7 @@ function SlideMainPane({
             onAddImage === undefined
               ? undefined
               : (file) => {
-                  onAddImage(file, activeSlide);
+                  onAddImage(file, activeSlide.id);
                 }
           }
         />
@@ -896,9 +560,8 @@ function SlideMainPane({
         <SpeakerNotesBar
           notes={activeSlide.notes ?? ""}
           editable={editable}
-          open={state.notesOpen}
-          onToggle={() => {
-            state.setNotesOpen((prev) => !prev);
+          onClose={() => {
+            state.setNotesOpen(false);
           }}
           onChange={(notes) => {
             state.commit((d) => mapSlide(d, activeSlide.id, (s) => ({ ...s, notes })));
@@ -933,7 +596,7 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
       asksDipper={editable && onSendToDipper !== undefined}
       onSelectThread={(thread) => {
         state.setActiveCommentId(thread.id);
-        state.setActiveId(thread.anchor.slideId);
+        state.selectSlide(thread.anchor.slideId);
         state.setOverview(false);
       }}
       onCreateComment={async (anchor, text, aimed) => {
@@ -969,8 +632,7 @@ function addSlideWithLayout(state: ReturnType<typeof useSlideEditor>, layoutId: 
     state.brandLibrary,
   );
   state.commit(() => next);
-  state.setActiveId(id);
-  state.setSelectedId(null);
+  state.selectSlide(id);
   state.setOverview(false);
 }
 
@@ -980,7 +642,7 @@ interface SlidesWorkspaceProps {
   readonly editable: boolean;
   readonly context: SlideRenderContext;
   readonly qaIssues: readonly SlideCheckIssue[];
-  readonly onAddImage?: ((file: File, slide: Slide) => void) | undefined;
+  readonly onAddImage?: ((file: File, slideId: string) => void) | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
@@ -1002,8 +664,7 @@ function SlideFilmstripHost({
       editable={editable}
       context={context}
       onSelect={(id) => {
-        state.setActiveId(id);
-        state.setSelectedId(null);
+        state.selectSlide(id);
         state.setOverview(false);
       }}
       onReorder={(from, to) => {
@@ -1015,13 +676,13 @@ function SlideFilmstripHost({
       onDuplicate={(index) => {
         const { next, id } = duplicateSlideAt(deck, index);
         state.commit(() => next);
-        state.setActiveId(id);
+        state.selectSlide(id);
       }}
       onDelete={(slide, index) => {
         state.commit((d) => ({ ...d, slides: d.slides.filter((s) => s.id !== slide.id) }));
         const fallback = deck.slides[Math.max(0, index - 1)];
         if (fallback !== undefined && slide.id === activeSlide?.id) {
-          state.setActiveId(fallback.id);
+          state.selectSlide(fallback.id);
         }
       }}
     />
@@ -1078,16 +739,11 @@ function toggleFreeze(state: ReturnType<typeof useSlideEditor>, inputs: Inputs):
   );
 }
 
-/** Copies a link to the slide with the input values the page shows. */
-function copySlideUrl(app: App, inputs: Inputs, state: ReturnType<typeof useSlideEditor>): void {
+/** The slide's address, with the input values the page shows. */
+function slideUrl(app: App, inputs: Inputs, slideId: string): string {
   const search = inputsToSearch(app, inputs);
-  search.set("slide", state.activeSlide?.id ?? "s1");
-  const url = `${window.location.origin}/apps/${app.id}?${search.toString()}`;
-  navigator.clipboard.writeText(url).catch(() => undefined);
-  state.setCopiedLink(true);
-  setTimeout(() => {
-    state.setCopiedLink(false);
-  }, 1800);
+  search.set("slide", slideId);
+  return `${window.location.origin}/apps/${app.id}?${search.toString()}`;
 }
 
 function toggleCommentOverlay(state: ReturnType<typeof useSlideEditor>): void {
@@ -1119,7 +775,7 @@ interface SlidesToolbarHostProps {
   readonly qaIssues: readonly SlideCheckIssue[];
 }
 
-function buildToolbarActions(props: SlidesToolbarHostProps) {
+function buildToolbarActions(props: SlidesToolbarHostProps, copyLink: (text: string) => void) {
   const { state } = props;
   return {
     onToggleCommentMode: () => {
@@ -1142,7 +798,7 @@ function buildToolbarActions(props: SlidesToolbarHostProps) {
       state.setPresenting(true);
     },
     onCopySlideLink: () => {
-      copySlideUrl(props.app, props.inputs, state);
+      copyLink(slideUrl(props.app, props.inputs, state.activeSlide?.id ?? "s1"));
     },
     onToggleQaBadges: () => {
       state.setShowQaBadges((prev) => !prev);
@@ -1151,7 +807,7 @@ function buildToolbarActions(props: SlidesToolbarHostProps) {
       addSlideWithLayout(state, layoutId);
     },
     onJumpToIssue: (slideId: string, elementId?: string) => {
-      state.setActiveId(slideId);
+      state.selectSlide(slideId);
       state.setOverview(false);
       state.setShowQaBadges(true);
       state.setSelectedId(elementId ?? null);
@@ -1161,6 +817,7 @@ function buildToolbarActions(props: SlidesToolbarHostProps) {
 
 function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
   const { state } = props;
+  const link = useCopy();
   return (
     <SlidesToolbar
       editable={props.editable}
@@ -1168,7 +825,7 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       notesOpen={state.notesOpen}
       qaIssues={props.qaIssues}
       showQaBadges={state.showQaBadges}
-      copiedLink={state.copiedLink}
+      linkCopy={link.state}
       commentMode={state.commentMode}
       openCommentCount={state.comments.filter((t) => t.status === "open").length}
       brandOpen={state.brandOpen}
@@ -1176,7 +833,7 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       frozenLabel={props.frozenLabel}
       exportStatus={props.exportStatus}
       onExport={props.onExport}
-      {...buildToolbarActions(props)}
+      {...buildToolbarActions(props, link.run)}
     />
   );
 }
@@ -1198,7 +855,8 @@ function useDeckExport(onExport: SlidesPageProps["onExport"]) {
       await onExport?.(format, slideId);
       setStatus(EXPORTED[format]);
       setTimeout(() => {
-        setStatus(undefined);
+        // Another download may have started since, which says how it goes itself.
+        setStatus((now) => (now === EXPORTED[format] ? undefined : now));
       }, 2000);
     } catch (error) {
       setStatus(undefined);
@@ -1214,11 +872,11 @@ function useAddImage(
   state: ReturnType<typeof useSlideEditor>,
 ) {
   const [problem, setProblem] = useState<string>();
-  const add = (file: File, slide: Slide): void => {
+  const add = (file: File, slideId: string): void => {
     setProblem(undefined);
     onAddImage?.(file).then(
       (image) => {
-        addElement(state, slide, image);
+        addElement(state, slideId, image);
       },
       (error: unknown) => {
         setProblem(errorMessage(error));
@@ -1308,7 +966,7 @@ function PresentModeHost({
       onExit={(finalIndex) => {
         const slide = presentSlides[finalIndex];
         if (slide !== undefined) {
-          state.setActiveId(slide.id);
+          state.selectSlide(slide.id);
         }
         state.setPresenting(false);
       }}

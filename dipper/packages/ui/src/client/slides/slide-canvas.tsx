@@ -10,8 +10,16 @@ import {
   type SlideCommentThread,
   type SlideElement,
 } from "@dipper/core/browser";
-import { SlideElementView, themePalette, type SlideRenderContext } from "./slide-elements.tsx";
+import {
+  boxPositionOf,
+  inLayerOrder,
+  slideBgOf,
+  SlideElementView,
+  themePalette,
+  type SlideRenderContext,
+} from "./slide-elements.tsx";
 import { CommentOverlay } from "./comment-overlay.tsx";
+import { limitPulledEdges, movedBox } from "./deck-ops.ts";
 import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
 
 interface SlideCanvasProps {
@@ -60,15 +68,8 @@ const HANDLES: readonly { readonly id: Handle; readonly cls: string }[] = HANDLE
   cls: HANDLE_CLS[id],
 }));
 
-function clampBox(box: SlideBox): SlideBox {
-  const w = Math.max(24, Math.min(SLIDE_WIDTH, Math.round(box.w)));
-  const h = Math.max(12, Math.min(SLIDE_HEIGHT, Math.round(box.h)));
-  const x = Math.max(0, Math.min(SLIDE_WIDTH - w, Math.round(box.x)));
-  const y = Math.max(0, Math.min(SLIDE_HEIGHT - h, Math.round(box.y)));
-  return { ...box, x, y, w, h };
-}
-
-function resizedBox(origin: SlideBox, mode: Handle, dx: number, dy: number): SlideBox {
+/** The box with the handle's edges moved as far as the mouse, wherever that is. */
+function pulledBox(origin: SlideBox, mode: Handle, dx: number, dy: number): SlideBox {
   let { x, y, w, h } = origin;
   if (mode.includes("e")) {
     w += dx;
@@ -84,7 +85,7 @@ function resizedBox(origin: SlideBox, mode: Handle, dx: number, dy: number): Sli
     y += dy;
     h -= dy;
   }
-  return clampBox({ ...origin, x, y, w, h });
+  return { ...origin, x, y, w, h };
 }
 
 function useCanvasScale(ref: React.RefObject<HTMLDivElement | null>): number {
@@ -136,13 +137,12 @@ function useElementDrag(
         );
         onGuides(snapped.guides);
         onUpdateElement(drag.elementId, {
-          at: clampBox({ ...drag.origin, x: snapped.x, y: snapped.y }),
+          at: movedBox(drag.origin, snapped.x, snapped.y),
         });
       } else {
-        const raw = resizedBox(drag.origin, drag.mode, dx, dy);
-        const snapped = snapResizeBox(raw, drag.mode, others);
+        const snapped = snapResizeBox(pulledBox(drag.origin, drag.mode, dx, dy), drag.mode, others);
         onGuides(snapped.guides);
-        onUpdateElement(drag.elementId, { at: clampBox(snapped.box) });
+        onUpdateElement(drag.elementId, { at: limitPulledEdges(snapped.box, drag.mode) });
       }
     };
     window.addEventListener("mousemove", onMove);
@@ -168,17 +168,6 @@ function ResizeHandles({
       className={`absolute size-3 rounded-full border-2 border-card bg-primary ${handle.cls}`}
     />
   ));
-}
-
-function boxPositionOf(element: SlideElement) {
-  return {
-    position: "absolute" as const,
-    left: `${String(element.at.x)}px`,
-    top: `${String(element.at.y)}px`,
-    width: `${String(element.at.w)}px`,
-    height: `${String(element.at.h)}px`,
-    zIndex: element.at.z ?? 1,
-  };
 }
 
 function CanvasElement(props: {
@@ -328,8 +317,7 @@ function SlideElementsLayer(props: {
   readonly onChangeText: (id: string, content: string) => void;
   readonly onStopEditText: () => void;
 }): ReactNode {
-  const sorted = [...props.slide.elements].sort((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
-  return sorted.map((element) => (
+  return inLayerOrder(props.slide.elements).map((element) => (
     <CanvasElement
       key={element.id}
       slide={props.slide}
@@ -363,10 +351,6 @@ function stageStyleOf(scale: number, bg: string) {
   };
 }
 
-function slideBgOf(slide: Slide, context: SlideRenderContext): string {
-  return slide.background ?? context.theme?.background ?? "var(--theme-card)";
-}
-
 function maybeCommentOverlay(props: SlideCanvasProps, scale: number): ReactNode {
   if (props.onSelectComment === undefined || props.onPinComment === undefined) {
     return null;
@@ -396,10 +380,14 @@ function useSlideCanvasInteraction(props: SlideCanvasProps, scale: number) {
     setGuides([]);
   });
   const beginDrag = (element: SlideElement, event: MouseEvent, mode: "move" | Handle): void => {
-    if (!editable || activeEditingId === element.id) {
+    if (!editable) {
       return;
     }
+    // The canvas takes any press that reaches it as one beside the elements.
     event.stopPropagation();
+    if (activeEditingId === element.id) {
+      return;
+    }
     props.onSelect?.(element.id);
     setDrag({
       mode,

@@ -28,6 +28,25 @@ export interface SlideRenderContext {
   readonly frozenLabel?: string | undefined;
 }
 
+/** Lowest layer first, as they are drawn. */
+export const inLayerOrder = (elements: readonly SlideElement[]): SlideElement[] =>
+  elements.toSorted((a, b) => (a.at.z ?? 1) - (b.at.z ?? 1));
+
+export function boxPositionOf(element: SlideElement): CSSProperties {
+  return {
+    position: "absolute",
+    left: `${String(element.at.x)}px`,
+    top: `${String(element.at.y)}px`,
+    width: `${String(element.at.w)}px`,
+    height: `${String(element.at.h)}px`,
+    zIndex: element.at.z ?? 1,
+  };
+}
+
+export function slideBgOf(slide: Slide, context: SlideRenderContext): string {
+  return slide.background ?? context.theme?.background ?? "var(--theme-card)";
+}
+
 interface ElementViewProps {
   readonly slide: Slide;
   readonly element: SlideElement;
@@ -78,7 +97,8 @@ function letterSpacingOf(role: TextElement["role"]): string | undefined {
   return role === "title" ? "-0.02em" : undefined;
 }
 
-function fontSizeStyle(element: TextElement): number {
+/** The size the text is drawn at: its own, or its role's. */
+export function fontSizeOf(element: TextElement): number {
   if (element.fontSize !== undefined) {
     return element.fontSize;
   }
@@ -96,7 +116,7 @@ function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
   const weight = element.bold === true || role === "title" ? 700 : 400;
   return {
     fontFamily: textFontFamilyOf(role, theme),
-    fontSize: `${String(fontSizeStyle(element))}px`,
+    fontSize: `${String(fontSizeOf(element))}px`,
     lineHeight: display ? 1.12 : 1.38,
     fontWeight: weight,
     fontStyle: element.italic === true ? "italic" : "normal",

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronLeftIcon, ChevronRightIcon, Grid2x2Icon, XIcon } from "lucide-react";
 import type { Slide } from "@dipper/core/browser";
 import { SlideCanvas } from "./slide-canvas.tsx";
+import { SlideThumb } from "./slide-filmstrip.tsx";
 import type { SlideRenderContext } from "./slide-elements.tsx";
 
 interface PresentModeProps {
@@ -15,7 +16,22 @@ interface PresentModeProps {
 const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", " ", "PageDown"]);
 const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp"]);
 
-function useFullscreenContainer(ref: React.RefObject<HTMLDivElement | null>): void {
+/** Fills the screen, and exits when the browser leaves full screen, as its own Esc does. */
+function useFullscreenContainer(
+  ref: React.RefObject<HTMLDivElement | null>,
+  onExit: () => void,
+): void {
+  useEffect(() => {
+    const onChange = (): void => {
+      if (document.fullscreenElement === null) {
+        onExit();
+      }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [onExit]);
   useEffect(() => {
     const node = ref.current;
     if (node === null || typeof node.requestFullscreen !== "function") {
@@ -165,14 +181,7 @@ function PresentOverview({
             i === activeIndex ? "border-ring bg-card/10" : "border-border/30 bg-card/5"
           }`}
         >
-          <div inert>
-            <SlideCanvas
-              slide={slide}
-              slideIndex={i}
-              slideCount={slides.length}
-              context={context}
-            />
-          </div>
+          <SlideThumb slide={slide} index={i} count={slides.length} context={context} />
           <button
             type="button"
             onClick={() => {
@@ -190,24 +199,24 @@ function PresentOverview({
 
 function useAutoHideControls() {
   const [visible, setVisible] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wake = useCallback(() => {
-    setVisible(true);
-    if (timer.current !== null) {
-      clearTimeout(timer.current);
-    }
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hideSoon = useCallback(() => {
+    clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setVisible(false);
     }, 2400);
   }, []);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-      }
-    },
-    [],
-  );
+  const wake = useCallback(() => {
+    setVisible(true);
+    hideSoon();
+  }, [hideSoon]);
+  // From the start, for a person who presents with keys and never moves the mouse.
+  useEffect(() => {
+    hideSoon();
+    return () => {
+      clearTimeout(timer.current);
+    };
+  }, [hideSoon]);
   return { visible, wake };
 }
 
@@ -250,10 +259,10 @@ export function PresentMode({
   const [index, setIndex] = useState(Math.max(0, Math.min(slides.length - 1, initialIndex)));
   const [overview, setOverview] = useState(false);
   const controls = useAutoHideControls();
-  useFullscreenContainer(containerRef);
   const handleExit = useCallback(() => {
     onExit(index);
   }, [index, onExit]);
+  useFullscreenContainer(containerRef, handleExit);
   const step = useCallback(
     (delta: number) => {
       setOverview(false);

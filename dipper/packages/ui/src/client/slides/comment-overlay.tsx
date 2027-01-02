@@ -1,5 +1,5 @@
 // On-canvas spatial comment pins, region highlight boxes, and drag-to-pin region selector.
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   intersectingElementIds,
   SLIDE_HEIGHT,
@@ -9,6 +9,7 @@ import {
   type Slide,
   type SlideCommentThread,
 } from "@dipper/core/browser";
+import { inLayerOrder } from "./slide-elements.tsx";
 
 interface CommentOverlayProps {
   readonly slide: Slide;
@@ -35,8 +36,12 @@ function normalizedBox(draft: RegionDraft): CommentRegion {
   return { x, y, w: Math.max(8, x2 - x), h: Math.max(8, y2 - y) };
 }
 
-function pointOnCanvas(event: MouseEvent<HTMLDivElement>, scale: number): { x: number; y: number } {
-  const rect = event.currentTarget.getBoundingClientRect();
+function pointOnCanvas(
+  layer: HTMLElement,
+  event: { readonly clientX: number; readonly clientY: number },
+  scale: number,
+): { x: number; y: number } {
+  const rect = layer.getBoundingClientRect();
   return {
     x: (event.clientX - rect.left) / Math.max(0.05, scale),
     y: (event.clientY - rect.top) / Math.max(0.05, scale),
@@ -44,8 +49,7 @@ function pointOnCanvas(event: MouseEvent<HTMLDivElement>, scale: number): { x: n
 }
 
 function hitElementAt(slide: Slide, x: number, y: number): string | undefined {
-  const sorted = [...slide.elements].sort((a, b) => (b.at.z ?? 1) - (a.at.z ?? 1));
-  return sorted.find(
+  return inLayerOrder(slide.elements).findLast(
     (el) => x >= el.at.x && x <= el.at.x + el.at.w && y >= el.at.y && y <= el.at.y + el.at.h,
   )?.id;
 }
@@ -214,29 +218,40 @@ function CommentPinLayer({
   readonly scale: number;
   readonly onPinComment: (anchor: CommentAnchor) => void;
 }): ReactNode {
+  const layer = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<RegionDraft | null>(null);
+  // On the window, since a box is often let go past the slide's edge.
+  useEffect(() => {
+    const canvas = layer.current;
+    if (draft === null || canvas === null) {
+      return undefined;
+    }
+    const onMove = (event: MouseEvent): void => {
+      const pt = pointOnCanvas(canvas, event, scale);
+      setDraft({ ...draft, curX: pt.x, curY: pt.y });
+    };
+    const onUp = (): void => {
+      onPinComment(resolvePinAnchor(slide, draft));
+      setDraft(null);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [draft, onPinComment, scale, slide]);
   const preview = draft === null ? null : normalizedBox(draft);
   return (
     <div
+      ref={layer}
       aria-label="Pin comment on slide"
       className="absolute inset-0 cursor-crosshair"
       style={{ zIndex: 940 }}
       onMouseDown={(event) => {
         event.stopPropagation();
-        const pt = pointOnCanvas(event, scale);
+        const pt = pointOnCanvas(event.currentTarget, event, scale);
         setDraft({ startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y });
-      }}
-      onMouseMove={(event) => {
-        if (draft !== null) {
-          const pt = pointOnCanvas(event, scale);
-          setDraft({ ...draft, curX: pt.x, curY: pt.y });
-        }
-      }}
-      onMouseUp={() => {
-        if (draft !== null) {
-          onPinComment(resolvePinAnchor(slide, draft));
-          setDraft(null);
-        }
       }}
     >
       {preview !== null ? (

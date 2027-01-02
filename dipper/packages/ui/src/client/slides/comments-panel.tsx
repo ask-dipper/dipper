@@ -307,7 +307,7 @@ function ThreadRow(props: {
               e.stopPropagation();
               props.onToggleResolve();
             }}
-            className="rounded-md p-1 text-fg-2 opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100"
+            className="rounded-md p-1 text-fg-2 opacity-0 transition-opacity hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100"
           >
             {isOpen ? <CheckIcon className="size-3.5" /> : <RotateCcwIcon className="size-3.5" />}
           </button>
