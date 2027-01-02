@@ -170,7 +170,7 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
   await page.getByRole("button", { name: "Edit", exact: true }).waitFor();
   await page.getByRole("button", { name: "Settings for How do returns end?" }).click();
   await page.getByRole("menuitem", { name: "Share…" }).click();
-  const sees = page.getByRole("dialog", { name: "Who sees How do returns end?" });
+  const sees = page.getByRole("dialog", { name: "Share How do returns end?" });
   await sees.getByRole("radio", { name: /^Workspace/ }).click();
   await sees.getByRole("button", { name: "Save" }).click();
   await sees.waitFor({ state: "detached" });
@@ -232,7 +232,7 @@ test("an editor with the warehouse scope looks through its tables and shares a n
   await page.getByRole("complementary", { name: "Draft" }).waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Settings for Which returns are refunds?" }).click();
   await page.getByRole("menuitem", { name: "Share…" }).click();
-  const sees = page.getByRole("dialog", { name: "Who sees Which returns are refunds?" });
+  const sees = page.getByRole("dialog", { name: "Share Which returns are refunds?" });
   await sees.getByRole("radio", { name: /^Workspace/ }).click();
   await sees.getByRole("button", { name: "Save" }).click();
   await sees.waitFor({ state: "detached" });
