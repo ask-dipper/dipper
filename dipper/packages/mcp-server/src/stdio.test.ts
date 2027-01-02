@@ -2,6 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { finished } from "node:stream/promises";
 import { fixtureRepo, memoryStores } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -28,19 +29,12 @@ async function connect(email = "sam@acme.com") {
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
   const stores = memoryStores(fail, { testAudit: true });
-  open.push(
-    localMcp(
-      { repoDir, dataDir: repoDir, cube },
-      { email, scope: "write", profile: "developer" },
-      {
-        input,
-        output,
-        stores,
-        report: fail,
-        logError: fail,
-      },
-    ),
+  const mcp = localMcp(
+    { repoDir, dataDir: repoDir, cube },
+    { email, scope: "write", profile: "developer" },
+    { input, output, stores, report: fail, logError: fail },
   );
+  open.push(mcp);
   const waiting = new Map<number, (reply: unknown) => void>();
   let buffered = "";
   output.on("data", (chunk: Buffer) => {
@@ -74,7 +68,15 @@ async function connect(email = "sam@acme.com") {
     );
   const setAccess = async (people: string) =>
     writeFile(join(repoDir, "access.yaml"), `people: [${people}]\n`);
-  return { request, read, setAccess };
+  /** Closes the host's end, and resolves once the server has stopped and sent its last reply. */
+  const leave = async () => {
+    input.end();
+    await mcp.closed;
+    output.end();
+    await finished(output);
+    return "stopped";
+  };
+  return { request, send, read, setAccess, leave };
 }
 
 it("refuses every tool and skill prompt once the person is removed", async () => {
@@ -85,4 +87,20 @@ it("refuses every tool and skill prompt once the person is removed", async () =>
   await setAccess("{ email: dev@acme.com, role: developer }");
   expect(await read("calendar.get")).toContain("forbidden");
   expect(await recap()).not.toContain("<skill ");
+});
+
+it("answers the requests under way after the host closes its end", async () => {
+  const { read, leave } = await connect();
+  const answer = read("app.list");
+  const left = leave();
+  expect(await Promise.race([answer, left])).toContain('"result"');
+  await left;
+});
+
+it("doesn't wait for a request the host cancelled", async () => {
+  const { send, leave } = await connect();
+  const params = { name: "run_read_command", arguments: { command: "app.list" } };
+  send({ id: 99, method: "tools/call", params });
+  send({ method: "notifications/cancelled", params: { requestId: 99 } });
+  expect(await leave()).toBe("stopped");
 });
