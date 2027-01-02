@@ -135,12 +135,12 @@ In Dipper, ask for the run's report (`run.get`). In the reported details for
 For a plain run catching up several days, the last day carries both counts
 for the whole window. The loader returns `orders_unread_listings`.
 
-Each retained listing that did not produce a parsed order counts once, even
-if the same ID appeared again. This includes orders that changed or vanished
-during follow-up and missing refund children. It excludes orders outside the
-retention period. Zero means no such skips; an absent count means unmeasured,
-as on `order_ids` or an older run. This is not a count of distinct missing
-orders or a check against Shopify totals. It does not change coverage.
+Each listing that did not produce a parsed order counts once, even if the same
+ID appeared again. This includes orders that changed or vanished during
+follow-up and missing refund children. Zero means no such skips; an absent
+count means unmeasured, as on `order_ids` or an older run. This is not a count
+of distinct missing orders or a check against Shopify totals. It does not
+change coverage.
 
 ## How it runs
 

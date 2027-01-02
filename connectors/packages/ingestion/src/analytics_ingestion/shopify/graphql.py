@@ -130,8 +130,8 @@ def complete(
     client: ShopifyClient, node: JsonObject, kind: str, nested: Mapping[str, Nested]
 ) -> JsonObject | None:
     """``node``, of GraphQL type ``kind``, with each connection in ``nested``
-    replaced by all of its nodes, each of them complete in turn; None if it or
-    a node under it was deleted during the read."""
+    replaced by all of its nodes, each of them complete in turn; None if it was
+    deleted during the read. A node under it that was deleted is left out."""
     node_id = required_str(node, "id")
     whole = dict(node)
     for name, connection in nested.items():
@@ -140,12 +140,10 @@ def complete(
         if found is None:
             return None
         if connection.nested:
-            children: list[JsonObject] = []
-            for child in found:
-                full = complete(client, child, connection.kind, connection.nested)
-                if full is None:
-                    return None
-                children.append(full)
-            found = children
+            children = (
+                complete(client, child, connection.kind, connection.nested)
+                for child in found
+            )
+            found = [child for child in children if child is not None]
         whole[name] = found
     return whole

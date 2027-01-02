@@ -8,7 +8,7 @@ Only a restarted search adds ``id:>N`` to its filters (``extract.listing``).
 from __future__ import annotations
 
 from analytics_ingestion.shopify.customer_model import FIELD_GROUPS
-from analytics_ingestion.shopify.graphql import METAFIELD_FIELDS
+from analytics_ingestion.shopify.graphql import METAFIELD_FIELDS, node_query
 from analytics_ingestion.shopify.queries import PAGE_INFO
 
 CUSTOMER_PAGE_SIZE = 50
@@ -112,24 +112,24 @@ def probe_query(group: str) -> str:
 
 
 def address_page_query() -> str:
-    return (
-        "query($id: ID!, $after: String) { node(id: $id) { id ... on Customer { "
+    return node_query(
+        "Customer",
         f"addressesV2(first: {ADDRESS_FOLLOW_PAGE}, after: $after) {{ nodes {{ "
-        f"{ADDRESS_FIELDS} }} {PAGE_INFO} }} }} }} }}"
+        f"{ADDRESS_FIELDS} }} {PAGE_INFO} }}",
     )
 
 
 def metafield_page_query() -> str:
-    return (
-        "query($id: ID!, $after: String) { node(id: $id) { id ... on Customer { "
+    return node_query(
+        "Customer",
         f"metafields(first: {METAFIELD_FOLLOW_PAGE}, after: $after) {{ nodes {{ "
-        f"{METAFIELD_FIELDS} }} {PAGE_INFO} }} }} }} }}"
+        f"{METAFIELD_FIELDS} }} {PAGE_INFO} }}",
     )
 
 
 def role_page_query() -> str:
-    return (
-        "query($id: ID!, $after: String) { node(id: $id) { id ... on CompanyContact { "
+    return node_query(
+        "CompanyContact",
         f"roleAssignments(first: {ROLE_FOLLOW_PAGE}, after: $after) {{ nodes {{ "
-        f"companyLocation {{ id }} }} {PAGE_INFO} }} }} }} }}"
+        f"companyLocation {{ id }} }} {PAGE_INFO} }}",
     )

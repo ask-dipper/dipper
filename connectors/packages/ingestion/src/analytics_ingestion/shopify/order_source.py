@@ -55,11 +55,7 @@ from analytics_ingestion.shopify.order_model import (
     ROOT_TABLE,
     TABLE_DESCRIPTIONS,
 )
-from analytics_ingestion.shopify.order_parse import (
-    ParsedOrder,
-    RefundChildren,
-    parse_order,
-)
+from analytics_ingestion.shopify.order_parse import RefundChildren, parse_order
 from analytics_ingestion.shopify.order_queries import (
     ORDER_CHILD_FIELDS,
     REFUND_CHILD_FIELDS,
@@ -178,7 +174,7 @@ class Reader:
                 children[name] = nodes
             if lines is not None and len(children) == len(ORDER_CHILD_FIELDS):
                 followed.append(({**root, **children}, lines))
-        followed, _ = with_extras(self.client, followed)
+        followed = with_extras(self.client, followed)
         refunds = self._refunds(
             [
                 gid(item.get("id"), "Refund", "refund.id")
@@ -188,10 +184,8 @@ class Reader:
         )
         for data, lines in followed:
             parsed = parse_order(self.shop.shop_id, data, lines, refunds)
-            if isinstance(parsed, ParsedOrder):
-                yield parsed.content
-            elif parsed.reason != "refund_children_missing":
-                raise SourceError(f"Order {parsed.order_id}: {parsed.reason}")
+            if parsed is not None:
+                yield parsed
 
     def _follow(
         self, order_id: str, name: str, root: JsonObject, document: str
@@ -257,23 +251,24 @@ class Reader:
             for refund_id, refund in zip(batch, nodes, strict=True):
                 if refund is None:
                     continue
-                lines, adjustments, shipping, transactions = (
-                    self._refund_pages(refund_id, name, refund)
-                    for name in REFUND_CHILD_FIELDS
-                )
-                result[refund_id] = RefundChildren(
-                    lines, adjustments, shipping, transactions
-                )
+                children: list[list[JsonObject]] = []
+                for name in REFUND_CHILD_FIELDS:
+                    found = self._refund_pages(refund_id, name, refund)
+                    if found is None:
+                        break
+                    children.append(found)
+                else:
+                    result[refund_id] = RefundChildren(*children)
         return result
 
     def _refund_pages(
         self, refund_id: str, name: str, refund: JsonObject
-    ) -> list[JsonObject]:
+    ) -> list[JsonObject] | None:
+        """Every node of one refund connection, or None if the refund vanished."""
         document = refund_child_page_query(name)
         nodes = follow(
             self.client, refund_id, name, refund, document, f"refund_page:{name}"
         )
-        if nodes is None:
-            raise SourceError("A refund vanished while its children were read")
-        unique(nodes, "id", f"refund {name}")
+        if nodes is not None:
+            unique(nodes, "id", f"refund {name}")
         return nodes

@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import override
 
 from analytics_ingestion.shopify.jsonvalue import JsonObject
-from analytics_ingestion.shopify.order_queries import PAGE_SIZE
-from tests.shopify_fakes import FakeShop, order, refund
+from analytics_ingestion.shopify.order_queries import PAGE_SIZE, REFUND_CHILD_PAGE
+from tests.shopify_fakes import FakeShop, money, order, refund
 from tests.test_order_source import NARROW, SlowFollowUps, minute, run
 
 
@@ -41,3 +41,34 @@ def test_an_order_that_vanishes_before_follow_up_is_counted(tmp_path: Path) -> N
 
     assert report["orders_unread_listings"] == 1
     assert report["orders_rows"] == 0
+
+
+class VanishingRefundShop(FakeShop):
+    @override
+    def _route(self, query: str, variables: JsonObject) -> JsonObject:
+        if "node(id: $id) { id ... on Refund" in query:
+            return {"node": None}
+        return super()._route(query, variables)
+
+
+def test_an_order_whose_refund_vanishes_between_pages_is_counted(
+    tmp_path: Path,
+) -> None:
+    shop = VanishingRefundShop()
+    shop.add(order(1, updated=minute(1), refunds=[refund(1)]))
+    shop.add(order(2, updated=minute(1)))
+    shop.refund_children["gid://shopify/Refund/1"] = {
+        "orderAdjustments": [
+            {
+                "id": f"gid://shopify/OrderAdjustment/{n}",
+                "amountSet": money("1.00"),
+                "taxAmountSet": money("0.00"),
+            }
+            for n in range(REFUND_CHILD_PAGE + 1)
+        ]
+    }
+
+    report = run(tmp_path, shop, ["orders"], NARROW)
+
+    assert report["orders_unread_listings"] == 1
+    assert report["orders_rows"] == 1

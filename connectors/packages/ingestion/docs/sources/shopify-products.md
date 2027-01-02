@@ -76,7 +76,8 @@ Another orchestrator can call the same `load` on its own schedule.
   versions, and the source keeps none either.
 - Each load reads the whole catalog. A catalog of a few thousand products
   takes a few hundred requests; a large one may want a slower `refresh`.
-- A record deleted while its children are read is left out of that load. A
+- A record deleted while its children are read is left out of that load, and a
+  variant deleted while its metafields are read is left out alone. A
   record changed while its children are read can hold children of both
   states until the next load.
 - A page that omits the requested node, returns another ID or leaves out a
