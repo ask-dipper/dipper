@@ -39,11 +39,15 @@ const SYSTEM_FONTS = new Set(
     .split(","),
 );
 
-/** Clean family name derived from a direct font file URL, such as BrandSans.woff2 -> BrandSans. */
+/**
+ * Clean family name derived from a font URL: the family a Google stylesheet's URL asks for, or
+ * else the file's name, such as BrandSans.woff2 -> BrandSans.
+ */
 export function fontNameFromUrl(url: string): string {
-  const path = URL.parse(url)?.pathname ?? "";
-  const file = path.split("/").pop() ?? "CustomFont";
-  const stem = file.replace(/\.(?:woff2|woff|ttf|otf)$/iu, "");
+  const parsed = URL.parse(url);
+  const asked = parsed?.searchParams.get("family")?.split(":")[0];
+  const file = (parsed?.pathname ?? "").split("/").pop() ?? "CustomFont";
+  const stem = asked ?? file.replace(/\.(?:woff2|woff|ttf|otf)$/iu, "");
   const clean = stem.replace(/[^A-Za-z0-9 _-]/gu, " ").trim();
   return clean === "" ? "CustomFont" : clean;
 }

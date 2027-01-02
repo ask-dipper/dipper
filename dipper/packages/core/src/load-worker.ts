@@ -39,6 +39,9 @@ const Cancel = Type.Union([
   Type.Object({ canceled: Type.Literal(false), reason: Type.String() }),
 ]);
 
+/** The worker's own reason not to do what was asked. Nothing started. */
+const Refused = Type.Object({ error: Type.String(), refused: Type.Literal(true) });
+
 function unavailable(): CommandError {
   return new CommandError(
     "upstream",
@@ -68,6 +71,9 @@ function transport(path: string) {
         }
       }
       const reply: unknown = JSON.parse(text);
+      if (Value.Check(Refused, reply)) {
+        throw new CommandError("conflict", reply.error);
+      }
       if (
         !Value.Check(Type.Object({ value: Type.Unknown() }), reply) ||
         !Value.Check(schema, reply.value)
@@ -75,9 +81,9 @@ function transport(path: string) {
         throw unavailable();
       }
       return reply.value;
-    } catch {
+    } catch (error) {
       signal?.throwIfAborted();
-      throw unavailable();
+      throw error instanceof CommandError ? error : unavailable();
     } finally {
       socket.destroy();
     }

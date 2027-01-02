@@ -58,8 +58,9 @@ function serve(source: string, path: string): Server {
         .then(
           (value) => ({ value }),
           (error: unknown) => {
-            if (!(error instanceof Refusal)) report("request", error);
-            return { error: error instanceof Refusal ? error.message : "The load worker failed" };
+            if (error instanceof Refusal) return { error: error.message, refused: true };
+            report("request", error);
+            return { error: "The load worker failed" };
           },
         )
         .then((answer) => socket.end(`${JSON.stringify(answer)}\n`));

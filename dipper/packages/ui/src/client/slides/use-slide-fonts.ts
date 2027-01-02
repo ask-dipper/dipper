@@ -1,7 +1,16 @@
 // Loads non-system Google Fonts and custom fonts referenced by a SlideTheme from Dipper's
 // same-origin /api/fonts.css endpoint, and reports when the browser has finished loading them.
 import { useEffect, useMemo, useState } from "react";
-import { customFontsFrom, type SlideTheme } from "@dipper/core/browser";
+import { customFontsFrom, primaryFontFamily, type SlideTheme } from "@dipper/core/browser";
+
+/**
+ * The family as a CSS font-family value. Any name but a single word is quoted, since CSS drops a
+ * bare one with a number in it, such as Source Sans 3. A generic family only works bare.
+ */
+export function cssFontFamily(spec: string): string {
+  const family = primaryFontFamily(spec);
+  return /^-?[a-z_][\w-]*$/iu.test(family) ? family : JSON.stringify(family);
+}
 
 function fontsHref(families: readonly string[]): string {
   const params = new URLSearchParams();

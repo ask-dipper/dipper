@@ -20,6 +20,7 @@ import {
   type WorkspaceSlideLibrary,
   type WorkspaceSlideTheme,
 } from "@dipper/core/browser";
+import { cssFontFamily } from "./use-slide-fonts.ts";
 import { Problem } from "../states/problem.tsx";
 import type { BrandChange } from "./brand-change.ts";
 import { nextSlideItemId } from "./deck-ops.ts";
@@ -182,7 +183,6 @@ function FontRow({
       <span className="text-caption text-fg-2">{label}</span>
       <div className="flex flex-wrap gap-1">
         {choices.map((font) => {
-          const display = primaryFontFamily(font);
           return (
             <button
               key={font}
@@ -190,10 +190,10 @@ function FontRow({
               onClick={() => {
                 onChange(value === font ? undefined : font);
               }}
-              style={{ fontFamily: display }}
+              style={{ fontFamily: cssFontFamily(font) }}
               className={`rounded-chip border px-1.5 py-0.5 text-caption ${value === font ? "border-ring bg-muted text-foreground" : "border-border bg-card text-fg-2 hover:text-foreground"}`}
             >
-              {display}
+              {primaryFontFamily(font)}
             </button>
           );
         })}
