@@ -276,8 +276,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
     },
     undo: async (context, named) => {
       const visible = await seen(context, named);
-      await undoDraft(drafts, context, { name: named.name, expected: visible.version });
-      return seen(context, { name: named.name });
+      return undoDraft(drafts, context, { name: named.name, expected: visible.version });
     },
   };
 }

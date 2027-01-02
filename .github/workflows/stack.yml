@@ -24,7 +24,7 @@ jobs:
         group:
           [browser-1, browser-2, browser-3, browser-4, readers-1, readers-2, writers-1, writers-2]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Without Dipper Connectors, as in dipper.yml's test jobs.
           sparse-checkout-cone-mode: false

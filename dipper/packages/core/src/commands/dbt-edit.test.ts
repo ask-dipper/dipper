@@ -19,7 +19,16 @@ it("checks independent drafts as one pinned set and refuses a changed member", a
     const edit = async (input: object) => runCommand("dbt.edit", { kind: "dbt", ...input }, who);
     const sql = [{ old: "-- One row per non-test order,", new: "-- Orders," }];
     const include = [{ model: extra, version: 1 }];
-    expect(await edit({ name: model, sql })).toMatchObject({ ok: true });
+    expect(await edit({ name: model, version: 1, sql })).toMatchObject({
+      ok: false,
+      error: { code: "conflict", message: containing("no draft of fct_orders at version 1") },
+    });
+    // 0 stands for no draft, as for every command that takes the version read.
+    expect(await edit({ name: model, version: 0, sql })).toMatchObject({ ok: true });
+    expect(await edit({ name: model, version: 0, sql })).toMatchObject({
+      ok: false,
+      error: { code: "conflict", message: containing("is at version 1") },
+    });
     expect(await edit({ name: model, version: 1, include })).toMatchObject({ ok: false });
     expect(
       await edit({

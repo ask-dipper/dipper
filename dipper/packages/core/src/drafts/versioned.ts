@@ -3,6 +3,7 @@
 // writes use the client repo's write lock and check the version the caller read.
 import { isDeepStrictEqual } from "node:util";
 import type { DraftBodies, DraftStores, OpenStore } from "./stores.ts";
+import { personKey, personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withWriteLock, type Held } from "../repo/lock.ts";
@@ -37,6 +38,10 @@ export interface Drafts<D extends Definition> {
 
 /** A stored draft with its version. */
 export type Kept<D> = Body<D> & { readonly version: number };
+
+/** Whether the caller is who last changed the draft, in whatever case access.yaml has their email. */
+export const changedByCaller = (context: Context, { by }: Pick<Body<object>, "by">): boolean =>
+  personKey(by) === personOf(context);
 
 /** What publishing a draft would do, for whoever is asked to allow it. */
 export interface DraftTold {
@@ -143,7 +148,7 @@ export function codeSummaryOf<D extends Definition>(
 ): DraftSummary {
   return summaryOf(drafts, async (kept, context) => {
     const told = await say(kept, context);
-    return kept.by === context.person.email ? told : { ...told, othersEdit: true };
+    return changedByCaller(context, kept) ? told : { ...told, othersEdit: true };
   });
 }
 
@@ -155,28 +160,22 @@ export function mustBeVersion<D extends Definition>(
   mustBeAt(kept.name, { version: kept.version, draft: kept.definition }, expected);
 }
 
-async function changeLocked(
-  context: Context,
-  name: string,
-  change: () => Promise<number | undefined>,
-): Promise<number> {
-  return withWriteLock(
-    context.repoDir,
-    async () => {
-      const version = await change();
-      if (version === undefined) {
-        throw stale(name);
-      }
-      return version;
-    },
-    { signal: context.signal },
-  );
+/** Runs a change under the lock every writer of a draft holds. */
+const locked = async <T>({ repoDir, signal }: Context, change: () => Promise<T>): Promise<T> =>
+  withWriteLock(repoDir, change, { signal });
+
+/** The version a store's update returned. Throws when the draft changed first. */
+function written(name: string, version: number | undefined): number {
+  if (version === undefined) {
+    throw stale(name);
+  }
+  return version;
 }
 
 /** A publisher may change another author's draft. For commands that defer audit,
  * this makes it a shared change. Check the version we are about to replace under lock. */
 async function beforeReplacing(context: Context, draft: Body<Definition> | undefined) {
-  if (draft !== undefined && draft.by !== context.person.email) {
+  if (draft !== undefined && !changedByCaller(context, draft)) {
     await context.beforeEffect?.();
   }
 }
@@ -200,7 +199,7 @@ export async function saveDraft<D extends Definition>(
 ): Promise<number> {
   const name = drafts.nameOf(definition);
   const store = storeOf(drafts.store(context));
-  return changeLocked(context, name, async () => {
+  return locked(context, async () => {
     await drafts.beforeSave?.(context, name);
     const stored = await store.get(name);
     checkCurrent?.(stored.draft?.definition);
@@ -209,18 +208,21 @@ export async function saveDraft<D extends Definition>(
     const at = context.now().toISOString();
     const next = { name, definition, by: context.person.email, at };
     const same = isDeepStrictEqual(stored.draft?.definition, definition);
-    return store.update(name, stored.version, next, same ? "leave" : "add");
+    return written(name, await store.update(name, stored.version, next, same ? "leave" : "add"));
   });
 }
 
-/** Puts a draft back to what it held before its last change, as a change of its own. */
+/**
+ * Puts a draft back to what it held before its last change, as a change of its own, and returns
+ * the draft as it then is.
+ */
 export async function undoDraft<D extends Definition>(
   drafts: Drafts<D>,
   context: Context,
   { name, expected }: { readonly name: string; readonly expected: number | undefined },
-): Promise<void> {
+): Promise<Kept<D>> {
   const store = storeOf(drafts.store(context));
-  await changeLocked(context, name, async () => {
+  return locked(context, async () => {
     await drafts.beforeSave?.(context, name);
     const stored = await store.get(name);
     if (stored.draft === undefined) {
@@ -237,7 +239,8 @@ export async function undoDraft<D extends Definition>(
     await beforeReplacing(context, stored.draft);
     const at = context.now().toISOString();
     const next = { ...before, by: context.person.email, at };
-    return store.update(name, stored.version, next, "undo");
+    const version = written(name, await store.update(name, stored.version, next, "undo"));
+    return { ...next, version };
   });
 }
 
@@ -248,18 +251,13 @@ export async function dropDraft<D extends Definition>(
   { name, expected }: { readonly name: string; readonly expected: number | undefined },
 ): Promise<Kept<D>> {
   const store = storeOf(drafts.store(context));
-  let dropped: Kept<D> | undefined;
-  await changeLocked(context, name, async () => {
+  return locked(context, async () => {
     const kept = await readDraft(drafts, context, name);
     mustBeVersion(kept, expected);
     await beforeReplacing(context, kept);
-    dropped = kept;
-    return store.update(name, kept.version, null);
+    written(name, await store.update(name, kept.version, null));
+    return kept;
   });
-  if (dropped === undefined) {
-    throw stale(name);
-  }
-  return dropped;
 }
 
 /** A draft as a publish committed it: its name, and the version that went into the commit. */
@@ -280,8 +278,5 @@ export async function clearPublished<D extends Definition>(
 ): Promise<boolean> {
   const clear = async (): Promise<boolean> =>
     (await storeOf(drafts.store(context)).update(name, version, null)) !== undefined;
-  if (held !== undefined) {
-    return clear();
-  }
-  return withWriteLock(context.repoDir, clear, { signal: context.signal });
+  return held !== undefined ? clear() : locked(context, clear);
 }

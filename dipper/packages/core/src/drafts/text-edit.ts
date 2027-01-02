@@ -43,22 +43,22 @@ interface Reader {
   readonly readCommand: string;
 }
 
-/** A caller starts without a version or continues the exact draft they read. */
+/** A caller starts without a version, or with 0 for no draft, or continues the exact draft they read. */
 export function mustBeReadVersion(
   stored: Stored<unknown>,
   version: number | undefined,
   { name, readCommand }: Reader,
 ): number {
-  const current = stored.draft === undefined ? undefined : stored.version;
-  if (version !== current) {
+  const current = stored.draft === undefined ? 0 : stored.version;
+  if ((version ?? 0) !== current) {
     throw new CommandError(
       "conflict",
-      current === undefined
+      current === 0
         ? `There is no draft of ${name} at version ${String(version)}. Leave the version out to start one from the published file.`
         : `The draft of ${name} is at version ${String(current)}. Read it with ${readCommand}, then name that version, so nobody changes a draft they haven't seen.`,
     );
   }
-  return current ?? 0;
+  return current;
 }
 
 interface BaseFile {
