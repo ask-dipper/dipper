@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import { build, checkIdle } from "./build.ts";
 import { type Ask, Failed, python } from "./python.ts";
+import { inTurn } from "./turns.ts";
 import { changed, getAudit, getRun, getSettings, note, rows, type State } from "./store.ts";
 
 /** Roster publishes a private copy whole. Every other source writes its tables as it goes. */
@@ -90,9 +91,9 @@ interface Published {
   readonly complete_until?: string | null;
 }
 
-async function ask<T>(job: Ask, run: string, signal: AbortSignal, ms: number): Promise<T> {
-  const late = AbortSignal.timeout(ms);
+async function ask<T>(job: Ask & { readonly source: string }, run: string, signal: AbortSignal, ms: number): Promise<T> {
   return alone(job.source, async () => {
+    const late = AbortSignal.timeout(ms);
     try {
       return await python<T>(job, AbortSignal.any([signal, late]), (line) => note(run, line));
     } catch (error) {
@@ -158,7 +159,6 @@ async function claim(run: string, source: string, signal: AbortSignal): Promise<
 }
 
 async function read(run: string, source: string, part: Part, signal: AbortSignal): Promise<Staged> {
-  note(run, `Reading ${part.start} to ${part.end}`);
   // Each attempt has a private copy of its own, known before it exists so it is always dropped.
   const stage = STAGED.has(source) ? freshStage(source) : undefined;
   if (stage !== undefined) {
@@ -168,10 +168,21 @@ async function read(run: string, source: string, part: Part, signal: AbortSignal
       run,
     ]);
   }
-  const audit = (await getRun(run))?.audit === true ? await getAudit(source) : undefined;
-  const { seconds } = audit ?? (await getSettings(source));
+  const row = await getRun(run);
+  const audit = row?.audit === true ? await getAudit(source) : undefined;
+  const { seconds: usual, budget } = await getSettings(source);
+  const seconds = audit?.seconds ?? usual;
+  const turn = {
+    budget,
+    urgent: row?.origin !== "history",
+    signal,
+    waits: (reason: string) => note(run, reason),
+  };
   const job = { op: "read", source, token: tokenOf(run), part, stage } as const;
-  const staged = await ask<Staged["staged"]>(job, run, signal, seconds * 1000);
+  const staged = await inTurn(turn, async () => {
+    note(run, `Reading ${part.start} to ${part.end}`);
+    return ask<Staged["staged"]>(job, run, signal, seconds * 1000);
+  });
   note(run, `Read ${counts(staged)}`);
   return stage === undefined ? { staged } : { stage, staged };
 }

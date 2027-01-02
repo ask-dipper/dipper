@@ -1,6 +1,7 @@
 // Runs the stack's existing dbt_build once after a load, and checks Dagster isn't loading too.
 import { setTimeout as sleep } from "node:timers/promises";
 import { changed, note, rows } from "./store.ts";
+import { Turns } from "./turns.ts";
 
 const URL = process.env.DAGSTER_URL ?? "http://webserver:3000/graphql";
 const TAG = "analytics/dbos-request";
@@ -27,16 +28,19 @@ async function graphql<T>(query: string, variables: object): Promise<T> {
 interface BuildRun {
   readonly runId: string;
   readonly status: string;
+  readonly tags: readonly { readonly key: string }[];
 }
 
-async function find(run: string): Promise<BuildRun | undefined> {
+async function find(filter: object): Promise<BuildRun[]> {
   const { runsOrError } = await graphql<{ runsOrError: { results: BuildRun[] } }>(
     `query Find($filter: RunsFilter!) {
-      runsOrError(filter: $filter, limit: 2) { ... on Runs { results { runId status } } }
+      runsOrError(filter: $filter, limit: 10) {
+        ... on Runs { results { runId status tags { key } } }
+      }
     }`,
-    { filter: { pipelineName: "dbt_build", tags: [{ key: TAG, value: run }] } },
+    { filter: { pipelineName: "dbt_build", ...filter } },
   );
-  return runsOrError.results[0];
+  return runsOrError.results;
 }
 
 async function launch(run: string, load: string): Promise<void> {
@@ -92,44 +96,59 @@ export async function checkIdle(source: string): Promise<void> {
   }
 }
 
+const asking = new Turns(1);
+
+/**
+ * Takes a build another load asked for that hasn't started, since it will read this load's rows
+ * too. Otherwise asks for one. Loads that end together take turns here, so they share it.
+ */
+async function request(run: string, load: string): Promise<void> {
+  await asking.hold(true, new AbortController().signal, async () => {
+    const waiting = await find({ statuses: ["QUEUED"] });
+    const shared = waiting.find(({ tags }) => tags.some(({ key }) => key === TAG));
+    if (shared !== undefined) {
+      await changed("update load_worker.runs set build_id=$2 where id=$1", [run, shared.runId]);
+      note(run, `Sharing dbt_build ${shared.runId}, which hasn't started yet`);
+      return;
+    }
+    const sql = "update load_worker.runs set build_asked=true where id=$1 and not build_asked";
+    if (await changed(sql, [run])) await launch(run, load).catch(() => undefined);
+  });
+}
+
 /**
  * Asks once, ever. The intent is saved before the request, so after a lost reply or a crash this
  * only looks for the build by its tag and never starts a second.
  */
 export async function build(run: string, load: string): Promise<string> {
-  const [row] = await rows<{ build_id: string | null }>(
-    "select build_id from load_worker.runs where id=$1",
-    [run],
-  );
-  let told = row?.build_id != null;
-  let found = await find(run);
-  if (
-    found === undefined &&
-    (await changed(
-      "update load_worker.runs set build_asked=true where id=$1 and not build_asked",
-      [run],
-    ))
-  ) {
-    await launch(run, load).catch(() => undefined);
+  const known = async () => {
+    const sql = "select build_id from load_worker.runs where id=$1";
+    return (await rows<{ build_id: string | null }>(sql, [run]))[0]?.build_id ?? undefined;
+  };
+  const look = async (id: string | undefined) =>
+    (await find(id === undefined ? { tags: [{ key: TAG, value: run }] } : { runIds: [id] }))[0];
+  let id = await known();
+  if (id === undefined && (await look(id)) === undefined) {
+    await request(run, load);
+    id = await known();
   }
   const deadline = Date.now() + LONGEST_MS;
   for (let missing = 0; Date.now() < deadline; await sleep(POLL_MS)) {
     // Dagster restarting for a moment must not fail a build that is still going.
-    const now = await find(run).catch(() => null);
+    const now = await look(id).catch(() => null);
     if (now === null) continue;
-    found = now;
-    if (found === undefined) {
+    if (now === undefined) {
       if (++missing >= 9) throw new Error("The build never appeared in Dagster");
       continue;
     }
-    if (!told) {
-      await changed("update load_worker.runs set build_id=$2 where id=$1", [run, found.runId]);
-      note(run, `Running dbt_build ${found.runId}`);
-      told = true;
+    if (id === undefined) {
+      id = now.runId;
+      await changed("update load_worker.runs set build_id=$2 where id=$1", [run, id]);
+      note(run, `Running dbt_build ${id}`);
     }
-    if (found.status === "SUCCESS") return found.runId;
-    if (found.status === "FAILURE" || found.status === "CANCELED") {
-      throw new Error(`dbt_build ${found.runId} ended as ${found.status}`);
+    if (now.status === "SUCCESS") return id;
+    if (now.status === "FAILURE" || now.status === "CANCELED") {
+      throw new Error(`dbt_build ${id} ended as ${now.status}`);
     }
   }
   throw new Error("dbt_build took longer than four hours");

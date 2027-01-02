@@ -65,7 +65,7 @@ def start(a: argparse.Namespace) -> None:
         raise RuntimeError("Unexpected warehouse")
     [network] = service["NetworkSettings"]["Networks"]
     loads = a.load
-    if not all(re.fullmatch("[a-z_]+", name) for name in loads):
+    if not all(re.fullmatch("[a-z][a-z0-9_]*", name) for name in loads):
         raise ValueError("Name each load by its source")
     args = [
         "docker",

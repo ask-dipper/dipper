@@ -110,6 +110,7 @@ async function historyLoad(source: string, batch: string): Promise<object | null
 
 async function history(source: string) {
   const { zone, first, per_run: perRun } = await getSettings(source);
+  if (first === null) return undefined;
   const last = today(zone);
   const job = { op: "loaded", source } as const;
   const loaded = new Set(await python<string[]>(job, AbortSignal.timeout(60_000)));
@@ -118,7 +119,9 @@ async function history(source: string) {
 }
 
 async function overview(source: string): Promise<object> {
-  const { first, last, perRun, days, missing } = await history(source);
+  const past = await history(source);
+  if (past === undefined) return { load: `${source}_load`, historyLoads: [] };
+  const { first, last, perRun, days, missing } = past;
   const batches = await rows<{ batch: string }>(
     `select batch from load_worker.runs where source=$1 and batch is not null
      group by batch order by max(enqueued) desc limit 5`,
@@ -142,7 +145,11 @@ const actorOf = (request: Request) =>
   typeof request.actor === "string" ? request.actor : undefined;
 
 async function backfill(source: string, request: Request): Promise<object> {
-  const { first, last, perRun, missing } = await history(source);
+  const past = await history(source);
+  if (past === undefined) {
+    throw new Refusal("This load reads its tables whole each time, so it has no history to load.");
+  }
+  const { first, last, perRun, missing } = past;
   const from = asDay(request.from ?? first);
   const to = asDay(request.to ?? last);
   if (from === undefined || to === undefined || from < first || to > last || from > to) {
@@ -258,7 +265,7 @@ export async function dispatch(source: string, request: Request): Promise<unknow
     case "status":
       return status(source);
     case "reread": {
-      const refused = await reread(source);
+      const refused = (await reread([source])).get(source);
       return { ...(await status(source)), ...(refused === undefined ? {} : { refused }) };
     }
     case "active": {

@@ -28,7 +28,8 @@ interface Said {
 
 export interface Ask {
   readonly op: "describe" | "claim" | "read" | "publish" | "revoke" | "cleanup" | "loaded";
-  readonly source: string;
+  /** Every operation but `describe`, which takes several. */
+  readonly source?: string;
   readonly [key: string]: unknown;
 }
 

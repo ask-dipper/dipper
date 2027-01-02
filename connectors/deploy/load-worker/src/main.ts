@@ -86,10 +86,10 @@ DBOS.setConfig({
   executorID: "host",
   logLevel: "error",
 });
+const refused = await reread(SOURCES);
 for (const source of SOURCES) {
-  const refused = await reread(source);
   const known = await rows("select 1 from load_worker.loads where source=$1", [source]);
-  if (known.length === 0) throw new Error(refused);
+  if (known.length === 0) throw new Error(`${source}: ${refused.get(source) ?? "unknown"}`);
 }
 await DBOS.launch();
 for (const source of SOURCES) {
