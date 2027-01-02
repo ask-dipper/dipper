@@ -6,9 +6,9 @@ import { startEach } from "../jobs/due.ts";
 import { start, type Jobs } from "../jobs/run.ts";
 import { isOver, jobId } from "../jobs/schema.ts";
 import { canStart, wantOf, workOf } from "./begin.ts";
-import { originOf, turnedTrue, turnIn } from "./history.ts";
+import { turnedTrue, workGoes } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
-import { CHECK_JOB, doesWork, usesAi, type Routine } from "./schema.ts";
+import { doesWork, usesAi, type Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 export interface DueParts {
@@ -78,14 +78,6 @@ async function pause(parts: DueParts, routine: Routine, reason: string, at: Date
   await parts.store.setState(routine.id, change, routine.updatedAt);
 }
 
-/** Whether a turn of the routine's is still going. One that waits for a person doesn't count. */
-async function isGoing({ jobs }: DueParts, { id }: Routine): Promise<boolean> {
-  const runs = await jobs.store.newest([originOf(id)], 5);
-  return runs.some(
-    (run) => run.kind !== CHECK_JOB && !isOver(run) && turnIn(run)?.waiting !== true,
-  );
-}
-
 /** Its run ended without finishing its work, so it must not be taken for due for ever. */
 async function giveUp(parts: DueParts, routine: Routine, at: Date): Promise<void> {
   if (routine.kind === "one_off") {
@@ -109,7 +101,7 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     await pause(parts, routine, "Its owner is no longer listed in access.yaml.", at);
     return undefined;
   }
-  if (await isGoing(parts, routine)) {
+  if (await workGoes(jobs.store, routine.id)) {
     return undefined;
   }
   const { key } = plan;

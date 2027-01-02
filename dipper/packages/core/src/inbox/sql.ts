@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { rowsOf, type Sql } from "../db/sql.ts";
+import { rowsOf, storedJson, type Sql } from "../db/sql.ts";
 import { InboxItem, InboxRow, type InboxThread } from "./schema.ts";
 import { type Delivery, delivered, rowOf, type InboxStore } from "./store.ts";
 
@@ -31,7 +31,7 @@ const MARK = `UPDATE inbox_member SET done = coalesce($3,done),
 
 async function save(sql: Sql, thread: InboxThread, delivery?: Delivery): Promise<boolean> {
   return sql.transaction(async (tx) => {
-    const values = [thread.id, thread.version, JSON.stringify(thread)];
+    const values = [thread.id, thread.version, storedJson(thread)];
     const saved = await tx.query(thread.version === 1 ? INSERT : UPDATE, values);
     if (!saved.rows.length) {
       return false;
@@ -42,7 +42,7 @@ async function save(sql: Sql, thread: InboxThread, delivery?: Delivery): Promise
       thread.starter,
       thread.version,
       thread.updatedAt,
-      JSON.stringify(summary),
+      storedJson(summary),
       unread,
       done,
       needsAnswer,

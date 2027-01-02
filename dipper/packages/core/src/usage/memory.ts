@@ -11,7 +11,7 @@ import {
   type PersonSpend,
   type UsageLedger,
 } from "./ledger.ts";
-import { isoInstant } from "../schedule/store.ts";
+import { isoInstant } from "../db/sql.ts";
 import { dayOf, firstNamedDay } from "./rollup.ts";
 import type { UsageStore } from "./store.ts";
 

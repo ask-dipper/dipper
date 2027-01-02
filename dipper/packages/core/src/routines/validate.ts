@@ -4,7 +4,7 @@ import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
-import { dueSince, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
+import { askedCron, dueSince, nextRun, parseInstant, readableCron } from "../schedule/cron.ts";
 import { cronLine } from "../schedule/plain.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
@@ -58,8 +58,12 @@ export function validateTiming(
 ): ScheduleChoice {
   const schedule = asked ?? whenUnsaid(check, runAt);
   if (schedule !== undefined && runAt === undefined) {
-    const { source } = parseCron(cronLine(schedule));
-    return { kind: "recurring", schedule: source, runAt: null, delivery };
+    return {
+      kind: "recurring",
+      schedule: askedCron(cronLine(schedule)),
+      runAt: null,
+      delivery,
+    };
   }
   if (check !== undefined) {
     throw new CommandError("invalid_input", "A check needs a schedule that says when to look.");

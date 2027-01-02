@@ -100,10 +100,16 @@ export async function checkRuns(work: JobStore, routine: string): Promise<CheckR
   return runs.flatMap((run) => checkOf(run) ?? []);
 }
 
-/** The runs of the routine's check that are still going, newest first. */
+/** The runs of the routine's check that are still going. */
 export async function goingChecks(work: JobStore, routine: string): Promise<Job[]> {
-  const runs = await work.newest([originOf(routine)], STARTING);
-  return runs.filter((run) => run.kind === CHECK_JOB && !isOver(run));
+  return (await work.open(originOf(routine))).filter(({ kind }) => kind === CHECK_JOB);
+}
+
+/** Whether the routine's own work is still going. A turn that waits for a person doesn't count. */
+export async function workGoes(work: JobStore, routine: string): Promise<boolean> {
+  return (await work.open(originOf(routine))).some(
+    (run) => run.kind !== CHECK_JOB && turnIn(run)?.waiting !== true,
+  );
 }
 
 /**

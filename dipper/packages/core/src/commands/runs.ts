@@ -85,18 +85,24 @@ const runList = defineCommand({
   },
 });
 
+/** One end of the window, in epoch milliseconds. Dagster would leave out one it can't read. */
+function endOf(name: "since" | "until", instant: string): number {
+  const at = new Date(instant).getTime();
+  if (Number.isNaN(at)) {
+    throw new CommandError(
+      "invalid_input",
+      `${name} takes an ISO instant, such as 2026-11-21T00:00:00Z.`,
+    );
+  }
+  return at;
+}
+
 /** The start of the window: `since`, or a day ago, and never more than a week back. */
 function windowOf(since: string | undefined, now: number): string {
   if (since === undefined) {
     return new Date(now - DAY_MS).toISOString();
   }
-  const at = new Date(since).getTime();
-  if (Number.isNaN(at)) {
-    throw new CommandError(
-      "invalid_input",
-      "since takes an ISO instant, such as 2026-11-21T00:00:00Z.",
-    );
-  }
+  const at = endOf("since", since);
   if (!withinHistory(at, now)) {
     throw new CommandError(
       "invalid_input",
@@ -127,7 +133,11 @@ const runHistory = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ since, until, job }, context) => {
-    const window = { since: windowOf(since, Date.now()), until, job };
+    const window = {
+      since: windowOf(since, Date.now()),
+      until: until === undefined ? undefined : new Date(endOf("until", until)).toISOString(),
+      job,
+    };
     const history = await runsOf(context).history(window, context.signal);
     const anyQueued = history.runs.some((run) => run.status === "queued");
     const { runs: active } = anyQueued
