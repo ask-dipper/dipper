@@ -115,7 +115,7 @@ function move(to: string, options: { readonly replace?: boolean }): void {
   }
 }
 
-/** A click the browser should handle itself: a new tab, a new window, or another site. */
+/** A click the browser should handle itself: a new tab, a new window, a download or another site. */
 function leftToBrowser(event: MouseEvent<HTMLAnchorElement>): boolean {
   const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
   const { target, origin } = event.currentTarget;
