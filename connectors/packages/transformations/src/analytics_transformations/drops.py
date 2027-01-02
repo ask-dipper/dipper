@@ -13,6 +13,9 @@ DROP_NAMESPACE = "analytics_drop_namespace"
 # The line the listing macro prints for each schema, and the macro.
 LISTED = "analytics-schema "
 LIST_SCHEMAS = "analytics_list_schemas"
+# The line the measuring macro prints for each schema of a check, and the macro.
+MEASURED = "analytics-bytes "
+CHECK_SIZES = "analytics_check_sizes"
 ACTIVE = [
     dg.DagsterRunStatus.QUEUED,
     dg.DagsterRunStatus.NOT_STARTED,
@@ -47,6 +50,12 @@ def dropped(output: str) -> list[str]:
 def listed(output: str) -> list[str]:
     """The schemas the macro ``LIST_SCHEMAS`` says there are, in lower case."""
     return [name.lower() for name in _named(output, LISTED)]
+
+
+def sizes(output: str) -> dict[str, int]:
+    """The bytes the macro ``CHECK_SIZES`` says each schema holds."""
+    pairs = (line.rpartition(" ") for line in _named(output, MEASURED))
+    return {schema: int(held) for schema, _, held in pairs}
 
 
 def _named(output: str, mark: str) -> list[str]:

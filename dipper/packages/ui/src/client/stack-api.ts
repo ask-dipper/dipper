@@ -18,6 +18,7 @@ import {
   type CheckReads,
   CheckStart,
   Finding,
+  CheckTables,
   CleanedTables,
   CubeDetails,
   CubeList,
@@ -239,6 +240,8 @@ function modelAndRawCommands(run: Run) {
   return {
     cleanupModel: async (model: string): Promise<ModelCleanup> =>
       run("dbt.cleanup", { model }, ModelCleanup),
+    /** What dbt drafts' checks left in the warehouse, as Dipper Connectors last found it. */
+    listCheckTables: async (): Promise<CheckTables> => run("dbt.check.list", {}, CheckTables),
     listModelCleanup: async (): Promise<string[]> =>
       run("dbt.cleanup.list", {}, Type.Array(DbtModelName)),
     /** Every model in the client's dbt project, with what feeds it. */

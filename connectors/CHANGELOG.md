@@ -20,6 +20,9 @@ first whether an upgrade needs any step.
   ended, or sooner for one canceled or cut off. `dbt_check_keep` keeps a
   check's tables for up to 14 days. Upgrade step: read the first sweep's report
   in Dagster, keep any check still needed, then turn the setting on.
+- `dbt_check_sweep` reports each check's name and, on Snowflake, the bytes its
+  tables take. Its `report_only` setting makes one run report and delete
+  nothing. Upgrade step: none.
 
 ## 13.2.0
 

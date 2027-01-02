@@ -1,8 +1,10 @@
 // Whether Dipper finds what it reads in the reports of Dipper Connectors' jobs. A check's report and a
 // tab are built from what the contract publishes, then read as Dipper reads a real run's.
+import { BUILD_FIELDS } from "../dagster/check-tables.ts";
 import { latestCheck } from "../dagster/checks.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
+import { SWEEP_JOB } from "../loads/check-tables.ts";
 import { PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { adoptionProblems } from "../toolkit/connector-jobs.ts";
@@ -65,6 +67,16 @@ function pipeCheckProblems({ client_pipes: { check_job: job } }: Published): str
   return missingParts(PIPE_CHECK_JOB, { commit, dataset, hosts: hosts[0], tables: tables[0] });
 }
 
+/** What dbt.check.list reads of each build. A toolkit that lists none has no sizes or names to show. */
+function sweepProblems({ drop_jobs: { jobs } }: Published): string[] {
+  const builds = jobs[SWEEP_JOB]?.builds;
+  return builds === undefined
+    ? []
+    : BUILD_FIELDS.filter((field) => !builds.includes(field)).map(
+        (field) => `Dipper finds no ${field} in the builds ${SWEEP_JOB} reports.`,
+      );
+}
+
 /** The same check the commands make before they start the job, so its settings and step too. */
 const adoptProblems = ({ history_adoption: published }: Published): string[] =>
   published === undefined ? [] : adoptionProblems(published);
@@ -87,6 +99,7 @@ export function reportProblems(contract: Published): string[] {
   return [
     ...modelCheckProblems(contract),
     ...pipeCheckProblems(contract),
+    ...sweepProblems(contract),
     ...adoptProblems(contract),
     ...tabProblems(contract),
   ];

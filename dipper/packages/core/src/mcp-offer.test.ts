@@ -122,6 +122,8 @@ const DEVELOPER_ONLY: readonly string[] = [
   "dagster.asset.list",
   "dagster.job.list",
   "dagster.sensor.list",
+  "dbt.check.list",
+  "dbt.check.refresh",
   "dbt.cleanup",
   "dbt.cleanup.list",
   "dbt.draft",

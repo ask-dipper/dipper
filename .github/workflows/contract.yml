@@ -24,11 +24,13 @@ on:
       - dipper/packages/ui/public/logos/**
       - dipper/packages/core/src/cube/built-in.ts
       - dipper/packages/core/src/cubes/coverage-file.ts
+      - dipper/packages/core/src/dagster/check-tables.ts
       - dipper/packages/core/src/dagster/checks.ts
       - dipper/packages/core/src/dagster/jobs.ts
       - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
       - dipper/packages/core/src/functions/results-folder.ts
+      - dipper/packages/core/src/loads/check-tables.ts
       - dipper/packages/core/src/loads/dbt-checks.ts
       - dipper/packages/core/src/loads/cadence.ts
       - dipper/packages/core/src/loads/calendar.ts

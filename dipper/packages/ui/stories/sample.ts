@@ -11,7 +11,7 @@ import type {
 import type { Api, Session } from "../src/client/api.ts";
 import { appSummary, CALENDAR, fakeApi } from "../test/client/fake-api.ts";
 import { ACME_CUBES, sampleQuery } from "./sample-data.ts";
-import { sampleLoads } from "./sample-health.ts";
+import { SAMPLE_CHECK_TABLES, sampleLoads } from "./sample-health.ts";
 import { sampleHistory } from "./sample-history.ts";
 import { SAMPLE_LINEAGE } from "./sample-lineage.ts";
 import { ACME_RUNS, cancelSampleRun, getSampleRun } from "./sample-runs.ts";
@@ -288,6 +288,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     listSkills: async () => Promise.resolve([...ACME_SKILLS]),
     ...sampleLoads(),
     startLoad: async () => Promise.resolve(),
+    listCheckTables: async () => Promise.resolve(SAMPLE_CHECK_TABLES),
     runHistory: async () => Promise.resolve(ACME_RUNS),
     getRun: getSampleRun,
     cancelRun: cancelSampleRun,

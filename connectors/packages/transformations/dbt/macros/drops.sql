@@ -24,6 +24,22 @@
     {%- endfor -%}
 {% endmacro %}
 
+{% macro analytics_check_sizes() %}
+    {#- Prints "analytics-bytes <schema> <bytes>" for each schema of a check's
+        scratch build. DuckDB keeps no size by schema, so it prints none. -#}
+    {%- if target.type == 'snowflake' -%}
+        {%- set sizes -%}
+            select lower(table_schema), sum(bytes)
+            from {{ target.database }}.information_schema.tables
+            where startswith(lower(table_schema), '{{ env_var('DBT_NAMESPACE') }}_check_')
+            group by 1
+        {%- endset -%}
+        {%- for row in run_query(sizes) -%}
+            {{- print('analytics-bytes ' ~ row[0] ~ ' ' ~ (row[1] or 0)) -}}
+        {%- endfor -%}
+    {%- endif -%}
+{% endmacro %}
+
 {% macro analytics_drop_model(model) %}
     {#- The relation named model in each model, seed, and snapshot schema of
         the namespace. The job checks first that no node of the project is

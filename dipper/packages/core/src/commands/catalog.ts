@@ -234,6 +234,7 @@ export type CatalogContext = Pick<
   | "dagster"
   | "sandbox"
   | "dbtChecks"
+  | "checkTables"
   | "pipeChecks"
   | "drops"
   | "webUrl"
@@ -292,6 +293,8 @@ const NEEDS: ReadonlyMap<string, Need> = new Map([
   ["dbt.draft", dbtChecks],
   ["dbt.edit", dbtChecks],
   ["dbt.project.edit", dbtChecks],
+  ["dbt.check.list", dagsterNeed(({ checkTables }) => checkTables !== undefined)],
+  ["dbt.check.refresh", dagsterNeed(({ checkTables }) => checkTables !== undefined)],
   ["dbt.cleanup", dagsterNeed(({ drops }) => drops !== undefined)],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],

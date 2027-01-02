@@ -4339,7 +4339,14 @@
           }
         }
       },
-      "dbt_check_sweep": {},
+      "dbt_check_sweep": {
+        "sweep_dbt_checks": {
+          "report_only": {
+            "type": "Bool",
+            "required": false
+          }
+        }
+      },
       "dbt_model_drop": {
         "drop_dbt_model": {
           "model": {
@@ -8268,11 +8275,30 @@
         ]
       },
       "dbt_check_sweep": {
-        "settings": {},
+        "settings": {
+          "sweep_dbt_checks": {
+            "report_only": {
+              "type": "Bool",
+              "required": false
+            }
+          }
+        },
         "lane": "check",
         "metadata": [
           "drops",
           "builds"
+        ],
+        "builds": [
+          "namespace",
+          "name",
+          "schemas",
+          "state",
+          "run",
+          "status",
+          "ended",
+          "expires",
+          "bytes",
+          "problem"
         ]
       },
       "dbt_model_drop": {

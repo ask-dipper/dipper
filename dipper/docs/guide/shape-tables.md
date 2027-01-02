@@ -1,7 +1,7 @@
 ---
 title: Shape tables for reporting
 for: developers
-commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, draft.check.keep, draft.preview, draft.publish, draft.undo, draft.discard, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
+commands: [source.declared, source.declare, dbt.draft, dbt.get, dbt.edit, draft.check, draft.check.get, draft.check.keep, dbt.check.list, dbt.check.refresh, draft.preview, draft.publish, draft.undo, draft.discard, dbt.remove, dbt.cleanup, dbt.cleanup.list, mart.list, mart.get, mart.sql, run.wait, run.logs, warehouse.query]
 ---
 
 # Shape tables for reporting
@@ -85,7 +85,8 @@ build, it stops and tells you why. A whole-project check can cost more.
 Drafts and checks never touch live reports. They run in the test area, which
 Dipper clears when you publish or discard the draft. If your workspace deletes
 expired checks, a check’s tables also go about a day after it ends. To look into
-one for longer, ask Dipper to keep it for up to 14 days.
+one for longer, ask Dipper to keep it for up to 14 days. **Data health** lists
+what checks left behind for developers: how much space each takes and when it goes.
 
 Publishing saves the table’s SQL and column descriptions under `transform/` in
 your workspace’s files and starts a build in the warehouse. Reports that read

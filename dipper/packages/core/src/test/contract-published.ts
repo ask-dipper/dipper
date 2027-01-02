@@ -60,6 +60,8 @@ export const Published = Type.Object({
         settings: Settings,
         metadata: Type.Optional(Labels),
         failure_metadata: Type.Optional(Labels),
+        // What dbt_check_sweep says of each build. Toolkits before 13.3.0 have none.
+        builds: Type.Optional(Labels),
       }),
     ),
   }),

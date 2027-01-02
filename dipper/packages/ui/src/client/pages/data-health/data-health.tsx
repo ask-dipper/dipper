@@ -3,7 +3,7 @@
 // load with a row for each schedule that starts it. Developers pick how often each schedule runs,
 // or switch it off, and start a row's run. A load kept by day opens its days from History, where
 // developers load the ones missing. Developers also see each pipe's draft as a row of its own in
-// Loads, and publish or discard it there. While it is open the page reads again on its own: every 15
+// Loads, and publish or discard it there, and what dbt checks left in the warehouse. While it is open the page reads again on its own: every 15
 // seconds while a run is queued or running, every minute otherwise, and never while the tab is
 // hidden.
 import type { LoadList, RunHistory } from "@dipper/core/browser";
@@ -16,6 +16,7 @@ import { inFlight } from "../../data/run-status.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { usePageTitle } from "../../states/title.ts";
 import { storedChoice } from "../../browser/stored.ts";
+import { CheckTablesCard } from "./check-tables.tsx";
 import { LoadsCard, type LoadCommands } from "./loads.tsx";
 import { NOT_SET_UP } from "./parts.tsx";
 import { withLoggedError } from "./logged-error.ts";
@@ -27,7 +28,9 @@ import { Updated } from "./updated.tsx";
 type HealthReads = Pick<Api, "listLoads" | "calendar" | "runHistory" | "getRun" | "loadHistory">;
 
 /** The commands the page uses. Tests and stories pass their own. */
-type HealthApi = HealthReads & LoadCommands & Pick<Api, "cancelRun" | "emptyTable" | "runLog">;
+type HealthApi = HealthReads &
+  LoadCommands &
+  Pick<Api, "cancelRun" | "emptyTable" | "runLog" | "listCheckTables">;
 
 interface SampleHealth {
   readonly reads: HealthReads;
@@ -230,6 +233,7 @@ export function DataHealthPage({
         history={{ read: reads.loadHistory, ticks, loading }}
         getRun={getRun}
       />
+      {writes === undefined ? null : <CheckTablesCard api={writes} clock={clock} ticks={ticks} />}
     </main>
   );
 }

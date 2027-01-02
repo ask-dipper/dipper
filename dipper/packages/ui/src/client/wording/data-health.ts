@@ -53,6 +53,44 @@ export const DATA_HEALTH = wording({
     text: { plain: SENDS, data: SENDS, technical: SENDS_TECHNICAL, engineer: SENDS_TECHNICAL },
   },
   ownCode: { text: { plain: "Runs code written for it.", technical: "Runs its own Python." } },
+  // What checks left in the warehouse.
+  checksTitle: { text: { plain: "Test copies", technical: "dbt check tables" } },
+  checksAbout: {
+    text: {
+      plain: "Copies of tables that Dipper made to test a change, and how long each stays.",
+      technical: "The scratch tables each draft’s check built, and how long they stay.",
+    },
+  },
+  checksAsOf: {
+    vars: { size: "string", sized: "string", when: "string" },
+    text: { plain: "{sized, select, yes {{size} in all. } other {}}Checked {when}" },
+  },
+  checksNotLooked: {
+    text: {
+      plain: "Dipper hasn’t looked for test copies yet. It looks every six hours.",
+      technical:
+        "dbt_check_sweep hasn’t reported yet. It runs every six hours, from Dipper Connectors 13.3.0.",
+    },
+  },
+  checksNone: {
+    text: { plain: "No test copies are left.", technical: "No check has tables left." },
+  },
+  checkRunning: { text: { plain: "The test ends", technical: "The check ends" } },
+  checkUnmatched: {
+    text: {
+      plain: "Someone deletes it",
+      technical: "Someone runs dbt_check_drop",
+    },
+  },
+  checkNextSweep: {
+    text: { plain: "The next cleanup", technical: "The next sweep" },
+  },
+  checkReportOnly: {
+    text: {
+      plain: "Someone turns cleanup on",
+      technical: "dbt.drop_expired_checks is turned on",
+    },
+  },
   // Runs.
   startedByBackfill: {
     text: { plain: "Loading older data", technical: "A backfill in Dagster" },
