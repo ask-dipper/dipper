@@ -296,14 +296,15 @@ const tests: [string, (source: string) => Promise<void>][] = [
       put("go");
       client('{refresh: daily, at: "07:10"}');
       const before = await say(source, { op: "switch", on: true });
-      assert.ok(before.on && before.next);
+      const [turned] = before.schedules;
+      assert.ok(turned.on && turned.next);
       const moved = await say(source, { op: "reread" });
-      assert.equal(moved.cron, "10 7 * * *");
-      assert.equal(moved.next.slice(13, 16), ":10");
+      assert.equal(moved.schedules[0].cron, "10 7 * * *");
+      assert.equal(moved.schedules[0].next.slice(13, 16), ":10");
       client("{refresh: hourly}");
       const kept = await say(source, { op: "reread" });
       assert.ok(kept.refused.includes("one daily time"));
-      assert.equal(kept.cron, "10 7 * * *");
+      assert.equal(kept.schedules[0].cron, "10 7 * * *");
       client("{refresh: daily}");
       const was = (await say(source, { op: "past", since: "2020-01-01" })).runs.length;
       await db.query(
@@ -311,14 +312,67 @@ const tests: [string, (source: string) => Promise<void>][] = [
         [source],
       );
       await until("the late start", async () => {
-        const { last } = await say(source, { op: "status" });
-        return last.schedule !== undefined && last.endedAt !== undefined;
+        const { last } = (await say(source, { op: "status" })).schedules[0];
+        return last?.endedAt !== undefined;
       });
       await sleep(1500);
       const { runs } = await say(source, { op: "past", since: "2020-01-01" });
       assert.equal(runs.length, was + 1);
       const after = await say(source, { op: "switch", on: false });
-      assert.ok(!after.on && after.next === null);
+      assert.ok(!after.schedules[0].on && after.schedules[0].next === null);
+    },
+  ],
+  [
+    "the weekly audit keeps its own time and switch, and waits while the refresh is off",
+    async (source) => {
+      put("go");
+      const audit = `${source}_weekly_audit_schedule`;
+      const now = async () => (await say(source, { op: "status" })).schedules;
+      if (source === "roster") {
+        assert.equal((await now()).length, 1);
+        assert.ok("error" in (await raw(source, { op: "start", schedule: audit })));
+        return;
+      }
+      const claims = () =>
+        has("claims")
+          ? readFileSync(`${FAKE}/claims`, "utf8").split("\n").filter((l) => l === `${source} audit`).length
+          : 0;
+      const late = async () =>
+        db.query("update load_worker.audits set due=now()-interval '9 days' where source=$1", [source]);
+      const passed = async () =>
+        until("the next audit", async () => {
+          const { rows } = await db.query("select due>now() as ok from load_worker.audits where source=$1", [source]);
+          return rows[0].ok;
+        });
+      const [, waiting] = await now();
+      assert.ok(waiting.name === audit && waiting.on && waiting.next === null);
+      assert.ok(waiting.cron.endsWith(" 1 * * 0"), waiting.cron);
+      await late();
+      await passed();
+      assert.equal(claims(), 0);
+
+      await say(source, { op: "switch", on: true });
+      assert.ok((await now())[1].next);
+      await late();
+      const ran = await until("the audit", async () => {
+        const { last } = (await now())[1];
+        return last?.endedAt !== undefined && last;
+      });
+      assert.ok(ran.status === "succeeded" && ran.schedule === audit && builds.has(ran.id));
+      assert.equal(claims(), 1);
+
+      await say(source, { op: "switch", schedule: audit, on: false });
+      const [refresh, off] = await now();
+      assert.ok(refresh.on && !off.on && off.next === null);
+      await late();
+      await passed();
+      assert.equal(claims(), 1);
+
+      const { id } = await say(source, { op: "start", schedule: audit, actor: "a@example.com" });
+      assert.equal((await ended(source, id)).schedule, audit);
+      assert.equal(claims(), 2);
+      await say(source, { op: "switch", schedule: audit, on: true });
+      await say(source, { op: "switch", on: false });
     },
   ],
   [

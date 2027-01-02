@@ -39,15 +39,15 @@ source into `raw_<name>` and claims no coverage.
 
 1. Confirm the load has no active run, no pending dlt packages and a complete
    load record. Turn its Dagster schedule and the shared after-load sensor off.
-2. Make a private folder for the load (uid 10001, the caller's group, mode
-   2750). Start the worker with `launch.py --load <source>=<folder>`, once per
-   load. It reads the running ingestion service and no dotenv file. A new load
-   starts switched off.
+2. Make one private folder, `load-worker` in Dipper's data directory (uid
+   10001, the caller's group, mode 2750). Start the worker with `launch.py
+   --folder <folder>` and `--load <source>` once per load. It reads the running
+   ingestion service and no dotenv file. A new load starts switched off.
 3. For Roster only: call `staged.install()` once to make the receipts, and set
    the old `roster/development` state folder to mode 000. The worker refuses to
    run while Dagster could still write there.
-4. Route Dipper to the folder with `load-worker.json`, create `active` in the
-   folder, then switch the schedule on in Dipper.
+4. Add the source to `load-worker.json`, create `<folder>/<source>/active`,
+   restart Dipper, then switch the schedule on there.
 
 Each run first checks that Dagster's schedule for the load is stopped and that
 it has no run of it. Nothing stops someone starting that job in Dagster itself
@@ -58,6 +58,11 @@ afterward, so don't.
 `client.yaml` holds the daily time. The worker reads it at startup, when Dipper
 asks, and after each scheduled start. It refuses another cadence or a custom
 calendar and keeps its last good time. Missed starts run once.
+
+A load whose declaration leaves tables to a weekly audit gets that audit here,
+at the same time as in Dagster. It is on from the start, waits while the
+refresh is off, and takes up to a day. Shopify orders needs it: it lists every
+order and removes the ones Shopify no longer has.
 
 A cancel wins until publishing begins. During Roster's publication the receipt
 in the warehouse decides. Any other source's cancel is refused from then on.
@@ -74,5 +79,6 @@ a stack's lock.
 ## Not covered
 
 Sources with several connections or a job per table, refreshes faster than
-daily, weekly audits, and API budgets shared between loads. Shopify orders needs
-its weekly audit, which removes deleted orders, before it can move here.
+daily, and API budgets: Dagster runs loads that share one in turn, and it can't
+see the ones here. Starting a load here by hand doesn't run its audit too. Ask
+for the audit by its schedule.

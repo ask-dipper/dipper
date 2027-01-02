@@ -8,9 +8,10 @@ import os
 from datetime import date
 from typing import NamedTuple
 
-from analytics_client_config import ConfigError, Refresh, load
-from analytics_ingestion.kit.crons import cron
-from analytics_ingestion.registry import default_registry
+from analytics_client_config import ClientConfig, ConfigError, Refresh, load
+from analytics_ingestion.kit.crons import NIGHTLY_HOUR, audit_schedule_name, cron
+from analytics_ingestion.kit.reads import WEEKLY_MAX_RUNTIME, table_slots
+from analytics_ingestion.registry import SourceDeclaration, default_registry
 
 DEFAULT_HOURS = 4
 
@@ -19,12 +20,38 @@ class Refused(Exception):
     """A load that can't go ahead, in words for the person who asked."""
 
 
+class Audit(NamedTuple):
+    """The weekly run of what is too slow to read every day."""
+
+    cron: str
+    seconds: int
+
+
 class Load(NamedTuple):
     zone: str
     first: date
     cron: str
     per_run: int
     seconds: int
+    audit: Audit | None
+
+
+def _audit(
+    config: ClientConfig, declared: SourceDeclaration, options: object, timed: Refresh
+) -> Audit | None:
+    """The same audit at the same time as its Dagster schedule, if it has one."""
+    reads = declared.reads
+    source = declared.loader(config, os.environ, None)
+    slots = table_slots(source, reads(options) if callable(reads) else reads)
+    if not (slots.weekly or slots.weekly_days):
+        return None
+    chosen = timed.audits.weekly
+    if chosen is not None and chosen.calendar:
+        raise Refused("This load's own worker takes no custom calendar for its audit.")
+    name = audit_schedule_name(f"{declared.name}_load", "weekly")
+    at = chosen.at if chosen else None
+    line = cron("weekly", name, NIGHTLY_HOUR, at=at)
+    return Audit(line, int(WEEKLY_MAX_RUNTIME.total_seconds()))
 
 
 def client(source: str) -> Load:
@@ -56,9 +83,11 @@ def client(source: str) -> Load:
         # Roster's publisher takes at most three days at a time.
         3 if source == "roster" else declared.days_per_run,
         int(hours.total_seconds()) if hours else DEFAULT_HOURS * 3600,
+        _audit(config, declared, options, schedule),
     )
 
 
 def describe(job: dict) -> dict:
     found = client(job["source"])
-    return {**found._asdict(), "first": str(found.first)}
+    audit = found.audit._asdict() if found.audit else None
+    return {**found._asdict(), "first": str(found.first), "audit": audit}

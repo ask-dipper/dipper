@@ -3,12 +3,19 @@
 import zlib
 from datetime import time
 
-from analytics_client_config import Cadence
+from analytics_client_config import AuditSlot, Cadence
 from analytics_client_config.calendars import MINUTES
 
 # The hour, in the reporting time zone, of a daily or weekly refresh: once the
 # sources have settled the day before.
 REFRESH_HOUR = 6
+# The hour of a background run: early, before the refreshes.
+NIGHTLY_HOUR = 1
+
+
+def audit_schedule_name(job: str, slot: AuditSlot) -> str:
+    """``<job without _load>_<slot>_audit_schedule``: the audit of ``job``."""
+    return f"{job.removesuffix('_load')}_{slot}_audit_schedule"
 
 
 def cron(

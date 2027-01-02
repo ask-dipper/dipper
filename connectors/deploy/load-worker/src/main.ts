@@ -1,5 +1,5 @@
 // The process that runs workflows, apart from Dipper's web server.
-import { chmod, rm } from "node:fs/promises";
+import { chmod, mkdir, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -98,6 +98,7 @@ for (const source of SOURCES) {
 const servers: Server[] = [];
 for (const source of SOURCES) {
   const path = `${folderOf(source)}/worker.sock`;
+  await mkdir(folderOf(source), { recursive: true });
   await rm(path, { force: true });
   servers.push(serve(source, path));
   await chmod(path, 0o660);

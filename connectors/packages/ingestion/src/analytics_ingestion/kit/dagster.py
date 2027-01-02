@@ -72,9 +72,6 @@ from analytics_ingestion.kit.source_encryption import KEY_PATH, PUBLIC_KEY
 
 # Run monitoring stops a run that outlives its bounded reads and load.
 DEFAULT_MAX_RUNTIME = timedelta(hours=1)
-# The hour, in the reporting time zone, of a background run: early, before the
-# refreshes (``kit.crons.REFRESH_HOUR``).
-NIGHTLY_HOUR = 1
 
 
 def schedule_tags(block: str, cadences: tuple[Cadence, ...]) -> dict[str, str]:

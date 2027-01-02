@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import { build, checkIdle } from "./build.ts";
 import { type Ask, Failed, python } from "./python.ts";
-import { changed, getRun, getSettings, note, rows, type State } from "./store.ts";
+import { changed, getAudit, getRun, getSettings, note, rows, type State } from "./store.ts";
 
 /** Roster publishes a private copy whole. Every other source writes its tables as it goes. */
 const STAGED = new Set(["roster"]);
@@ -146,10 +146,10 @@ async function claim(run: string, source: string, signal: AbortSignal): Promise<
     "update load_worker.runs set started=coalesce(started,now()), state='running' where id=$1",
     [run],
   );
-  const { origin, first_day: first, last_day: end } = row;
+  const { origin, audit, first_day: first, last_day: end } = row;
   const days = first === null ? {} : { first, last: end };
   const found = await ask<{ parts: Part[] } | null>(
-    { op: "claim", source, token: tokenOf(run), origin, ...days },
+    { op: "claim", source, token: tokenOf(run), origin, audit, ...days },
     run,
     signal,
     10 * MINUTE,
@@ -168,7 +168,8 @@ async function read(run: string, source: string, part: Part, signal: AbortSignal
       run,
     ]);
   }
-  const { seconds } = await getSettings(source);
+  const audit = (await getRun(run))?.audit === true ? await getAudit(source) : undefined;
+  const { seconds } = audit ?? (await getSettings(source));
   const job = { op: "read", source, token: tokenOf(run), part, stage } as const;
   const staged = await ask<Staged["staged"]>(job, run, signal, seconds * 1000);
   note(run, `Read ${counts(staged)}`);

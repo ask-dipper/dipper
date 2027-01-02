@@ -47,6 +47,18 @@ class TickDays:
         start = self.keys.index(first)
         return first, self.keys[min(len(self.keys) - 1, start + before)]
 
+    def weekly_audit_range(
+        self, record: LoadRecord, only_weekly: Iterable[dg.AssetKey]
+    ) -> tuple[str, str]:
+        """Today and the longest span any table asks for, or from the last day
+        a table only this audit reads has loaded, when a missed Sunday left
+        that earlier."""
+        days = max(self.plan.slots.weekly_days.values(), default=0)
+        first = self._first(days)
+        for loaded in loaded_days(record, only_weekly).values():
+            first = min(first, max(loaded, default=first))
+        return first, self.keys[-1]
+
     def refresh_ranges(
         self,
         record: LoadRecord,

@@ -2,9 +2,20 @@
 // who may ask and the shape of the answers.
 import { randomUUID } from "node:crypto";
 import { asDay, between, spans, today } from "./days.ts";
-import { active, add, addOne, cancel, reread, settle, turn } from "./loads.ts";
+import {
+  active,
+  add,
+  addOne,
+  auditName,
+  cancel,
+  refreshName,
+  reread,
+  settle,
+  turn,
+  turnAudit,
+} from "./loads.ts";
 import { python } from "./python.ts";
-import { getRun, getSettings, type Run, rows, together } from "./store.ts";
+import { getAudit, getRun, getSettings, type Run, rows, together } from "./store.ts";
 
 /** Words for the person who asked. Any other error reaches them as a plain refusal. */
 export class Refusal extends Error {}
@@ -12,6 +23,12 @@ export class Refusal extends Error {}
 type Request = Readonly<Record<string, unknown>>;
 
 const iso = (at: Date) => at.toISOString();
+
+/** An audit someone started shows as its schedule's too: nothing else says what it read. */
+function scheduleOf({ source, origin, audit }: Run): object {
+  if (audit) return { schedule: auditName(source) };
+  return origin === "schedule" ? { schedule: refreshName(source) } : {};
+}
 
 function shown(run: Run): object {
   return {
@@ -23,7 +40,7 @@ function shown(run: Run): object {
     ...(run.finished === null ? {} : { endedAt: iso(run.finished) }),
     ...(run.committed ? { cancelable: false } : {}),
     ...(run.actor === null ? {} : { startedBy: run.actor }),
-    ...(run.origin === "schedule" ? { schedule: `${run.source}_refresh_schedule` } : {}),
+    ...scheduleOf(run),
     ...(run.batch === null ? {} : { backfill: true }),
     ...(run.build_id === null ? {} : { about: `The load and dbt_build ${run.build_id}` }),
     ...(run.state === "failed" ? { reason: run.reason ?? "The load failed. See its log." } : {}),
@@ -32,16 +49,32 @@ function shown(run: Run): object {
 
 async function status(source: string): Promise<object> {
   const { enabled, due, cron } = await getSettings(source);
+  const audit = await getAudit(source);
   const [last] = await rows<Run>(
     "select * from load_worker.runs where source=$1 order by enqueued desc limit 1",
     [source],
   );
-  return {
-    on: enabled,
-    next: due === null ? null : iso(due),
-    cron,
-    last: last === undefined ? null : shown(last),
+  const schedule = async (name: string, at: Date | null, found: { enabled: boolean; cron: string }) => {
+    const [ran] = await rows<Run>(
+      `select * from load_worker.runs where source=$1 and audit=$2 and (audit or origin='schedule')
+       order by enqueued desc limit 1`,
+      [source, name === auditName(source)],
+    );
+    return {
+      name,
+      on: found.enabled,
+      cron: found.cron,
+      next: at === null ? null : iso(at),
+      last: ran === undefined ? null : shown(ran),
+    };
   };
+  const schedules = [await schedule(refreshName(source), due, { enabled, cron })];
+  if (audit !== undefined) {
+    // It waits while the refresh is off.
+    const next = enabled && audit.enabled ? audit.due : null;
+    schedules.push(await schedule(auditName(source), next, audit));
+  }
+  return { last: last === undefined ? null : shown(last), schedules };
 }
 
 async function historyLoad(source: string, batch: string): Promise<object | null> {
@@ -119,7 +152,7 @@ async function backfill(source: string, request: Request): Promise<object> {
   const gaps = new Set(missing);
   const chosen = request.reload === true ? wanted : wanted.filter((d) => gaps.has(d));
   const parts = spans(chosen, perRun);
-  const batch = `history-${randomUUID().replaceAll("-", "")}`;
+  const batch = `history-${source}-${randomUUID().replaceAll("-", "")}`;
   await together(async (client) => {
     await client.query("select 1 from load_worker.loads where source=$1 for update", [source]);
     const open = await client.query(
@@ -188,15 +221,29 @@ async function cancelBatch(source: string, batch: string): Promise<object | null
   return historyLoad(source, batch);
 }
 
+/** Which of the load's schedules a request means. Without a name, its refresh. */
+async function isAudit(source: string, schedule: unknown): Promise<boolean> {
+  if (schedule === undefined || schedule === refreshName(source)) return false;
+  if (schedule === auditName(source) && (await getAudit(source)) !== undefined) return true;
+  throw new Refusal("This load has no such schedule.");
+}
+
+async function turnOne(source: string, schedule: unknown, on: boolean): Promise<void> {
+  if (await isAudit(source, schedule)) await turnAudit(source, on);
+  else await turn(source, on);
+}
+
 async function change(source: string, request: Request): Promise<unknown> {
   if (!active(source)) throw new Refusal("This worker isn't switched on yet.");
   switch (request.op) {
     case "switch":
       if (typeof request.on !== "boolean") throw new Refusal("Say on or off.");
-      await turn(source, request.on);
+      await turnOne(source, request.schedule, request.on);
       return status(source);
     case "start": {
-      const id = await addOne(source, { origin: "manual", actor: actorOf(request), builds: true });
+      const audit = await isAudit(source, request.schedule);
+      const actor = actorOf(request);
+      const id = await addOne(source, { origin: "manual", actor, audit, builds: true });
       return oneRun(source, { op: "get", id });
     }
     case "backfill":

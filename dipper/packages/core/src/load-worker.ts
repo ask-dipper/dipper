@@ -1,4 +1,4 @@
-// Route an explicitly assigned load through a stack-private Unix socket.
+// Route explicitly assigned loads to their own worker, each over a stack-private Unix socket.
 // Dagster remains the catalog and retains all runs predating the handover.
 import { readFileSync } from "node:fs";
 import { createConnection } from "node:net";
@@ -7,25 +7,30 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
+import { nextRunOf } from "./dagster/schedules.ts";
 import { LoadHistory, HistoryStarted, HistoryLoad } from "./loads/history.ts";
 import { LoadRun } from "./loads/run.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./loads/runner.ts";
 import { ActiveRun, OneRun, RunHistory, RunLog } from "./loads/run-reader.ts";
 import { scheduleInWords } from "./schedule/words.ts";
 
-const Assignment = Type.Object({
-  load: Type.String({ minLength: 1 }),
-  schedule: Type.String({ minLength: 1 }),
-  folder: Type.String({ pattern: "^[a-z][a-z0-9-]+$" }),
-  runPrefix: Type.String({ minLength: 4 }),
-  historyPrefix: Type.String({ minLength: 4 }),
+/** load-worker.json: the sources whose loads the worker owns. */
+const Assignments = Type.Object({
+  loads: Type.Array(Type.String({ pattern: "^[a-z][a-z0-9_]*$" }), { uniqueItems: true }),
 });
 const Status = Type.Object({
-  on: Type.Boolean(),
-  next: Type.Union([Type.String(), Type.Null()]),
   last: Type.Union([LoadRun, Type.Null()]),
-  /** The time the worker read from client.yaml, which Dagster may not have read yet. */
-  cron: Type.String(),
+  /** The refresh, and the weekly audit of a load that has one. */
+  schedules: Type.Array(
+    Type.Object({
+      name: Type.String(),
+      on: Type.Boolean(),
+      next: Type.Union([Type.String(), Type.Null()]),
+      last: Type.Union([LoadRun, Type.Null()]),
+      /** The time the worker read from client.yaml, which Dagster may not have read yet. */
+      cron: Type.String(),
+    }),
+  ),
   /** Why the worker kept its time when asked to read client.yaml again. */
   refused: Type.Optional(Type.String()),
 });
@@ -79,7 +84,9 @@ function transport(path: string) {
   };
 }
 
-/** The worker takes one plain daily time, so any calendar Dagster shows is out of date. */
+type Status = Static<typeof Status>;
+
+/** The worker takes plain times, so any calendar Dagster shows is out of date. */
 function timed(schedule: LoadSchedule, cron: string): LoadSchedule {
   const { calendar } = schedule;
   return {
@@ -90,19 +97,37 @@ function timed(schedule: LoadSchedule, cron: string): LoadSchedule {
   };
 }
 
-function overlay(load: Load, schedule: string, state: Static<typeof Status>): Load {
-  const found = load.schedules.find((s) => s.name === schedule);
-  if (found === undefined || found.on) {
+function overlay(load: Load, state: Status): Load {
+  // Dagster's own audit waits while its refresh is off, so only the refresh could start a second writer.
+  const listed = new Set(load.schedules.map(({ name }) => name));
+  const owned = state.schedules.every(({ name }) => listed.has(name));
+  if (!owned || load.schedules.some(({ role, on }) => on && role?.endsWith("_audit") !== true)) {
     throw new CommandError(
       "upstream",
-      "The assigned schedule is missing or still enabled in Dagster. Check load ownership.",
+      "An assigned schedule is missing or still enabled in Dagster. Check load ownership.",
     );
   }
-  const next = state.next !== null ? { nextRunAt: state.next } : {};
-  const schedules = load.schedules.map((s) =>
-    s.name === schedule ? { ...timed(s, state.cron), on: state.on, ...next } : s,
-  );
-  return { ...load, schedules, ...next, ...(state.last ? { lastRun: state.last } : {}) };
+  const schedules = load.schedules.map((shown) => {
+    const now = state.schedules.find(({ name }) => name === shown.name);
+    if (now === undefined) {
+      return shown;
+    }
+    const { nextRunAt: _, ...schedule } = timed(shown, now.cron);
+    return {
+      ...schedule,
+      on: now.on,
+      ...(now.next === null ? {} : { nextRunAt: now.next }),
+      ...(now.last === null ? {} : { lastRun: now.last }),
+    };
+  });
+  const { nextRunAt: _, ...rest } = load;
+  const next = nextRunOf(schedules);
+  return {
+    ...rest,
+    schedules,
+    ...(next === undefined ? {} : { nextRunAt: next }),
+    ...(state.last ? { lastRun: state.last } : {}),
+  };
 }
 
 export function assignedLoads(base: DagsterPorts, dir?: string): DagsterPorts {
@@ -118,45 +143,53 @@ export function assignedLoads(base: DagsterPorts, dir?: string): DagsterPorts {
     }
     throw unavailable();
   }
-  const route: unknown = JSON.parse(raw);
-  if (!Value.Check(Assignment, route)) {
+  const assigned: unknown = JSON.parse(raw);
+  if (!Value.Check(Assignments, assigned)) {
     throw unavailable();
   }
-  const ask = transport(join(dir, route.folder, "worker.sock"));
-  return {
-    ...base,
-    loads: workerLoads(base.loads, route, ask),
-    runs: workerRuns(base.runs, route, ask),
-    histories: workerHistories(base.histories, route, ask),
-  };
+  // Each load wraps the ports before it, and passes on whatever isn't its own.
+  return assigned.loads.reduce((ports, source) => {
+    const ask = transport(join(dir, "load-worker", source, "worker.sock"));
+    const route = {
+      load: `${source}_load`,
+      runPrefix: `${source}-`,
+      historyPrefix: `history-${source}-`,
+    };
+    return {
+      ...ports,
+      loads: workerLoads(ports.loads, route, ask),
+      runs: workerRuns(ports.runs, route, ask),
+      histories: workerHistories(ports.histories, route, ask),
+    };
+  }, base);
 }
 
 type AskWorker = ReturnType<typeof transport>;
-type Route = Static<typeof Assignment>;
+interface Route {
+  readonly load: string;
+  readonly runPrefix: string;
+  readonly historyPrefix: string;
+}
 
 /**
  * The worker reads a new time from client.yaml itself. Dagster's code server restarts only when
  * that reading alone doesn't show the change: the caller must see it missing before and there after.
  */
-function workerReload(
-  loads: LoadRunner,
-  { load, schedule }: Route,
-  ask: AskWorker,
-): LoadRunner["reload"] {
+function workerReload(loads: LoadRunner, { load }: Route, ask: AskWorker): LoadRunner["reload"] {
   return async (until) => {
     const catalog = await loads.list(undefined, until.only);
     const assigned = catalog.find((l) => l.name === load);
     if (assigned?.location !== until.location) {
       return loads.reload(until);
     }
-    const shown = (now: readonly Load[], state: Static<typeof Status>) =>
-      now.map((l) => (l.name === load ? overlay(l, schedule, state) : l));
+    const shown = (now: readonly Load[], state: Status) =>
+      now.map((l) => (l.name === load ? overlay(l, state) : l));
     const before = await ask({ op: "status" }, Status);
     const after = await ask({ op: "reread" }, Status);
     if (!until.settled(shown(catalog, before)) && until.settled(shown(catalog, after))) {
       return {
         ok: true,
-        ...(until.only === load ? { load: overlay(assigned, schedule, after) } : {}),
+        ...(until.only === load ? { load: overlay(assigned, after) } : {}),
       };
     }
     const result = await loads.reload({
@@ -166,14 +199,12 @@ function workerReload(
     if (!result.ok) {
       return after.refused === undefined ? result : { ok: false, reason: after.refused };
     }
-    return result.load?.name === load
-      ? { ok: true, load: overlay(result.load, schedule, after) }
-      : result;
+    return result.load?.name === load ? { ok: true, load: overlay(result.load, after) } : result;
   };
 }
 
 function workerLoads(loads: LoadRunner, route: Route, ask: AskWorker): LoadRunner {
-  const { load, schedule } = route;
+  const { load } = route;
   const status = async (signal?: AbortSignal) => ask({ op: "status" }, Status, signal);
   return {
     ...loads,
@@ -184,36 +215,38 @@ function workerLoads(loads: LoadRunner, route: Route, ask: AskWorker): LoadRunne
         return catalog;
       }
       const state = await status(signal);
-      return catalog.map((l) => (l.name === load ? overlay(l, schedule, state) : l));
+      return catalog.map((l) => (l.name === load ? overlay(l, state) : l));
     },
     async switchSchedule(change, signal) {
       if (change.load !== load) {
         return loads.switchSchedule(change, signal);
       }
-      if (change.schedule !== schedule) {
-        throw new CommandError("invalid_input", "Unknown worker schedule.");
-      }
       const found = (await loads.list(signal, load)).find((l) => l.name === load);
       if (!found) {
         throw unavailable();
       }
-      overlay(found, schedule, await status(signal));
-      return overlay(found, schedule, await ask({ op: "switch", on: change.on }, Status, signal));
+      const state = await status(signal);
+      overlay(found, state);
+      const { schedule, on } = change;
+      if (!state.schedules.some(({ name }) => name === schedule)) {
+        throw new CommandError("invalid_input", "Unknown worker schedule.");
+      }
+      return overlay(found, await ask({ op: "switch", schedule, on }, Status, signal));
     },
     async start(input, signal) {
       if (input.load !== load) {
         return loads.start(input, signal);
       }
-      if (
-        Object.keys(input.settings).length ||
-        (input.schedule !== undefined && input.schedule !== schedule)
-      ) {
+      const { schedule } = input;
+      const known = async () => (await status(signal)).schedules.some((s) => s.name === schedule);
+      if (Object.keys(input.settings).length || (schedule !== undefined && !(await known()))) {
         throw new CommandError(
           "invalid_input",
-          "This worker takes no settings and only its assigned schedule.",
+          "This worker takes no settings and only its load's own schedules.",
         );
       }
-      return ask({ op: "start", actor: input.tags["dipper/started-by"] }, LoadRun, signal);
+      const actor = input.tags["dipper/started-by"];
+      return ask({ op: "start", schedule, actor }, LoadRun, signal);
     },
   };
 }

@@ -25,14 +25,6 @@ def client_folder(mounts: dict[str, str]) -> Path:
     return repo
 
 
-def control_folders(given: list[str]) -> dict[str, str]:
-    loads = dict(item.split("=", 1) for item in given)
-    for name, folder in loads.items():
-        if not re.fullmatch("[a-z_]+", name) or not Path(folder).is_absolute():
-            raise ValueError("Write each load as source=/its/private/folder")
-    return loads
-
-
 def start(a: argparse.Namespace) -> None:
     ids = docker(
         "ps",
@@ -72,7 +64,9 @@ def start(a: argparse.Namespace) -> None:
     ):
         raise RuntimeError("Unexpected warehouse")
     [network] = service["NetworkSettings"]["Networks"]
-    loads = control_folders(a.load)
+    loads = a.load
+    if not all(re.fullmatch("[a-z_]+", name) for name in loads):
+        raise ValueError("Name each load by its source")
     args = [
         "docker",
         "run",
@@ -89,7 +83,7 @@ def start(a: argparse.Namespace) -> None:
         "--cpus",
         "1.4",
         "--memory",
-        "2400m",
+        "3200m",
         "--pids-limit",
         "240",
         "--read-only",
@@ -101,8 +95,7 @@ def start(a: argparse.Namespace) -> None:
         "--tmpfs",
         "/tmp:exec,size=1400m,mode=1777",
     ]
-    for name, folder in loads.items():
-        args.extend(["--mount", f"type=bind,source={folder},target=/control/{name}"])
+    args.extend(["--mount", f"type=bind,source={a.folder},target=/control"])
 
     def ro(path: str, src: str | Path) -> None:
         args.extend(["--mount", f"type=bind,source={src},target={path},readonly"])
@@ -139,6 +132,7 @@ if __name__ == "__main__":
         "role",
         "base",
         "image",
+        "folder",
     ]:
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--load", action="append", required=True)

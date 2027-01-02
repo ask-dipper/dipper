@@ -115,32 +115,29 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 
 ## Assigning a load to a separate worker
 
-An operator can transfer a single load with one daily schedule to the
-[private worker](../../connectors/deploy/load-worker/README.md). Keep the
-Dagster job and schedule in the catalog, with the schedule stopped. Fence
-the old writer before routing requests. Under `DIPPER_DATA_DIR`, install a
-private `load-worker.json` alongside the worker's control directory:
+An operator can transfer loads with one daily schedule to the
+[load worker](../../connectors/deploy/load-worker/README.md). Keep each
+Dagster job and schedule in the catalog, with the refresh schedule stopped.
+Fence the old writer before routing requests. Under `DIPPER_DATA_DIR`, the
+worker's control directory is `load-worker/`. Beside it, `load-worker.json`
+lists the sources whose loads it owns:
 
 ```json
-{
-  "load": "roster_load",
-  "schedule": "roster_refresh_schedule",
-  "folder": "roster-worker",
-  "runPrefix": "roster-",
-  "historyPrefix": "history-"
-}
+{ "loads": ["roster", "shopify_orders"] }
 ```
 
-Restart the web process. Check the load's history and next run in Dipper.
-Only the assigned load uses `<folder>/worker.sock`. The worker owns manual
-starts, history loads, the schedule switch and the time of day. A new time still
-goes in `client.yaml`. Dipper asks the worker to read the file again, and
-restarts the code server only if that alone doesn't show the change. Changing
-cadence or source configuration needs a coordinated redeployment. Old run IDs still resolve
-through Dagster. A worker connection failure is an error: check history
-before retrying a start. Never remove the assignment to bypass a failed
-socket. Drain and stop the worker first. Preserve the assignment, worker
-image and matching Dipper code across stack upgrades.
+Restart the web process. Check each load's history and next run in Dipper.
+Only an assigned load uses `load-worker/<source>/worker.sock`. The worker owns
+manual starts, history loads, the schedule switches and the time of day, for
+the refresh and for the weekly audit of a load that has one. As in Dagster, an
+audit waits while its refresh is off. A new time still goes in `client.yaml`.
+Dipper asks the worker to read the file again, and restarts the code server
+only if that alone doesn't show the change. Changing cadence or source
+configuration needs a coordinated redeployment. Old run IDs still resolve
+through Dagster. A worker connection failure is an error: check history before
+retrying a start. Never remove an assignment to bypass a failed socket. Drain
+and stop the worker first. Preserve the assignments, worker image and matching
+Dipper code across stack upgrades.
 
 ## Reloading code locations
 

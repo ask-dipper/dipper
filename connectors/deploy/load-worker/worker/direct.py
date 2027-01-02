@@ -88,6 +88,33 @@ def ready() -> LoadRecord:
     return record
 
 
+class Chosen(NamedTuple):
+    """The whole tables a run reads, those it reads by day, and which days."""
+
+    snapshots: list[str]
+    windowed: list[str]
+    spans: list[tuple[str, str]]
+
+
+def _audited(opened: Opened, now: datetime) -> Chosen:
+    """What ``kit.partitioned_schedules`` gives a weekly audit."""
+    daily, slots = opened.days.daily, opened.plan.slots
+    windowed = [name for name in opened.days.windowed if name in slots.weekly_days]
+    snapshots = [name for name in snapshot_keys(opened.source) if name in slots.weekly]
+    if not windowed:
+        return Chosen(snapshots, [], [])
+    ticks = TickDays(daily, daily.get_partition_keys(current_time=now), opened.plan)
+    only_weekly = [opened.days.windowed[n] for n in windowed if n in slots.weekly]
+    span = ticks.weekly_audit_range(ready(), only_weekly)
+    return Chosen(snapshots, windowed, [span])
+
+
+def _refreshed(opened: Opened, job: dict, now: datetime) -> Chosen:
+    snapshots = list(opened.snapshots) if job.get("first") is None else []
+    windowed = list(opened.refreshed)
+    return Chosen(snapshots, windowed, _spans(opened, job, now) if windowed else [])
+
+
 def _spans(opened: Opened, job: dict, now: datetime) -> list[tuple[str, str]]:
     daily = opened.days.daily
     keys = daily.get_partition_keys(current_time=now)
@@ -104,19 +131,21 @@ def claim(job: dict) -> dict:
     """What this run reads, fixed once so that a retry reads the same."""
     opened = open_source(job["source"])
     now = datetime.now(UTC).replace(microsecond=0)
+    audit = job.get("audit") is True
+    chosen = _audited(opened, now) if audit else _refreshed(opened, job, now)
     parts: list[dict] = []
-    snapshots = list(opened.snapshots)
-    if snapshots and job.get("first") is None:
+    snapshots, spans = chosen.snapshots, chosen.spans
+    if snapshots:
         kept = all(opened.source.table(n).keep_history for n in snapshots)
         start = EPOCH if kept else opened.first
         parts.append(_part(snapshots, start, now))
-    spans = _spans(opened, job, now) if opened.refreshed else []
     daily = opened.days.daily
     for first, last in spans:
         start = daily.time_window_for_partition_key(first).start.astimezone(UTC)
         end = daily.time_window_for_partition_key(last).end.astimezone(UTC)
-        part = _part(list(opened.refreshed), start, min(end, now))
-        live = job.get("origin") == "schedule" and (first, last) == spans[-1]
+        part = _part(chosen.windowed, start, min(end, now))
+        scheduled = job.get("origin") == "schedule" and not audit
+        live = scheduled and (first, last) == spans[-1]
         parts.append({**part, "span": [first, last], "live": live})
     return {"parts": parts}
 
@@ -164,7 +193,9 @@ def publish(job: dict) -> dict:
             record_days(done, opened.days.daily, days_read.span)
     elif tables:
         record_snapshots(done)
-        claimed = None if opened.refreshed or "incomplete" in staged else end
+        if not opened.days.windowed and "incomplete" not in staged:
+            others = [k for n, k in opened.snapshots.items() if n not in tables]
+            claimed = incremental.held_back_snapshots(record, others, end)
     if claimed is not None and not os.environ.get("LOAD_COPY"):
         name = opened.source.name
         coverage.publish(windowed.pipeline(name, os.environ), name, claimed)

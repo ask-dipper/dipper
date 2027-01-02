@@ -4,30 +4,27 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { dagsterPorts } from "./dagster/client.ts";
 import { assignedLoads } from "./load-worker.ts";
 import type { Load, LoadRunner } from "./loads/runner.ts";
 
+const Asked = Type.Object({ op: Type.String() });
+
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
-function fixture() {
+function fixture(loads = ["test"]) {
   const dir = mkdtempSync(join(tmpdir(), "load-"));
   onTestFinished(() => {
     rmSync(dir, { recursive: true, force: true });
   });
-  const folder = "test-worker";
-  const path = join(dir, folder, "worker.sock");
-  mkdirSync(join(dir, folder));
-  writeFileSync(
-    join(dir, "load-worker.json"),
-    JSON.stringify({
-      folder,
-      load: "test_load",
-      schedule: "test_schedule",
-      runPrefix: "test-",
-      historyPrefix: "batch-",
-    }),
-  );
+  const folderOf = (source: string) => join(dir, "load-worker", source);
+  for (const source of ["test", "second"]) {
+    mkdirSync(folderOf(source), { recursive: true });
+  }
+  const path = join(folderOf("test"), "worker.sock");
+  writeFileSync(join(dir, "load-worker.json"), JSON.stringify({ loads }));
   const dagster = dagsterPorts("http://127.0.0.1:1");
   const legacy = { id: "legacy", status: "queued" } as const;
   const base: Writable<LoadRunner> = {
@@ -35,7 +32,7 @@ function fixture() {
     start: async () => Promise.resolve(legacy),
   };
   const ports = assignedLoads({ ...dagster, loads: base }, dir);
-  return { ports, path, legacy, base };
+  return { ports, path, second: join(folderOf("second"), "worker.sock"), legacy, base };
 }
 
 it("never falls back to the legacy writer if the assigned socket is unavailable", async () => {
@@ -108,7 +105,8 @@ async function scheduled({ refused }: { refused?: string } = {}) {
       if (data.toString().includes("reread") && refused === undefined) {
         worker.cron = worker.file;
       }
-      const value = { on: true, next: null, last: null, cron: worker.cron, refused };
+      const schedule = { name: "test_schedule", on: true, next: null, last: null };
+      const value = { last: null, schedules: [{ ...schedule, cron: worker.cron }], refused };
       socket.end(`${JSON.stringify({ value })}\n`);
     });
   });
@@ -157,4 +155,92 @@ it("says why the worker refused a schedule", async () => {
     ok: false,
     reason: refused,
   });
+});
+
+it("keeps two assigned loads apart, each with its own schedules, runs and history", async () => {
+  const { ports, path, second, base } = fixture(["test", "second"]);
+  const schedule = (name: string, role: "refresh" | "weekly_audit", on: boolean) => ({
+    name,
+    title: name,
+    role,
+    cron: "0 6 * * *",
+    when: "06:00",
+    on,
+  });
+  const load = (name: string, schedules: Load["schedules"]): Load => ({
+    name,
+    title: name,
+    location: "ingestion",
+    settings: [],
+    schedules,
+  });
+  base.list = async () =>
+    Promise.resolve([
+      load("test_load", [schedule("test_refresh", "refresh", false)]),
+      load("second_load", [
+        schedule("second_refresh", "refresh", false),
+        // Dagster turns an audit on by itself, and it waits for the refresh above.
+        schedule("second_audit", "weekly_audit", true),
+      ]),
+    ]);
+  const failed = { id: "second-9", status: "failed" } as const;
+  const asked: Record<string, unknown>[] = [];
+  const serve = async (at: string, source: string, schedules: object[]) => {
+    const server = createServer((socket) => {
+      socket.once("data", (data) => {
+        const request = Value.Parse(Asked, JSON.parse(data.toString()));
+        asked.push({ source, ...request });
+        const run = { id: `${source}-1`, job: `${source}_load`, status: "queued", queuedAt: "x" };
+        const value = ["status", "switch"].includes(request.op) ? { last: null, schedules } : run;
+        socket.end(`${JSON.stringify({ value })}\n`);
+      });
+    });
+    onTestFinished(() => {
+      server.close();
+    });
+    server.listen(at);
+    await once(server, "listening");
+  };
+  await serve(path, "test", [
+    { name: "test_refresh", on: true, next: "2027-01-02T06:00:00Z", last: null, cron: "0 6 * * *" },
+  ]);
+  await serve(second, "second", [
+    {
+      name: "second_refresh",
+      on: true,
+      next: "2027-01-05T06:00:00Z",
+      last: null,
+      cron: "1 6 * * *",
+    },
+    {
+      name: "second_audit",
+      on: true,
+      next: "2027-01-03T01:00:00Z",
+      last: failed,
+      cron: "0 1 * * 0",
+    },
+  ]);
+
+  const [one, two] = await ports.loads.list();
+  expect(one).toMatchObject({ nextRunAt: "2027-01-02T06:00:00Z", schedules: [{ on: true }] });
+  // The nearest start of the two, and the audit's own failure beside it.
+  expect(two).toMatchObject({
+    nextRunAt: "2027-01-03T01:00:00Z",
+    schedules: [{ cron: "1 6 * * *" }, { cron: "0 1 * * 0", lastRun: failed }],
+  });
+
+  asked.length = 0;
+  const schedules = { load: "second_load", schedule: "second_audit" };
+  await ports.loads.start({ ...schedules, settings: {}, tags: {} });
+  await ports.loads.switchSchedule({ ...schedules, on: false });
+  await ports.runs.get("test-1");
+  expect(asked.filter(({ op }) => op !== "status")).toEqual([
+    { source: "second", op: "start", schedule: "second_audit" },
+    { source: "second", op: "switch", schedule: "second_audit", on: false },
+    { source: "test", op: "get", id: "test-1" },
+  ]);
+  const other = { load: "test_load", schedule: "second_audit", settings: {}, tags: {} };
+  expect(String(await ports.loads.start(other).catch((e: unknown) => e))).toContain(
+    "own schedules",
+  );
 });

@@ -22,6 +22,8 @@ export interface Run {
   readonly batch: string | null;
   readonly first_day: string | null;
   readonly last_day: string | null;
+  /** The weekly run of what is too slow to read every day, instead of the refresh. */
+  readonly audit: boolean;
   /** Whether a build follows. Of a history load's runs, only the last has one. */
   readonly builds: boolean;
   readonly enqueued: Date;
@@ -49,6 +51,14 @@ export interface Settings {
   readonly seconds: number;
 }
 
+/** The weekly audit of a load that has one. On from the start, it waits while the refresh is off. */
+export interface Audit {
+  readonly enabled: boolean;
+  readonly due: Date;
+  readonly cron: string;
+  readonly seconds: number;
+}
+
 export async function setup(): Promise<void> {
   await pool.query(`
     create schema if not exists load_worker;
@@ -56,6 +66,9 @@ export async function setup(): Promise<void> {
       source text primary key, enabled boolean not null default false, due timestamptz,
       cron text not null, zone text not null, first text not null, per_run int not null,
       seconds int not null);
+    create table if not exists load_worker.audits(
+      source text primary key references load_worker.loads, enabled boolean not null default true,
+      due timestamptz not null, cron text not null, seconds int not null);
     create table if not exists load_worker.runs(
       id text primary key, source text not null, origin text not null, actor text, batch text,
       first_day text, last_day text, builds boolean not null,
@@ -70,6 +83,7 @@ export async function setup(): Promise<void> {
       seq bigserial primary key, run text not null, at timestamptz not null default now(),
       level text not null default 'INFO', message text not null);
     alter table load_worker.runs add column if not exists publishing boolean not null default false;
+    alter table load_worker.runs add column if not exists audit boolean not null default false;
     create index if not exists logs_run on load_worker.logs(run, seq desc);
     create table if not exists load_worker.stages(
       name text primary key, source text not null, run text not null);`);
@@ -124,4 +138,8 @@ export async function getSettings(source: string): Promise<Settings> {
   ]);
   if (found === undefined) throw new Error(`${source} has no settings`);
   return found;
+}
+
+export async function getAudit(source: string): Promise<Audit | undefined> {
+  return (await rows<Audit>("select * from load_worker.audits where source=$1", [source]))[0];
 }

@@ -30,6 +30,8 @@ def gate(token: str, want: str) -> str:
 def claim(job: dict) -> dict | None:
     if job["source"] == "roster" and gate(job["token"], "claimed") != "claimed":
         return None
+    with (FAKE / "claims").open("a") as file:
+        file.write(f"{job['source']} {'audit' if job['audit'] else 'refresh'}\n")
     days = [job.get("first"), job.get("last")]
     part = {"start": "2026-01-01T00:00:00+00:00", "end": "2026-01-02T00:00:00+00:00"}
     return {"parts": [{**part, "days": days}]}

@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { following, type Span } from "./days.ts";
 import { Failed, python } from "./python.ts";
 import { revoke, stop, workflow } from "./refresh.ts";
-import { changed, getRun, getSettings, note, pool, type Run, rows, type State, together } from "./store.ts";
+import { changed, getAudit, getRun, getSettings, note, pool, type Run, rows, type State, together } from "./store.ts";
 
 export const SOURCES = (process.env.LOADS ?? "").split(",").filter((s) => /^[a-z_]+$/.test(s));
 const CONTROL = process.env.LOAD_CONTROL ?? "/control";
@@ -21,19 +21,30 @@ interface Wanted {
   readonly actor?: string | undefined;
   readonly batch?: string;
   readonly days?: Span;
+  readonly audit?: boolean;
   readonly builds: boolean;
 }
 
 export async function add(
   client: Pick<PoolClient, "query">,
   source: string,
-  { origin, actor, batch, days, builds }: Wanted,
+  { origin, actor, batch, days, audit = false, builds }: Wanted,
 ): Promise<string> {
   const id = `${source}-${randomUUID().replaceAll("-", "")}`;
   await client.query(
-    `insert into load_worker.runs(id,source,origin,actor,batch,first_day,last_day,builds,enqueued)
-     values($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())`,
-    [id, source, origin, actor ?? null, batch ?? null, days?.from ?? null, days?.to ?? null, builds],
+    `insert into load_worker.runs(id,source,origin,actor,batch,first_day,last_day,audit,builds,enqueued)
+     values($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp())`,
+    [
+      id,
+      source,
+      origin,
+      actor ?? null,
+      batch ?? null,
+      days?.from ?? null,
+      days?.to ?? null,
+      audit,
+      builds,
+    ],
   );
   return id;
 }
@@ -46,14 +57,20 @@ export async function addOne(source: string, wanted: Wanted): Promise<string> {
 
 const ENDED: Record<string, State> = { CANCELLED: "canceled", ERROR: "failed" };
 
-async function settleRun({ id, source, builds, origin, revoked }: Run): Promise<void> {
+/** A refresh goes first, then an audit, then the history still waiting. */
+function priorityOf({ origin, audit }: Run): number {
+  if (origin === "history") return 50;
+  return audit ? 25 : 1;
+}
+
+async function settleRun(run: Run): Promise<void> {
+  const { id, source, builds, revoked } = run;
   const flow = await DBOS.getWorkflowStatus(id);
   if (flow === null && !revoked) {
     await DBOS.startWorkflow(workflow, {
       workflowID: id,
       queueName: queueOf(source),
-      // A refresh goes before the history still waiting.
-      enqueueOptions: { priority: origin === "history" ? 50 : 1 },
+      enqueueOptions: { priority: priorityOf(run) },
     })(id, source, builds);
     return;
   }
@@ -102,6 +119,7 @@ interface Described {
   readonly cron: string;
   readonly per_run: number;
   readonly seconds: number;
+  readonly audit: { readonly cron: string; readonly seconds: number } | null;
 }
 
 /**
@@ -126,7 +144,22 @@ export async function reread(source: string): Promise<string | undefined> {
          then $7 else l.due end`,
     [source, now.cron, now.zone, now.first, now.per_run, now.seconds, following(now.cron, now.zone)],
   );
+  await rereadAudit(source, now);
   return undefined;
+}
+
+async function rereadAudit(source: string, { audit, zone }: Described): Promise<void> {
+  if (audit === null) {
+    await pool.query("delete from load_worker.audits where source=$1", [source]);
+    return;
+  }
+  await pool.query(
+    `insert into load_worker.audits as a (source,cron,seconds,due) values($1,$2,$3,$4)
+     on conflict (source) do update set
+       cron=excluded.cron, seconds=excluded.seconds,
+       due=case when a.due > now() then excluded.due else a.due end`,
+    [source, audit.cron, audit.seconds, following(audit.cron, zone)],
+  );
 }
 
 export async function turn(source: string, on: boolean): Promise<void> {
@@ -135,6 +168,14 @@ export async function turn(source: string, on: boolean): Promise<void> {
     "update load_worker.loads set enabled=$2, due=$3 where source=$1 and enabled<>$2",
     [source, on, on ? following(cron, zone) : null],
   );
+}
+
+export const refreshName = (source: string): string => `${source}_refresh_schedule`;
+/** Dagster's own name for it, which Dipper lists it by. */
+export const auditName = (source: string): string => `${source}_weekly_audit_schedule`;
+
+export async function turnAudit(source: string, on: boolean): Promise<void> {
+  await pool.query("update load_worker.audits set enabled=$2 where source=$1", [source, on]);
 }
 
 /** One run for however many starts were missed: the load record says which days still need it. */
@@ -155,5 +196,26 @@ export async function tick(source: string): Promise<void> {
   });
   // For a file edited outside Dipper, which asks for this itself.
   if (due) await reread(source);
+  await tickAudit(source);
+}
+
+/** A start that comes while the audit or its refresh is off is let go, not saved for later. */
+async function tickAudit(source: string): Promise<void> {
+  const audit = await getAudit(source);
+  if (audit === undefined || audit.due > new Date()) return;
+  const { zone } = await getSettings(source);
+  await together(async (client) => {
+    const { rows: found } = await client.query<{ on: boolean }>(
+      `select a.enabled and l.enabled as on from load_worker.audits a
+       join load_worker.loads l using(source) where source=$1 and a.due<=now() for update of a`,
+      [source],
+    );
+    if (found[0] === undefined) return;
+    if (found[0].on) await add(client, source, { origin: "schedule", audit: true, builds: true });
+    await client.query("update load_worker.audits set due=$2 where source=$1", [
+      source,
+      following(audit.cron, zone),
+    ]);
+  });
 }
 
