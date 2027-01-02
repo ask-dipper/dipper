@@ -175,6 +175,17 @@ function needsWritingCli(surface: Surface, command: Command): boolean {
   return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
+/** Only a command the script's own connection lacks too is unknown to a script. */
+function notOffered(surface: Surface, command: Command): Failure {
+  const within = surface.name === "sandbox" ? surface.within : undefined;
+  return within !== undefined && offers(within, command)
+    ? failure(
+        "forbidden",
+        `A script can't run ${command.name}. Run it by name, as a call of its own outside the script.`,
+      )
+    : unknownCommand(command.name, surface);
+}
+
 /** Why the surface won't run the command for this person, if it won't. */
 export function refusal(
   command: Command,
@@ -182,7 +193,7 @@ export function refusal(
   input: unknown,
 ): Failure | undefined {
   if (!offers(surface, command)) {
-    return unknownCommand(command.name, surface);
+    return notOffered(surface, command);
   }
   const problem = origin?.unattended === true ? unattendedProblem(command) : undefined;
   if (problem !== undefined) {

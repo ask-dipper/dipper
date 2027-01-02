@@ -70,3 +70,30 @@ it("draws a dashboard's draft for an editor, and the published app by default", 
     `${WEB}/apps/sales?summaryCached=1&as=li%40acme.com`,
   ]);
 });
+
+it("takes steps before a custom app's picture, and refuses them for a dashboard", async () => {
+  const captures: Capture[] = [];
+  const repo = await draftsRepo(fake.cube);
+  const owner = "omar@acme.com";
+  await repo.run(owner, "app.create", { kind: "custom", app: "sales-lab", title: "Sales Lab" });
+  const draw = async (input: object) =>
+    runCommand("view.screenshot", input, {
+      ...repo.as(owner),
+      webUrl: WEB,
+      capture: async (capture) => {
+        captures.push(capture);
+        return Promise.resolve(JPEG);
+      },
+    });
+  const steps = [{ click: "Open card" }];
+  expect(await draw({ app: "sales-lab", draft: true, steps })).toMatchObject({ ok: true });
+  expect(await draw({ app: "sales-lab", draft: true })).toMatchObject({ ok: true });
+  expect(captures.map(({ before }) => typeof before)).toEqual(["function", "undefined"]);
+  expect(await draw({ app: "sales", steps })).toMatchObject({
+    ok: false,
+    error: {
+      code: "invalid_input",
+      message: "Only a custom app takes steps before its picture.",
+    },
+  });
+});

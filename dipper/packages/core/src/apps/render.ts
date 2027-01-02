@@ -28,6 +28,8 @@ const SETTLE_TIMEOUT_MS = 5000;
 /** How far apart to look for movement, and how many looks in a row must match. */
 const LOOK_EVERY_MS = 200;
 const STILL_LOOKS = 2;
+/** How long the steps before a picture may take, as long as app.custom.interact's. */
+const BEFORE_TIMEOUT_MS = 150_000;
 /** Where the server sends a custom component's frame from. */
 const COMPONENT_FRAMES = "/api/app-components/";
 
@@ -71,6 +73,8 @@ export interface Capture {
    * picker. Called once there is a browser, since a token made before could run out in line.
    */
   readonly renderToken?: (() => string) | undefined;
+  /** What to do on the page once it has drawn, before its picture, such as opening a dialog. */
+  readonly before?: ((page: Page) => Promise<void>) | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
   readonly signal?: AbortSignal | undefined;
   /** In place of CAPTURE_TIMEOUT_MS. Only tests set it, so they needn't wait out a minute. */
@@ -80,6 +84,9 @@ export interface Capture {
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
 export async function capturePage(capture: Capture): Promise<Buffer> {
   return withRenderedPage(capture, async (page) => {
+    if (capture.before !== undefined) {
+      await inTime(capture.before(page), BEFORE_TIMEOUT_MS);
+    }
     // The one limit on the whole capture, in place of Playwright's own on each step.
     page.setDefaultTimeout(0);
     return inTime(captured(page, capture), capture.timeoutMs ?? CAPTURE_TIMEOUT_MS);

@@ -1,6 +1,6 @@
 // What counts as evidence that a custom app works, on a hosted server. A file of its own, so CI can
 // run it beside export-hosted.stack.test.ts.
-import { runCommand } from "@dipper/core";
+import { runCommand, Screenshot } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -91,5 +91,37 @@ export default function App() {
       result: { status: "failed", steps: [{ target: "Details" }] },
     });
     expect(JSON.stringify(error)).toContain("cannot open details");
+  }, 120_000);
+
+  it("pictures a dialog that steps open, and takes none when a step fails", async () => {
+    const context = await hosted.context("maya@acme.com", { name: "chat" });
+    const app = "card-board";
+    const source = `
+import { useState } from "react";
+export default function App() {
+  const [open, setOpen] = useState(false);
+  return <main>
+    <button onClick={() => setOpen(true)}>Open card</button>
+    {open ? <dialog open>Card details</dialog> : null}
+  </main>;
+}`;
+    expect(
+      await runCommand(
+        "app.create",
+        { kind: "custom", app, title: "Card board", files: { "src/App.tsx": source } },
+        context,
+      ),
+    ).toMatchObject({ ok: true });
+    const draw = async (input: object) => {
+      const shot = await runCommand("view.screenshot", { app, draft: true, ...input }, context);
+      return shot.ok ? Value.Parse(Screenshot, shot.result).base64 : shot.error.message;
+    };
+    const closed = await draw({});
+    const opened = await draw({
+      steps: [{ click: "Open card", expect: { text: "Card details" } }],
+    });
+    expect(opened).toStartWith("/9j/");
+    expect(opened).not.toBe(closed);
+    expect(await draw({ steps: [{ click: "Missing" }] })).toContain("Couldn't click “Missing”");
   }, 120_000);
 });

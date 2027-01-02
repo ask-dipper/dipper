@@ -300,3 +300,17 @@ export async function interact(
     clearTimeout(timer);
   }
 }
+
+/** Takes the steps on a page that has drawn, to picture what they lead to. Throws if one fails. */
+export async function takeSteps(page: Page, steps: InteractionStep[]): Promise<void> {
+  const errors: string[] = [];
+  observeErrors(page, errors);
+  const { status, initial, steps: taken } = await exercise(page, steps, errors);
+  if (status === "failed") {
+    const problems = [initial, ...taken].flatMap((each) => each.problems);
+    throw new CommandError(
+      "invalid_input",
+      `The steps failed, so no picture was taken. ${problems.join(" ")}`,
+    );
+  }
+}

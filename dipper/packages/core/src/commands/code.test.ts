@@ -80,7 +80,19 @@ describe("a script's calls", () => {
     const { replies } = await script("code.read", MCP_READS, steps);
     expect(replies).toMatchObject([
       refused("unknown_command", "access.list"),
-      refused("unknown_command", "code.read"),
+      refused("forbidden", "A script can't run code.read."),
+    ]);
+  });
+
+  it("say to run a command outside the script when only the connection has it", async () => {
+    const surface: Surface = { ...MCP_WRITES, profile: "developer" };
+    const { replies } = await script("code.run", surface, [
+      { command: "app.table.update" },
+      { command: "no.such.command" },
+    ]);
+    expect(replies).toMatchObject([
+      refused("forbidden", "A script can't run app.table.update. Run it by name"),
+      refused("unknown_command", "no.such.command"),
     ]);
   });
 });
