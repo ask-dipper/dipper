@@ -10,6 +10,8 @@ import type { MenuApp } from "./types.ts";
 
 const ADMIN: AppCan = {
   edit: true,
+  comment: true,
+  settings: true,
   setVisibility: true,
   setOwner: true,
   lock: true,

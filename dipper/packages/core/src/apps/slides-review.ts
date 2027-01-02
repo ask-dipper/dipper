@@ -18,13 +18,19 @@ async function missingPictures(
   appId: string,
   deck: Slides,
 ): Promise<SlideCheckIssue[]> {
-  const named = deck.slides.flatMap((slide) =>
-    slide.elements.flatMap((each) =>
-      each.kind === "image" && each.asset !== undefined
-        ? [{ slideId: slide.id, elementId: each.id, asset: each.asset }]
-        : [],
-    ),
-  );
+  const named: { slideId: string; elementId: string | undefined; asset: string }[] =
+    deck.slides.flatMap((slide) =>
+      slide.elements.flatMap((each) =>
+        each.kind === "image" && each.asset !== undefined
+          ? [{ slideId: slide.id, elementId: each.id, asset: each.asset }]
+          : [],
+      ),
+    );
+  const logo = deck.theme?.logo?.asset;
+  const [first] = deck.slides;
+  if (logo !== undefined && first !== undefined) {
+    named.push({ slideId: first.id, elementId: undefined, asset: logo });
+  }
   if (named.length === 0) {
     return [];
   }
@@ -34,10 +40,10 @@ async function missingPictures(
       ? []
       : {
           slideId,
-          elementId,
+          ...(elementId === undefined ? {} : { elementId }),
           severity: "error" as const,
           code: "missing_image" as const,
-          message: `Image "${elementId}" names picture ${asset}, which the deck doesn't have. Add one with app.slides.images.add.`,
+          message: `${elementId === undefined ? "The theme's logo" : `Image "${elementId}"`} names picture ${asset}, which the deck doesn't have. Add one with app.slides.images.fetch.`,
         },
   );
 }

@@ -1,6 +1,6 @@
 // Minimal top toolbar (View, Add slide, Present, Brand, Comments, Share), floating bottom insert dock,
 // and contextual selected-element formatting bar for Dipper Slides.
-import { useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   AlertTriangleIcon,
   AlignCenterIcon,
@@ -31,15 +31,19 @@ import {
   TypeIcon,
 } from "lucide-react";
 import type {
+  DeckVisitor,
   ResolvedSlideLayout,
   SlideCheckIssue,
   SlideElement,
   TextElement,
 } from "@dipper/core/browser";
-import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
 import type { useCopy } from "../components/copy.ts";
+import type { ElementPatch } from "./deck-ops.ts";
+import { VisitorStack } from "./presence.tsx";
+import { FileButton } from "./file-button.tsx";
+import { FontMenu } from "./font-menu.tsx";
 import { fontSizeOf } from "./slide-elements.tsx";
+import { ToolbarMenu } from "./toolbar-menu.tsx";
 
 type CopyState = ReturnType<typeof useCopy>["state"];
 
@@ -52,6 +56,11 @@ interface SlidesToolbarProps {
   readonly linkCopy: CopyState;
   readonly commentMode?: boolean | undefined;
   readonly openCommentCount?: number | undefined;
+  /** Whether any comment is new to the person. */
+  readonly newComments?: boolean | undefined;
+  /** Who else has the deck open, and how to go to where one is. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
+  readonly onGoTo?: ((visitor: DeckVisitor) => void) | undefined;
   readonly onToggleCommentMode?: (() => void) | undefined;
   readonly brandOpen?: boolean | undefined;
   readonly onToggleBrand?: (() => void) | undefined;
@@ -70,10 +79,6 @@ interface SlidesToolbarProps {
   readonly onJumpToIssue: (slideId: string, elementId?: string) => void;
 }
 
-const GHOST_BTN =
-  "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-label font-medium text-fg-2 transition-colors hover:bg-muted hover:text-foreground";
-const GHOST_ACTIVE =
-  "inline-flex h-8 items-center gap-1.5 rounded-md bg-muted px-2.5 text-label font-medium text-foreground transition-colors";
 const ICON_BTN =
   "inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 text-fg-2 transition-colors hover:bg-muted hover:text-foreground";
 const ICON_ACTIVE =
@@ -121,30 +126,6 @@ function LayoutThumbGraphic({ id }: { readonly id: string }): ReactNode {
 }
 
 /** A toolbar button and what it opens, which Esc or a press outside closes. */
-function ToolbarMenu({
-  button,
-  align = "start",
-  className,
-  children,
-}: {
-  readonly button: ReactNode;
-  readonly align?: "start" | "end";
-  readonly className: string;
-  readonly children: (close: () => void) => ReactNode;
-}): ReactNode {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={open ? GHOST_ACTIVE : GHOST_BTN}>{button}</PopoverTrigger>
-      <PopoverContent align={align} sideOffset={6} className={cn("rounded-card", className)}>
-        {children(() => {
-          setOpen(false);
-        })}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function AddSlideMenu({
   layouts,
   onPick,
@@ -485,6 +466,9 @@ function ToolbarIconButtons({ props }: { readonly props: SlidesToolbarProps }): 
           {openComments > 0 ? (
             <span className="text-caption tabular-nums">{String(openComments)}</span>
           ) : null}
+          {props.newComments === true ? (
+            <span role="img" aria-label="New comments" className="size-2 rounded-full bg-primary" />
+          ) : null}
         </button>
       ) : null}
     </>
@@ -505,6 +489,9 @@ export function SlidesToolbar(props: SlidesToolbarProps): ReactNode {
         ) : null}
       </div>
       <div className="flex items-center gap-1">
+        {props.visitors === undefined || props.visitors.length === 0 ? null : (
+          <VisitorStack visitors={props.visitors} size={24} onPick={props.onGoTo} />
+        )}
         <ToolbarIconButtons props={props} />
         <ShareMenu {...props} />
       </div>
@@ -518,37 +505,6 @@ const DOCK_ITEMS = [
 ] as const;
 
 /** Picks a picture from the person's computer. */
-function AddImageButton({ onPick }: { readonly onPick: (file: File) => void }): ReactNode {
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input
-        ref={picker}
-        type="file"
-        hidden
-        accept="image/png,image/jpeg,image/svg+xml"
-        aria-label="Choose a picture"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file !== undefined) {
-            onPick(file);
-          }
-        }}
-      />
-      <button
-        type="button"
-        title="Add image"
-        aria-label="Add image"
-        onClick={() => picker.current?.click()}
-        className={ICON_BTN}
-      >
-        <ImageIcon className="size-4" />
-      </button>
-    </>
-  );
-}
-
 /** What a hand adds to a slide. Dipper adds charts, tables and KPIs, which need a dataset. */
 export function FloatingInsertDock({
   commentMode,
@@ -577,7 +533,16 @@ export function FloatingInsertDock({
           {item.icon}
         </button>
       ))}
-      {onAddImage === undefined ? null : <AddImageButton onPick={onAddImage} />}
+      {onAddImage === undefined ? null : (
+        <FileButton
+          accept="image/png,image/jpeg,image/svg+xml"
+          label="Choose a picture"
+          onPick={onAddImage}
+          className={ICON_BTN}
+        >
+          <ImageIcon aria-label="Add image" className="size-4" />
+        </FileButton>
+      )}
       <div className="mx-1 h-4 w-px bg-border" />
       <button
         type="button"
@@ -636,12 +601,17 @@ function TextFormatButtons({
   onUpdate,
 }: {
   readonly element: TextElement;
-  readonly onUpdate: (patch: Partial<SlideElement>) => void;
+  readonly onUpdate: (patch: ElementPatch) => void;
 }): ReactNode {
   const size = fontSizeOf(element);
   return (
     <>
-      <div className="mx-1 h-4 w-px bg-border" />
+      <FontMenu
+        value={element.font}
+        onPick={(font) => {
+          onUpdate({ font });
+        }}
+      />
       <FontSizeButtons
         size={size}
         onChange={(fontSize) => {
@@ -695,7 +665,7 @@ export function ElementFormatBar({
   onRemove,
 }: {
   readonly element: SlideElement;
-  readonly onUpdate: (patch: Partial<SlideElement>) => void;
+  readonly onUpdate: (patch: ElementPatch) => void;
   readonly onDuplicate: () => void;
   readonly onRemove: () => void;
 }): ReactNode {
@@ -705,7 +675,12 @@ export function ElementFormatBar({
       <span className="px-1 text-caption font-medium text-muted-foreground capitalize">
         {element.kind}
       </span>
-      {element.kind === "text" ? <TextFormatButtons element={element} onUpdate={onUpdate} /> : null}
+      {element.kind === "text" ? (
+        <>
+          <div className="mx-1 h-4 w-px bg-border" />
+          <TextFormatButtons element={element} onUpdate={onUpdate} />
+        </>
+      ) : null}
       <div className="mx-1 h-4 w-px bg-border" />
       <button
         type="button"

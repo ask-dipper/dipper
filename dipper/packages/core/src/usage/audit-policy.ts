@@ -50,6 +50,7 @@ const PRIVATE = new Set([
   "pin.add",
   "pin.remove",
   "inbox.mark",
+  "app.slides.comments.seen",
   "home.layout.edit",
   "home.set",
   "person.fluency.set",

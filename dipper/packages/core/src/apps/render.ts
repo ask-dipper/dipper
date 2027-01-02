@@ -51,7 +51,7 @@ const browsers = createGate({
 export const MAX_SCREENSHOT_BYTES = 1_500_000;
 
 /** The tallest picture the agent's AI model is sent, in pixels. Providers refuse taller ones. */
-const MAX_SCREENSHOT_HEIGHT = 8000;
+export const MAX_SCREENSHOT_HEIGHT = 8000;
 
 /** The tallest PNG a person can download. Chromium leaves the bottom of a much taller one blank. */
 const MAX_PNG_HEIGHT = 20_000;

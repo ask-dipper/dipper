@@ -10,7 +10,7 @@ import {
   type Slides,
   type SlideResults,
 } from "@dipper/contracts";
-import { appCaptureTarget, checkPlaced, fileTarget } from "../apps/capture-target.ts";
+import { appCaptureTarget, checkPlaced, fileTarget, checkSlide } from "../apps/capture-target.ts";
 import { buildSlidesPptx, type DeckReads } from "../apps/pptx/deck.ts";
 import { runDataset } from "../apps/run.ts";
 import { slideImages } from "../apps/slides-images.ts";
@@ -165,17 +165,12 @@ function checkSlideTarget(
   if (slide === undefined) {
     return;
   }
-  if (app.slides === undefined) {
-    throw new CommandError("invalid_input", `App ${app.id} is not a slide deck.`);
-  }
+  checkSlide(app, slide);
   if (format !== "png") {
     throw new CommandError(
       "invalid_input",
       "A slide deck PDF or PowerPoint holds every visible slide. Leave out slide, or ask for a PNG.",
     );
-  }
-  if (!app.slides.slides.some((item) => item.id === slide)) {
-    throw new CommandError("not_found", `Slide deck ${app.id} has no slide ${slide}.`);
   }
 }
 

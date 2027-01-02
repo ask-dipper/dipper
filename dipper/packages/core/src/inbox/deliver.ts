@@ -3,7 +3,7 @@ import type { InboxItem, InboxMessage, InboxThread } from "./schema.ts";
 import type { InboxStore } from "./store.ts";
 
 interface Notice {
-  readonly source: "routine" | "alert" | "chat";
+  readonly source: "routine" | "alert" | "chat" | "comment";
   readonly id: string;
   readonly subject: string;
   readonly owner: string;

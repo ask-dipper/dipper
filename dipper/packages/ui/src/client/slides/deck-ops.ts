@@ -71,7 +71,17 @@ export function nextSlideItemId(prefix: string, existing: readonly string[]): st
   return `${prefix}${String(n)}`;
 }
 
-export function patchElement(item: SlideElement, patch: Partial<SlideElement>): SlideElement {
+/** Fields to change on an element. A font of undefined goes back to the theme's. */
+export type ElementPatch = Partial<SlideElement> | { readonly font: undefined };
+
+export function patchElement(item: SlideElement, patch: ElementPatch): SlideElement {
+  if ("font" in patch && patch.font === undefined) {
+    if (item.kind !== "text") {
+      return item;
+    }
+    const { font: _font, ...rest } = item;
+    return rest;
+  }
   const at = patch.at ?? item.at;
   if (item.kind === "text") {
     const textPatch = patch.kind === undefined || patch.kind === "text" ? patch : {};

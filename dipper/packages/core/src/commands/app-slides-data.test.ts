@@ -7,13 +7,14 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppCheck } from "../apps/check-result.ts";
 import { DraftView } from "../apps/drafts/schema.ts";
-import type { runCommand } from "../registry.ts";
+import { runCommand } from "../registry.ts";
 import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
 
 const cube = salesCube();
 const LI = "li@acme.com";
 const ANA = "ana@acme.com"; // An editor outside finance, so orders.cogs is restricted for her.
+const MAYA = "maya@acme.com"; // An admin.
 const DECK = "sales";
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -191,6 +192,38 @@ it("refuses a component whose dataset isn't there", async () => {
   expect(JSON.stringify(refused)).toContain("nowhere");
 });
 
+it("copies a picture from the web into the deck, and warns of one only linked", async () => {
+  const url = "https://shop.example/photos/blanket.png?width=900";
+  const fetchFrom = async (bytes: Buffer) =>
+    runCommand(
+      "app.slides.images.fetch",
+      { app: DECK, url },
+      {
+        ...repo.as(LI),
+        web: {
+          read: async () => Promise.reject(new Error("Not a page.")),
+          picture: async () => Promise.resolve(bytes),
+        },
+      },
+    );
+  const png = Buffer.from(PNG.split(",")[1] ?? "", "base64");
+  const { id } = await ok(Type.Object({ id: Type.String() }), fetchFrom(png));
+  expect(await call(LI, "app.slides.images.get", { id })).toMatchObject({
+    ok: true,
+    result: { name: "blanket.png", dataUrl: PNG },
+  });
+  expect(await fetchFrom(Buffer.from("<html><svg></svg></html>"))).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+
+  const at = { x: 900, y: 240, w: 200, h: 100 };
+  const photo = { id: "photo", kind: "image", at, src: url, alt: "Blanket" };
+  await edit({ op: "slide.element.add", slide: "s1", element: photo });
+  const check = async () => JSON.stringify(await ok(ANY, call(LI, "app.check", { draft: true })));
+  expect(await check()).toContain("app.slides.images.fetch");
+});
+
 it("keeps a deck's pictures for the people who can open it, and copies them with it", async () => {
   const { id } = await ok(
     Type.Object({ id: Type.String() }),
@@ -216,4 +249,54 @@ it("keeps a deck's pictures for the people who can open it, and copies them with
     JSON.stringify(await repo.run(LI, "draft.get", { kind: "app", name: "copy" })),
   ).not.toContain("snapshot");
   expect(textOf(await powerPoint(LI))).toContain("ppt/media/");
+});
+
+it("starts a deck in the company's default theme, with its logo on every slide and its own fonts", async () => {
+  const keep = async (who: string, name: string, dataUrl: string) =>
+    repo.run(who, "app.slides.brand.files.add", { name, dataUrl });
+  const FILE = Type.Object({ id: Type.String() });
+  const logo = await ok(FILE, keep(LI, "logo.png", PNG));
+  const woff = `data:font/woff2;base64,${Buffer.from("wOF2 and the rest").toString("base64")}`;
+  const addFont = async (who: string, name: string, dataUrl: string) =>
+    repo.run(who, "app.slides.brand.fonts.add", { name, dataUrl });
+  const BRAND = Type.Object({ fonts: Type.Array(Type.Unknown()) });
+  const { fonts } = await ok(BRAND, addFont(MAYA, "AcmeSans-Bold.woff2", woff));
+  expect(fonts).toMatchObject([{ family: "Acme Sans", files: [{ weight: 700 }] }]);
+  const fontFile = /brand-[0-9a-f-]{36}/u.exec(JSON.stringify(fonts))?.[0];
+  expect(await addFont(LI, "Acme.woff2", woff)).toMatchObject({ error: { code: "forbidden" } });
+  expect(
+    await addFont(MAYA, "page.woff2", "data:font/woff2;base64,PGh0bWw+PC9odG1sPg=="),
+  ).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  expect(await repo.run(ANA, "app.slides.brand.files.get", { id: fontFile })).toMatchObject({
+    result: { dataUrl: woff },
+  });
+
+  const theme = {
+    titleFont: "Acme Sans",
+    series: ["#123456"],
+    footer: "Acme",
+    logo: { asset: logo.id, corner: "bottom_left", size: "large" },
+  };
+  const library = {
+    version: 1,
+    themes: [{ id: "acme", name: "Acme", theme }],
+    layouts: [],
+    defaultTheme: "acme",
+    fonts,
+  };
+  await ok(ANY, repo.run(MAYA, "app.slides.brand.save", { library }));
+  await ok(ANY, repo.run(LI, "app.create", { app: "branded", title: "Branded", kind: "slides" }));
+  const draft = await ok(ANY, repo.run(LI, "draft.get", { kind: "app", name: "branded" }));
+  expect(draft).toMatchObject({ app: { slides: { theme } } });
+  await ok(ANY, repo.run(LI, "draft.publish", { kind: "app", name: "branded", version: 1 }));
+  const { base64 } = await ok(
+    Type.Object({ base64: Type.String() }),
+    repo.run(LI, "export.app", { app: "branded", format: "pptx" }),
+  );
+  const file = textOf(base64);
+  expect(file).toContain('name="deck_logo"');
+  expect(file).toContain("Acme Sans");
 });

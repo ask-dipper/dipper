@@ -2,15 +2,15 @@
 // package's Document keeps comments and key order (concept/apps.md#app-file). The file prints as
 // publishing prints it, so a hand-written file's spacing and quotes may change.
 import { isDeepStrictEqual } from "node:util";
-import type { Workbook } from "@dipper/contracts";
+import type { App, Workbook } from "@dipper/contracts";
 import { isMap, isNode, isScalar, parseDocument, type Document, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
 import { keepFormat, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import { workbookDocument } from "./workbook/file.ts";
 
-/** A setting's value: text, a flag, or a map of text and lists of text, written on one line. */
+/** A setting's value: text, a flag, or who sees the app or archived it, written on one line. */
 type SettingValue =
-  string | boolean | Workbook | Readonly<Record<string, string | readonly string[]>>;
+  string | boolean | Workbook | NonNullable<App["access"]> | NonNullable<App["archived"]>;
 
 /** One top-level key's new value. Without a value, the key is removed. */
 export interface KeyChange {

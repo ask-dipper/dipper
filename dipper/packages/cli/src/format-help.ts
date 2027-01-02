@@ -26,6 +26,7 @@ function permissions({
   orAdmin,
   orSupport,
   orWarehouse,
+  orAppEdit,
 }: RemoteCommand): string {
   return [
     `Minimum role: ${role}.`,
@@ -36,6 +37,7 @@ function permissions({
     orWarehouse === true
       ? "People with the warehouse scope can also run it regardless of role."
       : undefined,
+    orAppEdit === true ? "Anyone can also run it on an app shared with them to edit." : undefined,
   ]
     .filter((line) => line !== undefined)
     .join(" ");

@@ -1,5 +1,13 @@
 // Image and SVG logo embedding for native PowerPoint (.pptx) export.
-import type { ImageElement, SlideImage } from "@dipper/contracts";
+import {
+  LOGO_MARGIN,
+  logoSize,
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+  type ImageElement,
+  type SlideImage,
+  type SlideLogo,
+} from "@dipper/contracts";
 import { imageSize, type Size } from "./image-size.ts";
 import { NS_OD, xfrmXml, xmlEscape, type PptxPalette } from "./scaffold.ts";
 import type { ZipEntry } from "./zip.ts";
@@ -91,6 +99,22 @@ function pictureXml(
     `<p:blipFill><a:blip r:embed="${rasterRid}">${extLst}</a:blip>${crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>`,
     `<p:spPr>${xfrmXml("a", at)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
   ].join("");
+}
+
+/** The logo as a picture in its corner, as wide as it is drawn on the page. */
+export function logoElement(
+  { asset, corner, size }: SlideLogo,
+  images: Readonly<Record<string, SlideImage>>,
+): ImageElement {
+  const { h, w: widest } = logoSize(size);
+  const decoded = decodeDataUrl(images[asset]?.dataUrl ?? "", "");
+  const shape = decoded === undefined ? undefined : imageSize(decoded.ext, decoded.bytes);
+  const w = shape === undefined ? widest : Math.min(widest, (h * shape.width) / shape.height);
+  const at = {
+    x: corner.endsWith("left") ? LOGO_MARGIN.x : SLIDE_WIDTH - LOGO_MARGIN.x - w,
+    y: corner.startsWith("top") ? LOGO_MARGIN.y : SLIDE_HEIGHT - LOGO_MARGIN.y - h,
+  };
+  return { id: "deck_logo", kind: "image", asset, alt: "Logo", at: { ...at, w, h } };
 }
 
 /** Embeds a raster or SVG image element into a PowerPoint slide. */

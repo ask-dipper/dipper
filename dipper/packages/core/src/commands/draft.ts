@@ -5,7 +5,6 @@
 // kind's module says how its drafts are kept, checked, previewed, and published (drafts/kind.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
@@ -96,9 +95,7 @@ const gateOf = (kind: KeptKind) => ({
 });
 
 const mayPublish = ({ person, surface }: Context, kind: KeptKind): boolean =>
-  kind.forEditors === true
-    ? hasRole(person, "editor")
-    : offersDeveloperTools(surface) && mayRun(person, gateOf(kind));
+  kind.forEditors === true || (offersDeveloperTools(surface) && mayRun(person, gateOf(kind)));
 
 /** Whether the person may see drafts of the kind, if only their own. */
 const maySee = (context: Context, kind: KeptKind): boolean =>
@@ -146,6 +143,7 @@ const draftGet = defineCommand({
   effects: "read",
   ...FOR_AUTHORS,
   role: "editor",
+  orAppEdit: true,
   mcp: "analyst",
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders" },
@@ -164,6 +162,7 @@ const draftList = defineCommand({
   effects: "read",
   ...FOR_AUTHORS,
   role: "editor",
+  orAppEdit: true,
   mcp: "analyst",
   orAdmin: true,
   run: async ({ kind }, context) => {
@@ -187,6 +186,7 @@ const draftDiscard = defineCommand({
   effects: "write",
   ...FOR_AUTHORS,
   role: "editor",
+  orAppEdit: true,
   mcp: "analyst",
   orAdmin: true,
   run: async ({ kind, name, version }, context) => ({
@@ -212,6 +212,7 @@ const draftUndo = defineCommand({
   draft: true,
   ...FOR_AUTHORS,
   role: "editor",
+  orAppEdit: true,
   mcp: "analyst",
   orAdmin: true,
   example: { kind: "cube.edit", name: "orders", version: 2 },
@@ -418,6 +419,7 @@ const draftPublish = defineCommand({
   starts: "run",
   ...FOR_AUTHORS,
   role: "editor",
+  orAppEdit: true,
   mcp: "analyst",
   orAdmin: true,
   example: { kind: "app", name: "weekly-sales", version: 3 },

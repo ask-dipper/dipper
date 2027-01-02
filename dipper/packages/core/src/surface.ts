@@ -54,6 +54,7 @@ function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Comm
       command.chatOnly !== true &&
       command.agentsOnly !== true &&
       command.name !== "web.read" &&
+      command.name !== "app.slides.images.fetch" &&
       (surface.within === undefined || offers(surface.within, command)))
   );
 }

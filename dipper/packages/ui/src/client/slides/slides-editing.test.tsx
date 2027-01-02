@@ -43,7 +43,8 @@ function openDeck(
         draft={{ view: undefined, show: () => undefined, actions: { ...DRAFT_ACTIONS, edit } }}
         editable
         api={fakeApi({
-          listSlideComments: async () => Promise.resolve([]),
+          listSlideComments: async () => Promise.reject(new Error("Not read.")),
+          hereOnSlide: async () => Promise.reject(new Error("Not read.")),
           getSlideBrand: async () => Promise.resolve(NO_BRAND),
           ...calls,
         })}
@@ -198,6 +199,29 @@ it("grows text from the size it shows", async () => {
   });
   // A title with no size of its own is 44.
   expect(saved()[0]).toMatchObject({ set: { fontSize: 46 } });
+});
+
+it("gives a text a font of its own, and the theme's again", async () => {
+  const own: SlideElement = {
+    id: "a",
+    kind: "text",
+    at: BOX,
+    content: "Words of a",
+    font: "Georgia",
+  };
+  const georgia: Slide = { id: "s1", elements: [own] };
+  const { saved } = openDeck([georgia]);
+  press(onCanvas("a"));
+  fireEvent.click(screen.getByRole("button", { name: "Font" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Verdana" }));
+  await waitFor(() => {
+    expect(saved().at(-1)).toMatchObject({ set: { font: "Verdana" } });
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Font" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Theme font" }));
+  await waitFor(() => {
+    expect(saved().at(-1)).toMatchObject({ set: { font: null } });
+  });
 });
 
 it("pins a comment when the box is let go outside the slide", () => {

@@ -219,7 +219,7 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 The agent can take a picture of an app, or one of its components, to see what it actually draws, such as a sparkline that is missing or a card that is empty. The person then needn't take and paste a screenshot themselves.
 
-- **`view.screenshot`** draws the published app, or its draft with `draft: true`, on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
+- **`view.screenshot`** draws the published app, or its draft with `draft: true`, on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app, one component, or one slide of a deck, at a laptop screen's width, in light mode.
 - A picture of the draft lets the agent look at a change before it is published. Only editors can take one.
 - An edit to a custom app or a custom component comes back with a picture of the draft, because only a picture says what code draws.
 - It doesn't show the person's own window: not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.

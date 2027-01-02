@@ -1,5 +1,5 @@
 // What the app settings menu's dialogs offer (concept/interface.md#app-and-hub-pages): the groups
-// an app can name, for Visibility, and the people who could own it, for Owner.
+// an app can name, for Visibility, and the people it could be shared with or handed to.
 import { NOTHING } from "../strict.ts";
 import { describeGroups, listPeople } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -9,7 +9,7 @@ import { defineCommand } from "../command.ts";
 export const accessGet = defineCommand({
   name: "access.get",
   description:
-    "Lists the groups in access.yaml an app can name, each with its description, for editors and admins. Admins also get every person's email, to pick an app's owner. Everyone is left out: a workspace app is for everyone.",
+    "Lists the groups in access.yaml an app can name, each with its description, and every person's email, to share an app with someone or pick its owner, for editors and admins. Everyone is left out: a workspace app is for everyone.",
   input: NOTHING,
   output: AccessResult,
   effects: "read",
@@ -21,9 +21,8 @@ export const accessGet = defineCommand({
   mcp: false,
   agent: false,
   run: async (_input, context) => {
-    const { person } = context;
     const text = await readAccessFile(context.repoDir);
     const groups = describeGroups(text);
-    return { result: person.admin ? { groups, people: listPeople(text) } : { groups } };
+    return { result: { groups, people: listPeople(text) } };
   },
 });

@@ -309,6 +309,8 @@ export const APPS_NOW = new Date("2026-11-06T14:30:00.000Z");
 
 const EDITABLE = {
   edit: true,
+  comment: true,
+  settings: true,
   setVisibility: true,
   setOwner: false,
   lock: false,
@@ -404,12 +406,28 @@ export const SAMPLE_ARCHIVED: AppSummary[] = [
     description: "Black Friday to Cyber Monday, hour by hour.",
     archived: { by: "priya@acme.com", at: "2026-01-06T15:00:00.000Z" },
     updatedAt: "2026-01-06T15:00:00.000Z",
-    can: { ...EDITABLE, edit: false, setVisibility: false, archive: false, restore: true },
+    can: {
+      ...EDITABLE,
+      edit: false,
+      comment: true,
+      settings: false,
+      setVisibility: false,
+      archive: false,
+      restore: true,
+    },
   }),
   appSummary("summer-sale", "Summer sale 2026", {
     archived: { by: "maya@acme.com", at: "2026-09-02T15:00:00.000Z" },
     updatedAt: "2026-09-02T15:00:00.000Z",
-    can: { ...EDITABLE, edit: false, setVisibility: false, archive: false, restore: true },
+    can: {
+      ...EDITABLE,
+      edit: false,
+      comment: true,
+      settings: false,
+      setVisibility: false,
+      archive: false,
+      restore: true,
+    },
   }),
 ];
 

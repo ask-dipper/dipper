@@ -64,6 +64,7 @@ export const appCustomInteract = defineCommand({
   ),
   effects: "read",
   role: "editor",
+  orAppEdit: true,
   mcp: "developer",
   run: async ({ app, draft = false, version: expected, steps, test }, context) => {
     if (steps !== undefined && test !== undefined) {
@@ -116,6 +117,7 @@ export const appCustomTest = defineCommand({
   effects: "write",
   draft: true,
   role: "editor",
+  orAppEdit: true,
   mcp: "developer",
   run: async ({ app, version }, context) => ({
     result: { app, ...(await runSavedChecks(context, scratchTarget, app, version)) },

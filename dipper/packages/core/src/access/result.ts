@@ -24,11 +24,7 @@ export type GroupInfo = Static<typeof GroupInfo>;
 
 export const AccessResult = Type.Object({
   groups: Type.Array(GroupInfo),
-  people: Type.Optional(
-    Type.Array(Type.String(), {
-      description: "Every person's email, in the file's order. Admins only.",
-    }),
-  ),
+  people: Type.Array(Type.String(), { description: "Every person's email, in the file's order." }),
 });
 export type AccessResult = Static<typeof AccessResult>;
 

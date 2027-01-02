@@ -133,6 +133,7 @@ const SHAPED_KEYS = [
   "admin",
   "orSupport",
   "orAdmin",
+  "orAppEdit",
   "starts",
 ] as const;
 

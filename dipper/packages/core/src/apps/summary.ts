@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
 import { keptSpans, type Spans } from "../repo/spans.ts";
 import { kindOf, folderOf, lookOf, type App, type AppSummary } from "@dipper/contracts";
-import { appCan } from "./permissions.ts";
+import { appCan, sharingOf } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
 
 type AppTimes = Pick<AppSummary, "createdAt" | "updatedAt" | "updatedBy">;
@@ -30,15 +30,17 @@ export async function fileTimes(repoDir: string, file: string, spans: Spans): Pr
 }
 
 function settingsOf(app: App) {
-  const { id, title, description, owner, archived, access } = app;
+  const { id, title, description, owner, archived } = app;
+  const { visibility, groups, people } = sharingOf(app);
   return {
     id,
     title,
     ...(description === undefined ? {} : { description }),
     ...lookOf(app),
     ...folderOf(app),
-    visibility: access?.visibility ?? "restricted",
-    groups: access?.groups ?? [],
+    visibility,
+    groups,
+    ...(people.length === 0 ? {} : { people }),
     ...(owner === undefined ? {} : { owner }),
     locked: app.locked ?? false,
     ...(archived === undefined ? {} : { archived }),

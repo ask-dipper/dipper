@@ -47,6 +47,8 @@ const kept = (
 
 const NO_CHANGES: AppCan = {
   edit: false,
+  comment: true,
+  settings: false,
   setVisibility: false,
   setOwner: false,
   lock: false,

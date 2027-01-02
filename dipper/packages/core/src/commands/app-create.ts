@@ -8,6 +8,7 @@ import { CustomStart } from "../apps/custom/input.ts";
 import { createAppDraft } from "../apps/drafts/draft.ts";
 import { AppTitle, CreatedApp } from "../apps/drafts/schema.ts";
 import { mustMakeAnalyses } from "../apps/permissions.ts";
+import { readBrandLibrary } from "../apps/slides-brand.ts";
 import { createWorkbook } from "../apps/workbook/create.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -23,9 +24,11 @@ interface NewApp {
 
 /** What a new app's file holds of its kind, beside its id, title and owner. */
 const PARTS = {
-  dashboard: () => ({}),
-  notebook: () => ({ analysis: true }),
-  slides: (title: string) => ({ slides: starterSlides(title) }),
+  dashboard: async () => Promise.resolve({}),
+  notebook: async () => Promise.resolve({ analysis: true }),
+  slides: async (title: string, context: Context) => ({
+    slides: starterSlides(title, await readBrandLibrary(context.repoDir)),
+  }),
 } as const;
 
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
@@ -37,7 +40,13 @@ export async function createApp(
   if (kind === "notebook") {
     mustMakeAnalyses(context.person);
   }
-  const file = { id, title, owner: context.person.email, ...PARTS[kind](title), layout: [] };
+  const file = {
+    id,
+    title,
+    owner: context.person.email,
+    ...(await PARTS[kind](title, context)),
+    layout: [],
+  };
   await createAppDraft(context, id, stringify(file, { lineWidth: 100 }));
 }
 
@@ -50,7 +59,7 @@ async function createCustom(context: Context, given: NewApp & Static<typeof Cust
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates an app of the kind you name, owned by the person: a dashboard unless you say. Only its owner and admins see it until it is shared with app.set. An id that an app or a draft already has is a conflict, never overwritten. Every kind but a spreadsheet starts as a draft, and isn't published until draft.publish, so app.get doesn't find it until then: read it with draft.get and kind app, the command its result names under next. The result also links to the draft, where people review it. A dashboard starts with no components. slides is a 16:9 deck with a starter title slide. A notebook is for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. A custom app is drawn by its own code: it starts with a pinned runtime and starter files, or the entry, capabilities, datasets and files you give. A spreadsheet is saved at once, with one blank tab named Sheet1.`,
+  description: `Creates an app of the kind you name, owned by the person: a dashboard unless you say. Only its owner and admins see it until it is shared with app.set. An id that an app or a draft already has is a conflict, never overwritten. Every kind but a spreadsheet starts as a draft, and isn't published until draft.publish, so app.get doesn't find it until then: read it with draft.get and kind app, the command its result names under next. The result also links to the draft, where people review it. A dashboard starts with no components. slides is a 16:9 deck with a starter title slide, in the company's default theme. A notebook is for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. A custom app is drawn by its own code: it starts with a pinned runtime and starter files, or the entry, capabilities, datasets and files you give. A spreadsheet is saved at once, with one blank tab named Sheet1.`,
   example: { app: "revenue-plan", title: "Revenue plan", kind: "spreadsheet" },
   input: Type.Object(
     { app: AppId, title: AppTitle, kind: Type.Optional(AppKind), ...CustomStart.properties },

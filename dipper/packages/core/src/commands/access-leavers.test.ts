@@ -270,6 +270,20 @@ it("clears app ownership and connection-change permissions on remove", async () 
   });
 });
 
+it("stops sharing apps by name with someone who is removed", async () => {
+  const t = await repo();
+  const file = await writeApp(t.dir, "maya-app", "maya@acme.com");
+  const people = `[{ email: ${SAM}, can: edit }, { email: li@acme.com, can: view }]`;
+  await writeFile(
+    file,
+    `id: maya-app\ntitle: Maya\nowner: maya@acme.com\naccess: { visibility: restricted, people: ${people} }\n`,
+  );
+  expect(await t.edit([REMOVE], {})).toMatchObject({ ok: true });
+  const left = await readFile(file, "utf8");
+  expect(left).not.toContain(SAM);
+  expect(left).toContain("li@acme.com");
+});
+
 it("clears app ownership and connection permissions before re-adding an address removed in Git", async () => {
   const t = await repo();
   const zoeApp = await writeApp(t.dir, "zoe-app", ZOE);

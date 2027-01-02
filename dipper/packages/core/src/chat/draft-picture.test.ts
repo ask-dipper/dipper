@@ -28,6 +28,8 @@ const edited = {
     edit: true,
     setVisibility: false,
     setOwner: false,
+    comment: false,
+    settings: false,
     lock: false,
     archive: false,
     restore: false,

@@ -2,7 +2,6 @@
 import Type, { type Static } from "typebox";
 import { ListedDraft } from "../../drafts/schemas.ts";
 import type { App, AppSummary, DraftInfo } from "@dipper/contracts";
-import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, storeOf } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
@@ -72,7 +71,7 @@ export async function onlyADraft(context: Context, id: string): Promise<CommandE
 /** Add a visible draft to each published app, then list any never-published apps the editor can see. */
 export async function listWithDrafts(context: Context, archived: boolean): Promise<AppSummary[]> {
   const summaries = await publishedSummaries(context, archived);
-  if (context.drafts === undefined || !hasRole(context.person, "editor")) {
+  if (context.drafts === undefined) {
     return summaries;
   }
   const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));

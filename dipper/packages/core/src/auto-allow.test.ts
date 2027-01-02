@@ -40,7 +40,8 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "skill.remove": "a personal skill keeps no copy",
   "app.slides.brand.save": "replaces the brand library, with no earlier version kept",
   "app.slides.comments.add": "posts where everyone who can open the deck reads it",
-  "app.slides.comments.reply": "as app.slides.comments.add",
+  "app.slides.comments.edit": "as app.slides.comments.add, with the earlier words not kept",
+  "app.slides.comments.delete": "deletes the comment for good",
   "app.slides.comments.resolve": "as app.slides.comments.add",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.

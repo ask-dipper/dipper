@@ -1,6 +1,14 @@
 // Complete Slides working view: filmstrip rail, 16:9 canvas with direct editing, speaker notes,
 // grid overview, visual QA badges, internal slide links, and full-screen presentation mode.
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ChevronDownIcon } from "lucide-react";
 import {
   checkSlideDeck,
@@ -9,6 +17,7 @@ import {
   inputsToSearch,
   type App,
   type CommentAnchor,
+  type DeckVisitor,
   type Slide,
   type SlideCheckIssue,
   type SlideCommentThread,
@@ -37,8 +46,9 @@ import { SlideCanvas } from "./slide-canvas.tsx";
 import { SlideFilmstrip, SlideThumb } from "./slide-filmstrip.tsx";
 import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
-import { useSlideFonts } from "./use-slide-fonts.ts";
 import { CommentsPanel } from "./comments-panel.tsx";
+import type { AddBrandFile, NewBrandFile } from "./brand-files.ts";
+import { BrandFontNames, NO_FONTS, useDeckFonts, type ReadBrandFile } from "./brand-fonts.ts";
 import type { BrandChange } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
@@ -53,6 +63,7 @@ import {
   mapSlide,
   moveSlideToIndex,
   patchElement,
+  type ElementPatch,
 } from "./deck-ops.ts";
 
 type ExportFormat = "pdf" | "png" | "pptx";
@@ -71,12 +82,23 @@ export interface SlidesPageProps extends Setting {
   readonly initialShowQa?: boolean | undefined;
   readonly comments: DeckComments;
   readonly initialCommentsOpen?: boolean | undefined;
+  /** The comment thread to open at, as from Inbox. */
+  readonly initialCommentId?: string | undefined;
+  /** Who else has the deck open. */
+  readonly visitors?: readonly DeckVisitor[] | undefined;
+  /** Hears where the person is as they move through the deck. */
+  readonly onWhere?: ((slide: string, element: string | null) => void) | undefined;
   readonly initialBrandLibrary?: WorkspaceSlideLibrary | undefined;
   readonly initialBrandOpen?: boolean | undefined;
   /** Saves hand edits. Without it they stay on the page. */
   readonly onSaveEdits?: SaveDeckEdits | undefined;
   /** Keeps a picture for the deck, or rejects with why it can't. */
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
+  /** Keeps a logo or font with the company's brand. */
+  readonly onAddBrandFile?: AddBrandFile | undefined;
+  /** Adds a font to the company's, and returns the library with it. */
+  readonly onAddBrandFont?: ((file: NewBrandFile) => Promise<WorkspaceSlideLibrary>) | undefined;
+  readonly readBrandFile?: ReadBrandFile | undefined;
   /** Makes the change to the newest library and returns it, or rejects with why it can't. */
   readonly onChangeBrandLibrary?:
     ((change: BrandChange) => Promise<WorkspaceSlideLibrary>) | undefined;
@@ -170,12 +192,13 @@ interface SlideStageProps {
   readonly qaIssues: readonly SlideCheckIssue[];
   readonly commentMode: boolean;
   readonly comments: readonly SlideCommentThread[];
+  readonly visitors: readonly DeckVisitor[];
   readonly activeCommentId: string | null;
   readonly onSelectComment: (id: string) => void;
   readonly onPinComment: (anchor: CommentAnchor) => void;
   readonly context: SlideRenderContext;
   readonly onSelect: (id: string | null) => void;
-  readonly onUpdateElement: (id: string, patch: Partial<SlideElement>) => void;
+  readonly onUpdateElement: (id: string, patch: ElementPatch) => void;
   readonly onDuplicateElement: () => void;
   readonly onRemoveElement: (id: string) => void;
   readonly onAddElement: (kind: "text" | "shape") => void;
@@ -220,6 +243,7 @@ function SlideStage(props: SlideStageProps): ReactNode {
           showQaBadges={props.showQaBadges}
           commentMode={props.commentMode}
           comments={props.comments}
+          visitors={props.visitors}
           activeCommentId={props.activeCommentId}
           onSelectComment={props.onSelectComment}
           onPinComment={props.onPinComment}
@@ -279,7 +303,8 @@ function DeckTitle({
 function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
-}: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary">) {
+  onAddBrandFont,
+}: Pick<SlidesPageProps, "initialBrandLibrary" | "onChangeBrandLibrary" | "onAddBrandFont">) {
   const [saved, setSaved] = useState<WorkspaceSlideLibrary>();
   const [waiting, setWaiting] = useState<readonly BrandChange[]>([]);
   const [brandProblem, setBrandProblem] = useState<string>();
@@ -305,11 +330,23 @@ function useBrandLibrary({
     },
     [onChangeBrandLibrary],
   );
+  const addBrandFont = useMemo(
+    () =>
+      onAddBrandFont === undefined
+        ? undefined
+        : async (file: NewBrandFile): Promise<void> => {
+            const added = last.current.then(async () => onAddBrandFont(file)).then(setSaved);
+            last.current = added.catch(() => undefined);
+            return added;
+          },
+    [onAddBrandFont],
+  );
   const read = saved ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY;
   return {
     brandLibrary: waiting.reduce((library, change) => change(library), read),
     brandProblem,
     changeBrandLibrary,
+    addBrandFont,
   };
 }
 
@@ -318,10 +355,14 @@ function useSlidePanelState(props: SlidesPageProps) {
   const [overview, setOverview] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [showQaBadges, setShowQaBadges] = useState(props.initialShowQa === true);
-  const [commentsOpen, setCommentsOpen] = useState(props.initialCommentsOpen === true);
+  const [commentsOpen, setCommentsOpen] = useState(
+    props.initialCommentsOpen === true || props.initialCommentId !== undefined,
+  );
   const [brandOpen, setBrandOpen] = useState(props.initialBrandOpen === true);
   const [commentMode, setCommentMode] = useState(false);
-  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(
+    props.initialCommentId ?? null,
+  );
   const [pendingAnchor, setPendingAnchor] = useState<CommentAnchor | null>(null);
   return {
     presenting,
@@ -351,7 +392,7 @@ function useElementMutations(
   setSelectedId: (id: string | null) => void,
 ) {
   const updateElement = useCallback(
-    (elementId: string, patch: Partial<SlideElement>) => {
+    (elementId: string, patch: ElementPatch) => {
       if (activeSlide !== undefined) {
         commit((d) =>
           mapSlide(d, activeSlide.id, (s) => ({
@@ -395,6 +436,13 @@ function useSlideEditor(props: SlidesPageProps) {
   const activeSlide = deck.slides[activeIndex] ?? deck.slides[0];
   const selectedElement = activeSlide?.elements.find((item) => item.id === selectedId);
   const { updateElement, removeElement } = useElementMutations(activeSlide, commit, setSelectedId);
+  const { onWhere } = props;
+  const slideShown = activeSlide?.id;
+  useEffect(() => {
+    if (slideShown !== undefined) {
+      onWhere?.(slideShown, selectedId);
+    }
+  }, [onWhere, slideShown, selectedId]);
   const selectSlide = useCallback((id: string) => {
     setActiveId(id);
     setSelectedId(null);
@@ -422,6 +470,7 @@ function useSlideEditor(props: SlidesPageProps) {
     selectedId,
     selectedElement,
     comments: props.comments.threads,
+    visitors: props.visitors ?? [],
     ...brand,
     ...panels,
     selectSlide,
@@ -487,6 +536,7 @@ function SlideStageHost({
       qaIssues={qaIssues}
       commentMode={state.commentMode}
       comments={state.comments}
+      visitors={state.visitors}
       activeCommentId={state.activeCommentId}
       onSelectComment={(id) => {
         state.setActiveCommentId(id);
@@ -575,14 +625,26 @@ function SlideMainPane({
 
 interface SlidesCommentsHostProps {
   readonly comments: DeckComments;
+  readonly linkedCommentId?: string | undefined;
   readonly editable: boolean;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
 
+/** Marks the open thread seen, and again as something new is said in it. */
+function useSeeThread({ unread, see }: DeckComments, open: string | null): void {
+  const fresh = open !== null && unread.includes(open) ? open : undefined;
+  useEffect(() => {
+    if (fresh !== undefined) {
+      see(fresh);
+    }
+  }, [fresh, see]);
+}
+
 function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
   const { comments, editable, state, onSendToDipper } = props;
+  useSeeThread(comments, state.commentsOpen ? state.activeCommentId : null);
   if (!state.commentsOpen) {
     return null;
   }
@@ -590,8 +652,8 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
     <CommentsPanel
       slides={state.deck.slides}
       activeSlideId={state.activeSlide?.id}
-      comments={comments.threads}
-      problem={comments.problem}
+      comments={comments}
+      linkedCommentId={props.linkedCommentId}
       activeCommentId={state.activeCommentId}
       pendingAnchor={state.pendingAnchor}
       asksDipper={editable && onSendToDipper !== undefined}
@@ -617,6 +679,11 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
       onSendToDipper={(threads) => {
         onSendToDipper?.(threads, state.deck);
       }}
+      onShowElement={(slideId, elementId) => {
+        state.selectSlide(slideId);
+        state.setOverview(false);
+        state.setSelectedId(elementId);
+      }}
       onClose={() => {
         state.setCommentsOpen(false);
         state.setCommentMode(false);
@@ -639,11 +706,13 @@ function addSlideWithLayout(state: ReturnType<typeof useSlideEditor>, layoutId: 
 
 interface SlidesWorkspaceProps {
   readonly comments: DeckComments;
+  readonly linkedCommentId?: string | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
   readonly qaIssues: readonly SlideCheckIssue[];
   readonly onAddImage?: ((file: File, slideId: string) => void) | undefined;
+  readonly onAddBrandFile?: AddBrandFile | undefined;
   readonly onSendToDipper?:
     ((threads: readonly SlideCommentThread[], deck: Slides) => void) | undefined;
 }
@@ -662,6 +731,7 @@ function SlideFilmstripHost({
     <SlideFilmstrip
       slides={deck.slides}
       activeId={activeSlide?.id}
+      visitors={state.visitors}
       editable={editable}
       context={context}
       onSelect={(id) => {
@@ -708,6 +778,9 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
           problem={state.brandProblem}
           activeTheme={state.deck.theme}
           activeSlide={state.activeSlide}
+          images={context.images}
+          onAddFile={props.onAddBrandFile}
+          onAddFont={state.addBrandFont}
           onApplyTheme={(theme) => {
             state.commit((d) => ({ ...d, theme }));
           }}
@@ -722,6 +795,7 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
       ) : (
         <SlidesCommentsHost
           comments={props.comments}
+          linkedCommentId={props.linkedCommentId}
           editable={editable}
           state={state}
           onSendToDipper={props.onSendToDipper}
@@ -766,6 +840,7 @@ function toggleBrandStudio(state: ReturnType<typeof useSlideEditor>): void {
 }
 
 interface SlidesToolbarHostProps {
+  readonly comments: DeckComments;
   readonly app: App;
   readonly inputs: Inputs;
   readonly editable: boolean;
@@ -776,12 +851,29 @@ interface SlidesToolbarHostProps {
   readonly qaIssues: readonly SlideCheckIssue[];
 }
 
+/** What the toolbar shows of other people: who is here, and what they said that is new. */
+function othersOn({ state, comments }: SlidesToolbarHostProps) {
+  return {
+    visitors: state.visitors,
+    openCommentCount: state.comments.filter((t) => t.status === "open").length,
+    newComments: comments.unread.length > 0,
+    onGoTo: ({ slide }: DeckVisitor) => {
+      state.selectSlide(slide);
+      state.setOverview(false);
+    },
+  };
+}
+
 function buildToolbarActions(props: SlidesToolbarHostProps, copyLink: (text: string) => void) {
   const { state } = props;
   return {
     onToggleCommentMode: () => {
       state.setBrandOpen(false);
-      toggleCommentOverlay(state);
+      if (props.comments.canComment) {
+        toggleCommentOverlay(state);
+      } else {
+        state.setCommentsOpen((open) => !open);
+      }
     },
     onToggleBrand: () => {
       toggleBrandStudio(state);
@@ -828,7 +920,7 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       showQaBadges={state.showQaBadges}
       linkCopy={link.state}
       commentMode={state.commentMode}
-      openCommentCount={state.comments.filter((t) => t.status === "open").length}
+      {...othersOn(props)}
       brandOpen={state.brandOpen}
       layouts={resolveWorkspaceLayouts(state.brandLibrary)}
       frozenLabel={props.frozenLabel}
@@ -975,58 +1067,73 @@ function PresentModeHost({
   );
 }
 
+/** Loads the fonts the deck uses, and names the company's for the font menus. */
+function useFontNames(
+  { brandLibrary, deck }: Pick<ReturnType<typeof useSlideEditor>, "brandLibrary" | "deck">,
+  { initialBrandLibrary, readBrandFile }: SlidesPageProps,
+): readonly string[] {
+  const fonts = brandLibrary.fonts ?? NO_FONTS;
+  useDeckFonts(initialBrandLibrary === undefined ? undefined : fonts, deck, readBrandFile);
+  return useMemo(() => fonts.map(({ family }) => family), [fonts]);
+}
+
 export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { app, inputs, theme } = props;
   const editable = props.editable === true;
   const state = useSlideEditor(props);
-  useSlideFonts(state.deck.theme);
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
   const exported = useDeckExport(props.onExport);
   const image = useAddImage(props.onAddImage, state);
+  const fontNames = useFontNames(state, props);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   return (
     <PageProvider value={page}>
-      <DrawnProvider>
-        <div
-          className="flex h-full min-h-[680px] flex-col bg-background text-foreground"
-          style={colors}
-        >
-          <SlidesHeader
-            title={props.title}
-            count={state.deck.slides.length}
-            heading={props.heading}
-            problem={exported.problem ?? image.problem}
-          />
-          <DeckInputs props={props} page={page} />
-          <SlidesToolbarHost
-            app={app}
-            inputs={inputs}
-            editable={editable}
-            frozenLabel={context.frozenLabel}
-            exportStatus={exported.status}
-            onExport={
-              props.onExport === undefined
-                ? undefined
-                : (format) => {
-                    void exported.run(format, state.activeSlide?.id ?? "s1");
-                  }
-            }
-            state={state}
-            qaIssues={qaIssues}
-          />
-          <SlidesWorkspace
-            comments={props.comments}
-            state={state}
-            editable={editable}
-            context={context}
-            qaIssues={qaIssues}
-            onAddImage={image.add}
-            onSendToDipper={props.onSendToDipper}
-          />
-          <PresentModeHost state={state} context={context} />
-        </div>
-      </DrawnProvider>
+      <BrandFontNames value={fontNames}>
+        <DrawnProvider>
+          <div
+            className="flex h-full min-h-[680px] flex-col bg-background text-foreground"
+            style={colors}
+          >
+            <SlidesHeader
+              title={props.title}
+              count={state.deck.slides.length}
+              heading={props.heading}
+              problem={exported.problem ?? image.problem}
+            />
+            <DeckInputs props={props} page={page} />
+            <SlidesToolbarHost
+              comments={props.comments}
+              app={app}
+              inputs={inputs}
+              editable={editable}
+              frozenLabel={context.frozenLabel}
+              exportStatus={exported.status}
+              onExport={
+                props.onExport === undefined
+                  ? undefined
+                  : (format) => {
+                      void exported.run(format, state.activeSlide?.id ?? "s1");
+                    }
+              }
+              state={state}
+              qaIssues={qaIssues}
+            />
+            <SlidesWorkspace
+              comments={props.comments}
+              linkedCommentId={props.initialCommentId}
+              state={state}
+              editable={editable}
+              context={context}
+              qaIssues={qaIssues}
+              onAddImage={image.add}
+              onAddBrandFile={props.onAddBrandFile}
+              onSendToDipper={props.onSendToDipper}
+            />
+            <PresentModeHost state={state} context={context} />
+          </div>
+        </DrawnProvider>
+      </BrandFontNames>
     </PageProvider>
   );
 }

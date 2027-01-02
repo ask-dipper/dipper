@@ -362,6 +362,25 @@ const Settings = {
   archived: Type.Optional(Archived),
 };
 
+/** One person an app is shared with by name, and what they may do there (concept/access.md#sharing-with-one-person). */
+export const SharedPerson = Type.Object(
+  {
+    email: Type.String({ minLength: 3, maxLength: 254 }),
+    can: Type.Enum(["view", "comment", "edit"], {
+      description:
+        "What they may do: view it; comment too, where the app takes comments; or edit and publish it too, whatever their role.",
+    }),
+  },
+  strict,
+);
+export type SharedPerson = Static<typeof SharedPerson>;
+
+export const SharedPeople = Type.Array(SharedPerson, {
+  maxItems: 200,
+  description:
+    "People the app is shared with by name, beside its groups, its owner, and admins. Their own groups and scopes still decide what data they see.",
+});
+
 export const App = Type.Object(
   {
     id: AppId,
@@ -377,6 +396,7 @@ export const App = Type.Object(
               description: "The groups that see a restricted app.",
             }),
           ),
+          people: Type.Optional(SharedPeople),
         },
         {
           ...strict,
@@ -439,7 +459,9 @@ export type FoundApp = Static<typeof FoundApp>;
  */
 export const AppCan = Type.Object(
   {
-    edit: Type.Boolean({ description: "Rename it, and edit and publish its draft." }),
+    edit: Type.Boolean({ description: "Edit and publish its draft." }),
+    comment: Type.Boolean({ description: "Comment on it, where the app takes comments." }),
+    settings: Type.Boolean({ description: "Rename it, describe it, and move it to a folder." }),
     setVisibility: Type.Boolean(),
     setOwner: Type.Boolean({ description: "Admins only." }),
     lock: Type.Boolean({ description: "Lock or unlock it: its owner and admins only." }),
@@ -476,6 +498,7 @@ export const AppSummary = Type.Object(
     folder: Type.Optional(Folder),
     visibility: Visibility,
     groups: Type.Array(Type.String(), { description: "The groups that see a restricted app." }),
+    people: Type.Optional(SharedPeople),
     owner: Type.Optional(Owner),
     locked: Type.Boolean({ description: "Whether only the owner and admins edit and publish." }),
     archived: Type.Optional(Archived),

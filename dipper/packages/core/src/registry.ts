@@ -82,16 +82,27 @@ import {
 import { appCopy, appEdit } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import {
+  appSlidesBrandFilesAdd,
+  appSlidesBrandFilesGet,
+  appSlidesBrandFontsAdd,
   appSlidesBrandGet,
   appSlidesLayouts,
   appSlidesBrandSave,
+  appSlidesImagesAdd,
+  appSlidesImagesFetch,
+  appSlidesImagesGet,
+} from "./commands/app-slides.ts";
+import {
   appSlidesCommentsAdd,
+  appSlidesCommentsDelete,
+  appSlidesCommentsEdit,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
-  appSlidesImagesAdd,
-  appSlidesImagesGet,
-} from "./commands/app-slides.ts";
+  appSlidesCommentsSeen,
+  appSlidesHere,
+  appSlidesPeople,
+} from "./commands/app-slides-comments.ts";
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
@@ -328,14 +339,23 @@ export const commands: readonly Command[] = [
   appCreate,
   appEdit,
   appCheck,
+  appSlidesBrandFilesAdd,
+  appSlidesBrandFilesGet,
+  appSlidesBrandFontsAdd,
   appSlidesBrandGet,
   appSlidesLayouts,
   appSlidesBrandSave,
   appSlidesCommentsAdd,
+  appSlidesCommentsDelete,
+  appSlidesCommentsEdit,
   appSlidesCommentsList,
   appSlidesCommentsReply,
   appSlidesCommentsResolve,
+  appSlidesCommentsSeen,
+  appSlidesHere,
+  appSlidesPeople,
   appSlidesImagesAdd,
+  appSlidesImagesFetch,
   appSlidesImagesGet,
   hubList,
   hubGet,

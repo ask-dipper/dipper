@@ -1,12 +1,13 @@
 // A deck's page over its shared draft: reads its numbers as a dashboard's are read, with its inputs
 // in the URL, saves hand edits to the draft, and keeps its pictures, comments and brand on the server.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type {
-  App,
-  ExportedFile,
-  SlideCommentThread,
-  Slides,
-  WorkspaceSlideLibrary,
+import {
+  EMPTY_SLIDE_LIBRARY,
+  type App,
+  type ExportedFile,
+  type SlideCommentThread,
+  type Slides,
+  type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
 import type { Api, AppApi } from "../api.ts";
 import { base64Of } from "../chat/shrink-image.ts";
@@ -15,13 +16,24 @@ import { cubeDraftsKey, draftReads } from "../drafts/draft-reads.ts";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
 import { usePageChat } from "../page-chat.ts";
 import type { Setting } from "../states/opening.tsx";
-import { useDeckComments, type CommentsApi } from "./deck-comments.ts";
+import { useDeckComments, type CommentsApi, type Where } from "./deck-comments.ts";
 import { useSlideImages } from "./slide-images.ts";
 import { SlidesPage } from "./slides-page.tsx";
 
 type LiveSlidesApi = AppApi &
   CommentsApi &
-  Partial<Pick<Api, "getSlideBrand" | "saveSlideBrand" | "getSlideImage" | "addSlideImage">>;
+  Partial<
+    Pick<
+      Api,
+      | "getSlideBrand"
+      | "saveSlideBrand"
+      | "getSlideImage"
+      | "addSlideImage"
+      | "addSlideBrandFile"
+      | "addSlideBrandFont"
+      | "getSlideBrandFile"
+    >
+  >;
 
 interface LiveSlidesPageProps extends Setting {
   readonly title: string;
@@ -64,9 +76,9 @@ function formatCommentPrompt(
         ? `element "${thread.anchor.elementId}"`
         : `region (${String(thread.anchor.box.x)},${String(thread.anchor.box.y)} ${String(thread.anchor.box.w)}x${String(thread.anchor.box.h)}, elements: ${thread.anchor.elementIds.join(", ") || "none"})`;
     const body = thread.messages.map((m) => `${m.author}: ${m.text}`).join(" | ");
-    return `${String(idx + 1)}. ${slideLabel}, ${target}: ${body}`;
+    return `${String(idx + 1)}. Thread ${thread.id}, ${slideLabel}, ${target}: ${body}`;
   });
-  return `Update slide deck "${appId}" in a draft to address these pinned comments, then run app.check:\n\n${lines.join("\n")}`;
+  return `Update slide deck "${appId}" in a draft to address these pinned comments, then run app.check. Then answer each thread with app.slides.comments.reply, saying in a sentence what you changed or why you didn't, with changedElementIds. Leave resolving them to me.\n\n${lines.join("\n")}`;
 }
 
 function useSendToDipper(appId: string) {
@@ -100,7 +112,11 @@ function useBrandLibrary(api: LiveSlidesApi): WorkspaceSlideLibrary | undefined 
           setBrandLibrary(lib);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+          setBrandLibrary(EMPTY_SLIDE_LIBRARY);
+        }
+      });
     return () => {
       active = false;
     };
@@ -132,10 +148,15 @@ function editorActions(
   api: LiveSlidesApi,
   app: string,
   draft: DraftOnPage,
-): Pick<Parameters<typeof SlidesPage>[0], "onSaveEdits" | "onAddImage" | "onChangeBrandLibrary"> {
+): Pick<
+  Parameters<typeof SlidesPage>[0],
+  "onSaveEdits" | "onAddImage" | "onAddBrandFile" | "onAddBrandFont" | "onChangeBrandLibrary"
+> {
   const { addSlideImage, getSlideBrand, saveSlideBrand } = api;
   return {
     onSaveEdits: draft.actions.edit,
+    onAddBrandFile: api.addSlideBrandFile,
+    onAddBrandFont: api.addSlideBrandFont,
     ...(addSlideImage === undefined
       ? {}
       : {
@@ -154,6 +175,18 @@ function editorActions(
   };
 }
 
+/** The slide and the comment thread the page's address names, as it was opened. */
+function useOpenedAt({ slides }: Slides) {
+  const [opened] = useState(() => {
+    const search = new URLSearchParams(window.location.search);
+    return {
+      initialSlideId: search.get("slide") ?? slides[0]?.id ?? "s1",
+      initialCommentId: search.get("comment") ?? undefined,
+    };
+  });
+  return opened;
+}
+
 export function LiveSlidesPage({
   title,
   heading,
@@ -166,10 +199,14 @@ export function LiveSlidesPage({
   const { inputs, change } = useInputs(app, setting.weekStart);
   const reads = useDeckReads(api, app, draft.view);
   const { images } = useSlideImages(app.id, app.slides, api.getSlideImage);
-  const comments = useDeckComments(app.id, api);
+  const opened = useOpenedAt(app.slides);
+  const [where, setWhere] = useState<Where>({ slide: opened.initialSlideId });
+  const { comments, visitors } = useDeckComments(app.id, api, where);
+  const onWhere = useCallback((slide: string, element: string | null) => {
+    setWhere({ slide, ...(element === null ? {} : { element }) });
+  }, []);
   const brandLibrary = useBrandLibrary(api);
   const sendToDipper = useSendToDipper(app.id);
-  const initialSlideId = new URLSearchParams(window.location.search).get("slide") ?? undefined;
   const { exportApp } = api;
   // A file is made of the published app, so a deck with a draft has none to download.
   const canExport = exportApp !== undefined && draft.view === undefined;
@@ -185,8 +222,11 @@ export function LiveSlidesPage({
       inputs={inputs}
       onChangeInput={change}
       images={images}
+      readBrandFile={api.getSlideBrandFile}
       editable={editable}
-      initialSlideId={initialSlideId}
+      {...opened}
+      visitors={visitors}
+      onWhere={onWhere}
       initialBrandLibrary={brandLibrary}
       comments={comments}
       onSendToDipper={sendToDipper}

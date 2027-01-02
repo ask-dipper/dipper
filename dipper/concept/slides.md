@@ -6,15 +6,14 @@ A team can ask Dipper for a presentation built on its governed data, refine indi
 
 Dipper is built for recurring, data-backed decks — weekly reviews, monthly business reviews, board updates, campaign recaps, and strategy memos — where the same deck can refresh for the next period and every figure traces back to a [metric](metrics.md). It is not trying to replace a general design tool for one-off keynotes.
 
-Built: making a deck in chat, or from New app, which opens the chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot, checking the layout, and exporting to PowerPoint, PDF and PNG.
+Built: making a deck in chat, or from New app, which opens the chat, editing it by hand, layouts and company themes, presenting full screen, live numbers, freezing them, comments on a spot with mentions and Dipper's answers, seeing who else has the deck open, checking the layout, and exporting to PowerPoint, PDF and PNG.
 
 Not built:
 
 - **Deck templates** on the New app page.
 - **Metric hover cards** on numbers inside a sentence.
-- **Workspace logos.** A picture is added to one deck at a time.
+- **Embedding company fonts in PowerPoint files.** The file names the font, which shows where it is installed.
 - **`custom` elements,** and pictures of the slides for the agent to look at. The check works from sizes and positions alone.
-- **Dipper answering inside a comment's thread,** and mentioning coworkers there. Sending comments to Dipper asks in the chat.
 - **Presenter view, and exporting to Google Slides.**
 - **In the working view:** sending an element backward, the `G` key for the grid overview, and reordering slides inside the grid. The thumbnail rail reorders them.
 
@@ -78,6 +77,7 @@ Every item on a slide is a typed element. Typing elements — rather than genera
 
 - **Inline metric tokens (Stage 2).** Text elements can reference a dataset cell (for example, `{{headline.net_revenue}}`) so narrative sentences stay in sync with charts when the period refreshes, and show a metric hover card in view mode. Stage 1 keeps text plain and updates copy through the agent or hand edits.
 - **Brand assets and images.** Images uploaded to a deck or saved as workspace brand assets (such as logos) live in the client repo (within Dipper's file-size limits) or workspace asset storage, referenced by ID so the agent can place them reliably across slides.
+- **Pictures from the web.** Dipper copies a PNG, JPEG or SVG of up to 3 MB from its address into the deck, after [asking about a new site](agent-runtime.md#untrusted-content). An image can also link to an address, but the headless browser [loads nothing from outside hosts](apps.md#images-and-links), so a linked picture is blank in screenshots and downloaded files, and the check warns about it.
 - **Governed by default.** Charts, numbers, and tables reuse Dipper's existing chart renderer, series color mapping (`colors.yaml`), good/bad colors, and metric hover cards.
 
 ## Layouts, presets, and brand styling
@@ -86,7 +86,9 @@ Layouts and presentation skills are separate. **Layouts** define how a single sl
 
 - **Built-in layouts:** Title, Section divider, Executive summary, Big number (1–3 KPIs), Chart + takeaway, Two-column comparison, Metric grid, Table + commentary, Quote / callout, and Blank canvas.
 - **Presets are starting points, not cages.** Choosing a layout places named slots on the canvas with balanced margins, type scale, and spacing. Both the agent and an editor can move, resize, add, or remove any element afterward without breaking the slide.
-- **Workspace brand themes.** A company can define one or more brand themes in the client repo extending the workspace [theme](themes.md) (palette, series colors, good/bad colors) with presentation tokens: slide background, surface card color, accent color, title/body/number fonts, logo placement, and optional footer with slide numbers. Contrast rules from [themes](themes.md) apply to text and charts on slide backgrounds so decks look like the company's existing slides.
+- **Workspace brand themes.** A company can define one or more brand themes in `slides-brand.yaml` in the client repo, over the workspace [theme](themes.md): slide background, card, text, quiet text, accent, good and bad colors, up to 8 chart colors, title and body fonts, a logo in one corner, and a footer with slide numbers. Charts, tables and KPIs on a slide take them too, on the page and in PowerPoint. Text needs 4.5:1 contrast on the background, and quiet text and chart colors 3:1, or the theme can't be saved. Applying a theme replaces the deck's look, and keeps the deck's own footer when the theme has none.
+- **Default theme.** An admin picks the theme each new deck starts with, whether a person or Dipper makes it. A new deck's first slide uses the company's title layout when there is one. Decks made before keep their look.
+- **Logos and fonts.** A logo (PNG, JPEG or SVG) or font (WOFF2, WOFF, TTF or OTF) of up to 3 MB is kept in Dipper's database under an id that themes, layouts and decks name, since the client repo holds text alone. Anyone signed in can read one. Font files group into families by their names, such as `AcmeSans-Bold.woff2`. Any editor can add a logo to a deck. Only admins add to the company's fonts, themes and layouts. A slide can also name any Google font, which Dipper's server fetches; a company font of the same name comes first. Replacing a logo adds a new file, so a deck already made keeps the one it has until its theme is applied again. Saving a slide as a layout copies its pictures to the brand, so they show in every deck.
 - **Editable company layouts and custom presets.** A workspace can **override and customize any built-in layout preset** (for example, adjusting Title, Executive summary, or Chart + takeaway to match its master slides) and **add its own custom layout presets** in the client repo. Customized and workspace layouts appear in the **Add slide** picker and are used automatically by the agent.
 
 ## Skills and templates
@@ -150,12 +152,17 @@ People review decks spatially — pointing at a specific chart, headline, or awk
   - Drag a rectangle anywhere on the slide to attach a comment to a canvas region `(x, y, w, h)` along with the elements intersecting that box.
 - **Direct comments to Dipper:**
   - Any editor can ask Dipper inside a comment thread (for example, "Tighten this headline to one line", "Break this chart out by channel", or "Balance the spacing in this box").
-  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed while highlighting the modified elements.
+  - Dipper receives the slide definition, the pinned element IDs or region box, and a screenshot of the slide, applies edits to the shared draft, and replies in the thread summarizing what changed, with a link to each element it changed. Resolving the thread is left to the person. The work itself shows in the chat.
   - **Batch address:** an editor can leave comments across multiple slides and ask Dipper to address all open comments in one pass, then review every change together in Review before publishing.
 - **Team threads:**
-  - Viewers and editors who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads.
+  - Anyone who can open the deck can leave comments, reply, mention coworkers, and resolve or reopen threads, unless it is [shared with them by name](access.md#sharing-with-one-person) to view alone.
+  - **Mentions:** typing `@` lists everyone who can open the deck. The comment goes to each person named as an [Inbox](inbox.md) item that opens it on its slide. Naming someone who can't open the deck is refused, so a mention never hints at a deck to someone outside it. The Inbox item keeps its copy of the words if the comment is changed or deleted later.
+  - **Changing and deleting:** only whoever wrote a comment changes its words, and it then shows as edited. They can delete it too, as can the deck's owner and admins. Deleting the comment a thread opened with deletes the thread, so once someone else has replied only the owner and admins can. A deleted comment doesn't come back.
+  - **New marks:** a thread with something from someone else that the person hasn't opened is marked **New**, for that person alone. What Dipper answers for them counts.
+  - **Live:** an open deck reads its comments again every five seconds.
   - Only editors can trigger Dipper edits from a comment; a viewer's comment stays a team review note for an editor to act on.
   - Mentioning a slide or element in the main chat panel uses Dipper's existing pointing behavior — scrolling to the slide and highlighting the element — and selecting an element or region on the canvas can attach it straight to chat.
+- **Who is here:** everyone with the deck open shows by their initials on the toolbar and on the slide they are on, with a frame around what they have selected. Choosing someone on the toolbar goes to their slide. Someone who closes the deck, or whose tab is hidden, is gone within about 15 seconds. It is kept in the server's memory alone, so nothing records who looked at what.
 - **Storage and privacy:** comments are stored in Dipper's workspace database (not committed to the slide YAML), follow the deck's visibility and group access, and never reveal restricted data to viewers without access. Before a deck is published, only the editors who can open its draft see or change them. Discarding a deck that was never published, or removing a deck, deletes its comments, so a later deck with the same ID never shows them.
 
 ## Export
@@ -176,18 +183,21 @@ Everything a person does on the page goes through typed commands, reachable from
 
 - `app.edit` — typed ops on slides and elements (add, move, resize, restyle, reorder, set notes, apply layout, freeze/unfreeze) in the shared draft.
 - `app.check` — on a deck, adds `slides`: the layout, overflow, overlap, and contrast problems it finds, each with its slide and element.
-- `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes and layouts.
+- `app.slides.brand.get`, `app.slides.brand.save` — the workspace's deck themes, layouts, fonts and default theme.
+- `app.slides.brand.files.add`, `app.slides.brand.fonts.add`, `app.slides.brand.files.get` — the brand's logos and fonts.
 - `export.app` — extended with `format: pptx` and `format: google_slides` alongside `pdf` (one page per slide for decks) and `png` (single slide).
-- `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve` — spatial comments attached to a slide, element, or region.
+- `app.slides.comments.list`, `app.slides.comments.add`, `app.slides.comments.reply`, `app.slides.comments.resolve`, `app.slides.comments.edit`, `app.slides.comments.delete`, `app.slides.comments.seen` — spatial comments attached to a slide, element, or region.
+- `app.slides.people` — whom a comment can name. `app.slides.here` — says which slide the caller is on, and reads who else has the deck open.
 
 Role rules match the rest of Dipper:
 
 | Action | Viewer | Editor | Developer / Admin |
 |---|---|---|---|
 | View, present, export (within access) | Yes | Yes | Yes |
-| Leave and reply to team comments | Yes | Yes | Yes |
+| Leave, change, delete and reply to their own comments | Yes | Yes | Yes |
+| Delete anyone's comment | No | The deck's owner | Admin |
 | Draft, edit by hand, ask Dipper via comments, freeze, publish | No | Yes (unless locked) | Yes (admin overrides lock) |
-| Manage workspace deck themes, brand assets, and Google write connector | No | No | Admin |
+| Manage workspace deck themes, layouts and fonts, and Google write connector | No | No | Admin |
 
 ## Rollout order
 

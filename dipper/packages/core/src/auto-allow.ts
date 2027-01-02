@@ -115,6 +115,8 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Apps, hubs, pins, and Home.
   "app.set": JUDGE,
   "app.folder.rename": JUDGE,
+  // Its writer can delete it. One that names someone also lands in their Inbox, which can't be undone.
+  "app.slides.comments.reply": (fields) => !String(fields.get("text")).includes("@"),
   // Its result holds the ops that undo it.
   "app.workbook.edit": JUDGE,
   // `confirm` accepts what a refresh would change elsewhere, which only the person can.
@@ -174,7 +176,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 const WHO_SEES = new Set(["access.edit", "connection.share", "skill.publish", "skill.share"]);
 
 /** The app.set fields that change who sees or owns an app, or lock it. */
-const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
+const APP_ACCESS_FIELDS = ["visibility", "groups", "people", "owner", "locked"];
 
 /**
  * The kinds of draft whose publish can change who sees something: each names groups, or can take a

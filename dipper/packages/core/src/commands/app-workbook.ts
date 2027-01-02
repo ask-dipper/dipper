@@ -89,6 +89,7 @@ export const appWorkbookPreview = defineCommand({
   effects: "read",
   mcp: "analyst",
   role: "editor",
+  orAppEdit: true,
   example: {
     app: "revenue-plan",
     revision: 1,
@@ -147,6 +148,7 @@ export const appWorkbookEdit = defineCommand({
   effects: "write",
   mcp: "analyst",
   role: "editor",
+  orAppEdit: true,
   example: {
     app: "revenue-plan",
     revision: 1,
@@ -181,6 +183,7 @@ export const appWorkbookRefresh = defineCommand({
   effects: "write",
   mcp: "analyst",
   role: "editor",
+  orAppEdit: true,
   example: { app: "revenue-plan", sheetId: "actuals", revision: 3 },
   run: async (input, context) => ({ result: await refresh(context, input) }),
 });

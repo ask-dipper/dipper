@@ -2,7 +2,8 @@
 // duplicates and deletes them.
 import { CopyIcon, EyeIcon, EyeOffIcon, Trash2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { Slide } from "@dipper/core/browser";
+import type { DeckVisitor, Slide } from "@dipper/core/browser";
+import { VisitorStack } from "./presence.tsx";
 import { SlideCanvas } from "./slide-canvas.tsx";
 import type { SlideRenderContext } from "./slide-elements.tsx";
 
@@ -78,6 +79,8 @@ interface FilmstripItemProps {
   readonly isDropTarget: boolean;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
+  /** Who else is on the slide. */
+  readonly visitors: readonly DeckVisitor[];
   readonly onSelect: () => void;
   readonly onDragStart: () => void;
   readonly onDragOver: () => void;
@@ -107,6 +110,11 @@ function FilmstripThumb(props: FilmstripItemProps): ReactNode {
         onClick={props.onSelect}
         className="absolute inset-0 rounded-md"
       />
+      {props.visitors.length === 0 ? null : (
+        <div className="pointer-events-none absolute top-1 left-1">
+          <VisitorStack visitors={props.visitors} size={18} />
+        </div>
+      )}
       {editable ? (
         <div className="absolute right-1 bottom-1 rounded-md bg-card/90 px-0.5 opacity-0 shadow-card transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
           <FilmstripActions
@@ -156,6 +164,7 @@ interface SlideFilmstripProps {
   readonly activeId: string | undefined;
   readonly editable: boolean;
   readonly context: SlideRenderContext;
+  readonly visitors: readonly DeckVisitor[];
   readonly onSelect: (id: string) => void;
   readonly onReorder: (from: number, to: number) => void;
   readonly onToggleHidden: (id: string) => void;
@@ -206,6 +215,7 @@ export function SlideFilmstrip(props: SlideFilmstripProps): ReactNode {
           isDropTarget={drag.isDropTarget(index)}
           editable={props.editable}
           context={props.context}
+          visitors={props.visitors.filter((each) => each.slide === slide.id)}
           onSelect={() => {
             props.onSelect(slide.id);
           }}

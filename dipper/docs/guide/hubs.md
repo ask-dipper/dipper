@@ -62,7 +62,7 @@ straight from the apps inside it:
 ## Common questions
 
 - **A colleague can’t see one of the tabs.** They don’t have access to that
-  specific app. Open the app on its own and check its **Visibility…** settings.
+  specific app. Open the app on its own and check its **Share…** settings.
 - **A filter says it doesn’t apply to this tab.** That tab’s app doesn’t have a
   matching filter connected to the hub’s shared filter. Ask Dipper to map the
   filter to that tab, or leave it as is if that tab doesn’t need it.

@@ -116,7 +116,7 @@ describe("app.custom.test", () => {
   it("refuses viewers, broken drafts and apps with no saved checks", async () => {
     expect(await repo.run("sam@acme.com", "app.custom.test", { app })).toMatchObject({
       ok: false,
-      error: { code: "forbidden" },
+      error: { code: "not_found" },
     });
     await repo.run(owner, "app.custom.edit", { app, files: { [replay]: "{" } });
     expect(await repo.run(owner, "app.custom.test", { app })).toMatchObject(

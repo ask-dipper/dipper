@@ -3,8 +3,11 @@
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { hasRole, makesAnalyses, readsWarehouse, type Person } from "../access/access.ts";
+import { personKey } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
-import { HIDDEN_CODE, type App, type AppCan } from "@dipper/contracts";
+import { HIDDEN_CODE, type App, type AppCan, type SharedPerson } from "@dipper/contracts";
+
+type Access = NonNullable<App["access"]>;
 
 /** The settings of an app that decide who sees and changes it. */
 export type Shared = Pick<App, "owner" | "locked" | "archived" | "access" | "analysis">;
@@ -13,22 +16,35 @@ export function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
 }
 
+/** Who an app is shared with. Without `access`, it is restricted and names nobody. */
+export function sharingOf({ access }: Pick<App, "access">): Required<Access> {
+  return { visibility: "restricted", groups: [], people: [], ...access };
+}
+
 /** Even an unpublished draft is a shared change for an admin acting on the owner's behalf. */
 export function ownsPrivateDraft(app: Shared, person: Person): boolean {
-  return (
-    isOwner(app, person) &&
-    app.access?.visibility !== "workspace" &&
-    (app.access?.groups?.length ?? 0) === 0
-  );
+  const { visibility, groups, people } = sharingOf(app);
+  return isOwner(app, person) && visibility !== "workspace" && groups.length + people.length === 0;
 }
 
 /**
  * Everyone who can sign in sees a workspace app. A restricted app, the default, is for its groups,
- * its owner, and admins (concept/access.md). A scope the person holds never opens one, even where
+ * its owner, admins, and the people it names (concept/access.md). A scope the person holds never opens one, even where
  * an old file names it.
  */
 export function canSee(app: Shared, person: Person): boolean {
-  const { visibility = "restricted", groups = [] } = app.access ?? {};
+  return seesByGroup(app, person) || sharedAs(app, person) !== undefined;
+}
+
+/** What the app gives the person by name, or undefined when it doesn't name them. */
+function sharedAs(app: Shared, person: Person): SharedPerson["can"] | undefined {
+  const key = personKey(person.email);
+  return sharingOf(app).people.find(({ email }) => personKey(email) === key)?.can;
+}
+
+/** Whether the person sees it without being named: as one of its groups, its owner, or an admin. */
+function seesByGroup(app: Shared, person: Person): boolean {
+  const { visibility, groups } = sharingOf(app);
   return (
     visibility === "workspace" ||
     person.admin ||
@@ -38,17 +54,49 @@ export function canSee(app: Shared, person: Person): boolean {
 }
 
 /**
- * Any editor who can see an app can edit it: rename it, set its visibility, archive and restore
- * it. Once it is locked, only its owner and admins can. Only developers, and editors with
+ * Whether the person comments on the app: anyone who sees it, unless it is shared with them by
+ * name to view alone.
+ */
+export function canComment(app: Shared, person: Person): boolean {
+  const can = sharedAs(app, person);
+  return seesByGroup(app, person) || can === "comment" || can === "edit";
+}
+
+/** Throws unless the person may comment on the app. */
+export function mustComment(app: Titled, person: Person): void {
+  if (!canComment(app, person)) {
+    throw new CommandError(
+      "forbidden",
+      `${app.title} is shared with you to view. Ask its owner to let you comment.`,
+    );
+  }
+}
+
+/** Whether the person edits the app's draft, before its lock: by their role, or shared by name to edit. */
+function edits(app: Shared, person: Person): boolean {
+  const byName = sharedAs(app, person) === "edit";
+  if (app.analysis === true) {
+    return makesAnalyses(person) && (byName || seesByGroup(app, person));
+  }
+  return byName || (hasRole(person, "editor") && seesByGroup(app, person));
+}
+
+/**
+ * Any editor who sees an app through its groups can edit it, and so can anyone it is shared with
+ * by name to edit, whatever their role. Once it is locked, only its owner and admins can. Only developers, and editors with
  * the warehouse scope, edit a notebook, since its steps can read the warehouse's own tables, which no access rule covers
  * (concept/notebooks.md#sharing).
  */
 export function canEdit(app: Shared, person: Person): boolean {
-  return (
-    (app.analysis === true ? makesAnalyses(person) : hasRole(person, "editor")) &&
-    canSee(app, person) &&
-    (app.locked !== true || person.admin || isOwner(app, person))
-  );
+  return edits(app, person) && (app.locked !== true || person.admin || isOwner(app, person));
+}
+
+/**
+ * Renaming an app, sharing it, and archiving it also take the editor role, so someone it is only
+ * shared with to edit can't pass it on.
+ */
+function canSet(app: Shared, person: Person): boolean {
+  return hasRole(person, "editor") && canEdit(app, person);
 }
 
 /**
@@ -113,14 +161,16 @@ export function withCodeFor(app: App, person: Person): App {
 /** What the person may do with the app. An archived app only comes back: nothing else changes. */
 export function appCan(app: Shared, person: Person): AppCan {
   const live = app.archived === undefined;
-  const edit = canEdit(app, person);
+  const set = canSet(app, person);
   return {
-    edit: live && edit,
-    setVisibility: live && edit,
+    edit: live && canEdit(app, person),
+    comment: live && canComment(app, person),
+    settings: live && set,
+    setVisibility: live && set,
     setOwner: live && canSetOwner(person),
     lock: live && canLock(app, person),
-    archive: live && edit,
-    restore: !live && edit,
+    archive: live && set,
+    restore: !live && set,
   };
 }
 
@@ -129,16 +179,32 @@ export type Titled = Shared & { readonly title: string };
 
 /** Throws unless the person may edit it. An editor who sees it is stopped only by its lock. */
 export function mustEdit(item: Titled, person: Person): void {
-  if (!hasRole(person, "editor")) {
-    throw new CommandError("forbidden", `Changing ${item.title} needs the editor role or higher.`);
-  }
   if (item.analysis === true) {
     mustMakeAnalyses(person);
+  }
+  if (!edits(item, person)) {
+    throw new CommandError(
+      "forbidden",
+      hasRole(person, "editor")
+        ? `${item.title} isn't shared with you to edit. Ask its owner to let you edit it.`
+        : `Changing ${item.title} needs the editor role or higher, or its owner to share it with you to edit.`,
+    );
   }
   if (!canEdit(item, person)) {
     throw new CommandError(
       "forbidden",
       `${item.title} is locked, so only its owner and admins can change it.`,
+    );
+  }
+}
+
+/** Throws unless the person may change the app's settings, such as its name and who sees it. */
+export function mustSet(item: Titled, person: Person): void {
+  mustEdit(item, person);
+  if (!canSet(item, person)) {
+    throw new CommandError(
+      "forbidden",
+      `Changing the settings of ${item.title} needs the editor role or higher.`,
     );
   }
 }

@@ -46,11 +46,15 @@ const CommentMessage = Type.Object(
     role: Type.Enum(["person", "dipper"]),
     text: Type.String({ minLength: 1, maxLength: 4000 }),
     at: Type.String({ minLength: 1, maxLength: 64 }),
-    changedElementIds: Type.Optional(Type.Array(ElementId)),
+    /** What Dipper changed in answer to the thread, for the page to point at. */
+    changedElementIds: Type.Optional(Type.Array(ElementId, { maxItems: 100 })),
+    /** The emails of the people the text names as `@email`. */
+    mentions: Type.Optional(Type.Array(Type.String({ maxLength: 320 }))),
+    editedAt: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
   },
   strict,
 );
-type CommentMessage = Static<typeof CommentMessage>;
+export type CommentMessage = Static<typeof CommentMessage>;
 
 export const SlideCommentThread = Type.Object(
   {
@@ -67,6 +71,33 @@ export const SlideCommentThread = Type.Object(
   strict,
 );
 export type SlideCommentThread = Static<typeof SlideCommentThread>;
+
+/** Someone else with the deck open, and where they are in it. */
+export const DeckVisitor = Type.Object(
+  {
+    email: Type.String(),
+    slide: SlideId,
+    /** What they have selected on the slide. */
+    element: Type.Optional(ElementId),
+  },
+  strict,
+);
+export type DeckVisitor = Static<typeof DeckVisitor>;
+
+const Ids = (description: string) => Type.Array(Type.String(), { description });
+
+/** What someone sees of a deck's comments, and what they may do with them. */
+export const SlideComments = Type.Object(
+  {
+    threads: Type.Array(SlideCommentThread),
+    unread: Ids("The ids of the open threads with something the caller hasn't seen."),
+    editable: Ids("The ids of the comments whose words the caller may change."),
+    deletable: Ids("The ids of the comments the caller may delete."),
+    canComment: Type.Boolean(),
+  },
+  strict,
+);
+export type SlideComments = Static<typeof SlideComments>;
 
 /** Returns IDs of every element whose bounding box intersects a dragged comment region. */
 export function intersectingElementIds(

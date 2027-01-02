@@ -1,4 +1,4 @@
-// web.read asks the person before the first read from each new host in a conversation, so the agent
+// web.read and app.slides.images.fetch ask the person before the first read from each new host in a conversation, so the agent
 // can't quietly send data to a site inside a URL (concept/agent-runtime.md#untrusted-content). The
 // hook only refuses: a host joins the conversation's list only when the person allows it, through
 // their answer, never through anything the AI model calls.
@@ -8,9 +8,9 @@ import { hostAllowed, openQuestions } from "../conversations/questions-state.ts"
 import type { Question } from "../browser.ts";
 import { turnContext, type Runtime } from "../runtime.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
-import { webReadUrl } from "../content/result-label.ts";
+import { openedUrl } from "../content/result-label.ts";
 
-/** The host a web.read call reads from, or undefined for any other call or a URL that isn't one. */
+/** The host the call reads from, or undefined for any other call or a URL that isn't one. */
 function webHost(url: string | undefined): string | undefined {
   return url === undefined ? undefined : URL.parse(url)?.host.toLowerCase();
 }
@@ -18,29 +18,29 @@ function webHost(url: string | undefined): string | undefined {
 /** The question Dipper asks before the first read from a host. */
 function hostQuestion(host: string): Question {
   return {
-    header: "Web page",
-    question: `Let Dipper read pages from ${host} in this conversation?`,
+    header: "Website",
+    question: `Let Dipper read pages and pictures from ${host} in this conversation?`,
     options: [
-      { label: ALLOW, description: `Read pages from ${host} for the rest of this conversation.` },
+      { label: ALLOW, description: `Read from ${host} for the rest of this conversation.` },
       { label: "Don't allow", description: "Don't read from this site." },
     ],
   };
 }
 
-/** Refuses a web.read from a host not yet allowed, and asks the person. */
+/** Refuses a read from a host not yet allowed, and asks the person. */
 export async function checkHost(
   runtime: Runtime,
   call: ToolHookCall,
   api: HookApi,
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
-  const url = webReadUrl(call);
+  const url = openedUrl(call);
   const host = webHost(url);
   if (host === undefined || url === undefined) {
     return undefined;
   }
   const as = await turnContext(runtime, api, api.conversationId, context);
-  // Without a web reader, web.read says so itself, so there is nothing to ask the person.
+  // Without a web reader, the command says so itself, so there is nothing to ask the person.
   if (as.web === undefined) {
     return undefined;
   }
@@ -57,6 +57,6 @@ export async function checkHost(
     });
   }, context);
   return {
-    block: `Dipper asked the person whether you may read pages from ${host}. End your turn now; their answer arrives as their next message.`,
+    block: `Dipper asked the person whether you may read from ${host}. End your turn now; their answer arrives as their next message.`,
   };
 }

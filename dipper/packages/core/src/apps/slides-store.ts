@@ -8,8 +8,8 @@ import type { CustomAppStateStore } from "./custom/state-store.ts";
 /** No person has the name `deck`, so a deck's things never mix with someone's preferences. */
 const DECK = "deck";
 
-const keyOf = (appId: string, key: string) =>
-  ({ appId, scope: "live", person: DECK, key: `slides:${key}` }) as const;
+const keyOf = (appId: string, key: string, person = DECK) =>
+  ({ appId, scope: "live", person, key: `slides:${key}` }) as const;
 
 function storeOf({ customState }: Pick<Context, "customState">): CustomAppStateStore {
   if (customState === undefined) {
@@ -21,13 +21,14 @@ function storeOf({ customState }: Pick<Context, "customState">): CustomAppStateS
   return customState;
 }
 
-/** What the deck keeps under the key, or null. */
+/** What the deck keeps under the key, or null: for everyone, or for the one person named. */
 export async function readDeckValue(
   context: Pick<Context, "customState">,
   appId: string,
   key: string,
+  person?: string,
 ): Promise<unknown> {
-  return storeOf(context).getPreference(keyOf(appId, key));
+  return storeOf(context).getPreference(keyOf(appId, key, person));
 }
 
 export async function keepDeckValue(
@@ -35,6 +36,11 @@ export async function keepDeckValue(
   appId: string,
   key: string,
   value: unknown,
+  person?: string,
 ): Promise<void> {
-  await storeOf(context).setPreference(keyOf(appId, key), value, context.now().toISOString());
+  await storeOf(context).setPreference(
+    keyOf(appId, key, person),
+    value,
+    context.now().toISOString(),
+  );
 }

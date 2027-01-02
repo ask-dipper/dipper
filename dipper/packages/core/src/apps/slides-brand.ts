@@ -4,7 +4,10 @@ import { isDeepStrictEqual } from "node:util";
 import { stringify } from "yaml";
 import {
   EMPTY_SLIDE_LIBRARY,
+  libraryProblems,
+  type SlideFontFile,
   validateWorkspaceTheme,
+  withFontFile,
   WorkspaceSlideLibrary,
 } from "@dipper/contracts";
 import type { Context } from "../command.ts";
@@ -12,6 +15,7 @@ import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { checkYaml } from "../parse.ts";
 import { repoText } from "../repo/files.ts";
+import { addBrandFile } from "./slides-brand-files.ts";
 
 const BRAND_FILE = "slides-brand.yaml";
 
@@ -33,7 +37,8 @@ function parsed(text: string | undefined): WorkspaceSlideLibrary {
 export const readBrandLibrary = async (repoDir: string): Promise<WorkspaceSlideLibrary> =>
   parsed(await repoText(repoDir, BRAND_FILE));
 
-function checkLibrary({ themes, layouts }: WorkspaceSlideLibrary): void {
+function checkLibrary(library: WorkspaceSlideLibrary): void {
+  const { themes, layouts } = library;
   for (const { name, theme } of themes) {
     const problems = validateWorkspaceTheme(theme);
     if (problems.length > 0) {
@@ -43,6 +48,10 @@ function checkLibrary({ themes, layouts }: WorkspaceSlideLibrary): void {
   const empty = layouts.find(({ elements }) => elements.length === 0);
   if (empty !== undefined) {
     throw new CommandError("invalid_input", `Layout "${empty.label}" has no elements.`);
+  }
+  const problems = libraryProblems(library);
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
   }
 }
 
@@ -61,4 +70,18 @@ export async function changeBrandLibrary(
       result: library,
     };
   });
+}
+
+/** Adds a font file to the company's fonts, in the family its name says. */
+export async function addBrandFont(
+  context: Context,
+  file: Omit<SlideFontFile, "id">,
+): Promise<WorkspaceSlideLibrary> {
+  // A library that can't be read takes no font, so its file isn't kept either.
+  await readBrandLibrary(context.repoDir);
+  const kept = await addBrandFile(context, file);
+  return changeBrandLibrary(context, (now) => ({
+    ...now,
+    fonts: withFontFile(now.fonts ?? [], kept),
+  }));
 }

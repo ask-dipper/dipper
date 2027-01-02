@@ -2,7 +2,7 @@
 // draft. Each op names only what changed, so it leaves alone what someone else changed meanwhile.
 import type { PlainOp, Slide, SlideElement, Slides } from "@dipper/core/browser";
 
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

@@ -181,7 +181,7 @@ async function create(page: Page) {
 }
 async function share(page: Page) {
   await button(page, `Settings for ${title}`).click();
-  await page.getByRole("menuitem", { name: "Visibility…" }).click();
+  await page.getByRole("menuitem", { name: "Share…" }).click();
   await page.getByRole("checkbox", { name: /marketing/ }).click();
   await execute(page, "app.set", async () => button(page, "Save").click());
   await page.getByRole("dialog").waitFor({ state: "hidden" });
