@@ -13,7 +13,7 @@ import { Value } from "typebox/value";
 import { failed, said } from "../content/blocks.ts";
 import { batchQuestion, detailsOf } from "../hooks/approval.ts";
 import { DRAFTED, togetherQuestion, writeQuestion } from "../hooks/wordings.ts";
-import { batchProblem, selectionProblem } from "../hooks/write-checks.ts";
+import { batchProblem, notTheirs, selectionProblem } from "../hooks/write-checks.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
 import { ranTogether } from "./run-together.ts";
@@ -176,9 +176,13 @@ async function runModelBatch(
   if (new Set(drafts.map(keyOf)).size !== drafts.length) {
     return failed("List each change only once.");
   }
+  const asks = asksOf(drafts);
+  const barred = notTheirs(as, asks);
+  if (barred !== undefined) {
+    return failed(barred);
+  }
   try {
     const lines = await Promise.all(drafts.map(async (change) => lineOf(as, change)));
-    const asks = asksOf(drafts);
     const question = batchQuestion({
       question: modelWording(drafts),
       lines: lines.map(({ line }) => line),

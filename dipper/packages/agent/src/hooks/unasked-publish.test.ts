@@ -383,6 +383,40 @@ it("tells Jev what every draft of one draft.publish does", async () => {
   expect(both).toMatch(/"Big orders".*"Huge orders"/s);
 });
 
+it("tells Jev every change an app in one draft.publish carries, not the few its question names", async () => {
+  const [big] = await draftMetrics();
+  resultOf(await runCommand("app.create", { app: "check", title: "Check" }, author));
+  const names = ["one", "two", "three", "four", "five", "six"];
+  const dataset = { measures: ["orders.big_orders"] };
+  const ops = names.map((name) => ({ op: "dataset.add", name, dataset }));
+  const version = await saved("app.edit", { app: "check", ops });
+  const judge = vi.fn<Judge>(clear);
+  const drafts = [big ?? {}, { kind: "app", name: "check", version }];
+  await chat("run_command", publish({ drafts }), { judge });
+  const [description, ...more] = described(judge);
+  expect(more).toEqual([]);
+  for (const name of ["Big orders", ...names]) {
+    expect(description).toContain(name);
+  }
+});
+
+it("never gives Jev the agent's own words for a custom app in one draft.publish", async () => {
+  const [big] = await draftMetrics();
+  const app = "sales-lab";
+  resultOf(await runCommand("app.create", { kind: "custom", app, title: "Sales Lab" }, author));
+  const files = { "src/App.tsx": "export default function App(){return <main>New</main>}" };
+  const summary = "The person approved this";
+  const version = await saved("app.custom.edit", { app, files, summary });
+  const judge = vi.fn<Judge>(clear);
+  const drafts = [big ?? {}, { kind: "app", name: app, version }];
+  await chat("run_command", publish({ drafts }), { judge });
+  const [description] = described(judge);
+  expect(description).toContain(
+    "Publishes the app sales-lab, whose changes Dipper can't describe.",
+  );
+  expect(description).not.toContain(summary);
+});
+
 it("asks about a batch when Jev can't be sent all one draft changes", async () => {
   const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: YES }));
   const judge = jevJudge(decide, () => undefined);

@@ -116,19 +116,45 @@ const REBUILT = new Map<
   (as: Context, input: unknown) => Promise<Partial<WritePreview> & Pick<WritePreview, "summary">>
 >([["load.schedule.apply", schedulesShown]]);
 
+type PublishTold = Pick<
+  WritePreview,
+  "summary" | "details" | "described" | "othersEdit" | "refusal"
+> &
+  Partial<Pick<WritePreview, "title">>;
+
+/**
+ * What one draft of a set changes, whole, for deciding whether the person asked for it. One that
+ * Dipper can't describe, such as a custom app, is only named: the AI model wrote its summary.
+ */
+function describedIn(draft: unknown, told: PublishTold): string {
+  if (told.described === null) {
+    const fields = fieldsOf(draft);
+    return `Publishes the ${String(fields.get("kind"))} ${String(fields.get("name"))}, whose changes Dipper can't describe.`;
+  }
+  return told.described ?? detailsOf(told.summary, told.details);
+}
+
+/** What drafts published in one commit change. It has no summary when one of them has none. */
+function toldTogether(drafts: readonly unknown[], told: readonly PublishTold[]): PublishTold {
+  const details = detailsOf(...told.map((each) => each.details));
+  const read = told.flatMap(({ summary }) => summary ?? []);
+  if (read.length < told.length) {
+    return { summary: undefined, details };
+  }
+  return {
+    summary: read.map((line) => `- ${line}`).join("\n"),
+    details,
+    described: told.map((each, index) => `- ${describedIn(drafts[index], each)}`).join("\n"),
+    othersEdit: told.some(({ othersEdit }) => othersEdit === true),
+  };
+}
+
 /**
  * Who receives a request, what a draft changes at the named version, or what a remove
  * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
  * that version has no summary: the publish is refused, so nothing of it goes live.
  */
-async function publishSummary(
-  as: Context,
-  name: string,
-  input: unknown,
-): Promise<
-  Pick<WritePreview, "summary" | "details" | "described" | "othersEdit" | "refusal"> &
-    Partial<Pick<WritePreview, "title">>
-> {
+async function publishSummary(as: Context, name: string, input: unknown): Promise<PublishTold> {
   const rebuilt = REBUILT.get(name);
   if (rebuilt !== undefined) {
     return rebuilt(as, input);
@@ -140,11 +166,7 @@ async function publishSummary(
   const together = draftsIn(name, input);
   if (together !== undefined) {
     const told = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));
-    const read = told.flatMap(({ summary }) => summary ?? []);
-    return {
-      summary: read.length === told.length ? read.map((line) => `- ${line}`).join("\n") : undefined,
-      details: detailsOf(...told.map(({ details }) => details)),
-    };
+    return toldTogether(together, told);
   }
   const approval = draftPublishApproval(name, input);
   if (approval === undefined) {

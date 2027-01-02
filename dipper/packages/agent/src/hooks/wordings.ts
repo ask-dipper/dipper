@@ -177,7 +177,7 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
   const checks = fieldsOf(input).get("acknowledge");
   return Array.isArray(checks)
     ? {
-        question: asking("draft.publish", input, shown?.title).replace("?", " anyway?"),
+        question: asking("draft.publish", input, shown?.title).replace(/\?$/, " anyway?"),
         effect: `These saved checks failed against live data or couldn’t run: ${listed(checks.map(String))}. Takes effect straight away.`,
       }
     : undefined;
@@ -586,7 +586,7 @@ interface Together {
 }
 
 /**
- * One question for changes the agent asked about together (tools/ask-together.ts). Each point holds
+ * One question for changes the agent asked about together (tools/run-batch.ts). Each point holds
  * what the change's own question would say, what it does on a line below it, so the person sees all they allow, such as whether a
  * history load reloads days it has. What every line would repeat is said once, after the list.
  */
