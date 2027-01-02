@@ -50,6 +50,7 @@
     "test:stack": "scripts/queue.sh bash stack/test.sh",
     "check": "scripts/queue.sh node scripts/checks/last-pass.ts pnpm run --no-bail --workspace-concurrency=1 \"/^check:/\"",
     "check-fast": "node scripts/checks/fast.ts",
+    "ship": "node scripts/ship.ts",
     "check:test": "CI=1 scripts/queue.sh node scripts/checks/unit-test.ts",
     "check:format": "prettier --check --cache --config .prettierrc.json . ../.github",
     "check:lint": "oxlint --max-warnings 0",

@@ -2,8 +2,8 @@
 # proceed. Dipper Connectors has connectors.yml.
 name: Dipper
 
-# Review happens in pull requests to main (AGENTS.md). This workflow runs after merge;
-# a failed check blocks release, not PR review.
+# Review happens in pull requests to main (AGENTS.md). This workflow runs after merge, where
+# a failed check blocks release. `pnpm ship` also runs it on a branch, and merges only if it passes.
 #
 # A manual run on any other branch only tests it: `gh workflow run dipper.yml --ref <branch>`. It
 # never publishes: `nightly` and `release`, the only jobs that can write, need main. `-f run=unit`
