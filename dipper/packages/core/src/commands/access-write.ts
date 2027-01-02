@@ -10,6 +10,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import {
+  callerNow,
   changeAccess,
   COMMITS_ACCESS,
   MANAGERS,
@@ -77,6 +78,7 @@ function inOrder(
   ops: readonly unknown[],
 ): Editor<{ results: ReturnType<Edit["result"]>[] }> {
   return (before) => {
+    const caller = callerNow(context, before);
     let text = before;
     const edits: Edit[] = [];
     const gone = new Set<string>();
@@ -88,7 +90,7 @@ function inOrder(
           "Rename or remove a group or a scope on its own, in an access.edit of its own.",
         );
       }
-      const made = edit(context, input)(text, parseAccess(text));
+      const made = edit(caller, input)(text, parseAccess(text));
       refuseSwap(text, made.text, gone);
       edits.push(made);
       text = made.text;

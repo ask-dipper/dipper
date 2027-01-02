@@ -2,8 +2,16 @@
 // (concept/privacy-and-retention.md#what-reaches-a-model): any string that looks like an email
 // address or a phone number is masked, even in a column no flag caught.
 
-const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
-const DOMAIN = /@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+/**
+ * The letters of the scripts that put spaces between words, accents included. Text in others, such
+ * as Chinese, can touch an address without being part of it.
+ */
+const LETTERS = String.raw`\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{M}`;
+const LOCAL_CHAR = new RegExp(`[${LETTERS}0-9._%+\\-]`, "u");
+const DOMAIN = new RegExp(
+  `@[${LETTERS}0-9\\-]+(?:\\.[${LETTERS}0-9\\-]+)*\\.[${LETTERS}]{2,}`,
+  "gu",
+);
 
 /**
  * A number with a leading +, or a 3-3-4 number with separators, such as (555) 123-4567. Dates,
@@ -51,12 +59,22 @@ function maskEmails(text: string, keep: Kept): string {
   return end === 0 ? text : masked + text.slice(end);
 }
 
-/** Keep a detached snapshot of the result. A later change to the original must
- * never add unmasked text to the copy a model reads. */
+/**
+ * Keep a detached snapshot of the result. A later change to the original must never add unmasked
+ * text to the copy a model reads. A name can be a contact too, as in totals by email. Masked names
+ * that read alike are numbered, so none of their values is lost.
+ */
 function maskObject(value: object, keep: Kept): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
+  const alike = new Map<string, number>();
   const entries: [string, unknown][] = Object.entries(value);
-  for (const [key, item] of entries) {
+  for (const [name, item] of entries) {
+    let key = maskContacts(name, keep);
+    if (key !== name) {
+      const count = (alike.get(key) ?? 0) + 1;
+      alike.set(key, count);
+      key = count === 1 ? key : `${key} ${String(count)}`;
+    }
     const masked = maskContacts(item, keep);
     if (key === "__proto__") {
       // SQL aliases may have this name. Assigning it would change the prototype.
@@ -74,8 +92,8 @@ function maskObject(value: object, keep: Kept): Record<string, unknown> {
 }
 
 /**
- * Returns the value with every email address and phone number in its strings masked. An email in
- * `keep`, which holds lowercase addresses, stays as written.
+ * Returns the value with every email address and phone number in its strings and its objects'
+ * names masked. An email in `keep`, which holds lowercase addresses, stays as written.
  */
 export function maskContacts(value: string, keep?: Kept): string;
 export function maskContacts(value: unknown, keep?: Kept): unknown;

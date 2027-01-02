@@ -11,7 +11,7 @@ import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.
 import { withoutUsers } from "../mcp/clear-users.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { finishMove, readyMove } from "./access-names.ts";
-import { moveOp, type AccessOp, type Move } from "./access-change.ts";
+import { callerNow, moveOp, type AccessOp, type Move } from "./access-change.ts";
 
 /** The name after the move, and each file it rewrote, access.yaml first. */
 interface Moved {
@@ -85,6 +85,7 @@ export async function moveName(context: Context, move: Move): Promise<Moved> {
       if (before === undefined) {
         throw new CommandError("invalid_file", "The client repo has no access.yaml.");
       }
+      callerNow(context, before);
       checkMovable(before, move);
       const files = (await groupFiles(context.repoDir)).filter(
         ({ file, kind: fileKind, text }) =>

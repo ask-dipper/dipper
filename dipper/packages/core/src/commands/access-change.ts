@@ -10,9 +10,17 @@ import Type, {
   type TSchema,
 } from "typebox";
 import { Value } from "typebox/value";
-import { builtInKind, EVERYONE, parseAccess, type Access, type Person } from "../access/access.ts";
+import {
+  builtInKind,
+  EVERYONE,
+  findPerson,
+  parseAccess,
+  type Access,
+  type Person,
+} from "../access/access.ts";
 import { narrows } from "../access/narrows.ts";
 import type { GroupMembers, PersonInfo, ScopeMembers } from "../access/result.ts";
+import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import type { GroupFile } from "../access/group-files.ts";
 import { describeErrors } from "../schema/describe.ts";
@@ -47,6 +55,19 @@ export const Email = Type.String({
   maxLength: 254,
   description: "A person's email, as they sign in with it.",
 });
+
+/**
+ * The caller as access.yaml has them under the write lock, which a change goes by: an earlier
+ * change can have taken them off, or their say over people, since they asked. Without this, two
+ * admins who remove each other at once would leave a workspace with none.
+ */
+export function callerNow(context: Context, text: string): Context {
+  const person = findPerson(text, context.person.email);
+  if (!mayRun(person, MANAGERS)) {
+    throw new CommandError("forbidden", "Only an admin or a developer changes access.yaml.");
+  }
+  return { ...context, person };
+}
 
 /**
  * Reads access.yaml, hands it to `edit`, which throws to refuse the change, then writes and

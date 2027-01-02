@@ -86,6 +86,38 @@ describe("access.edit", () => {
     expect(nobodySignsIn.ok && nobodySignsIn.result).not.toHaveProperty("signIns");
   });
 
+  it("goes by the caller's access when the change is made, not when they asked", async () => {
+    const dir = await clientRepo(true);
+    // Both are admins when they ask, and each asks to take the other off.
+    const maya = fake.as("maya@acme.com", dir);
+    const nia = fake.as("nia@acme.com", dir);
+    const removes = (email: string) => ({ ops: [{ op: "person.remove", email }] });
+    expect(await runCommand("access.edit", removes("nia@acme.com"), maya)).toMatchObject({
+      ok: true,
+    });
+    expect(await runCommand("access.edit", removes("maya@acme.com"), nia)).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(findPerson(await accessIn(dir), "maya@acme.com").admin).toBe(true);
+  });
+
+  it.each([
+    { op: "group.create", group: "brand", description: "Campaigns" },
+    { op: "group.rename", group: "finance", to: "money" },
+  ])("refuses $op from someone who stopped managing people meanwhile", async (op) => {
+    const dir = await clientRepo(true);
+    const omar = fake.as("omar@acme.com", dir);
+    const demote = { ops: [{ op: "person.change", email: "omar@acme.com", role: "viewer" }] };
+    await runCommand("access.edit", demote, fake.as("maya@acme.com", dir));
+    const before = await accessIn(dir);
+    expect(await runCommand("access.edit", { ops: [op] }, omar)).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    expect(await accessIn(dir)).toBe(before);
+  });
+
   it("renames or removes a group or a scope only on its own", async () => {
     const dir = await clientRepo(true);
     const ops = [
