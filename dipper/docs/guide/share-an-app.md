@@ -24,12 +24,16 @@ open the app takes an editor who can edit it, or an admin.
    use the hub’s menu instead. Its link also keeps the open tab and the filters
    the tabs share.
 3. Make sure the person can open it — a link never grants access on its own. If
-   you can change access, choose **Visibility…** in the same menu:
+   you can change access, choose **Share…** in the same menu:
 
    - **Restricted** shows the app only to the groups you select, plus its owner
      and admins. New apps start here with no groups, so only you and admins see
      them until you add a group.
    - **Workspace** opens the app to everyone who can sign in.
+   - **People** adds someone by name, beside either. Choose **Can view**, **Can
+     comment** or **Can edit**. Someone who can edit may change and publish this
+     app even if they’re a viewer everywhere else, but can’t rename, share or
+     archive it. Comments are on slide decks only.
 
 ## Send a fixed copy
 
@@ -44,7 +48,7 @@ A longer table says how many rows it leaves out. Download its CSV for the rest.
 
 ## Before you share
 
-A visibility change applies straight away. It doesn’t wait for a draft to be
+A sharing change applies straight away. It doesn’t wait for a draft to be
 published.
 
 A downloaded file leaves Dipper. Anyone who has a copy can read it, even if you
@@ -53,11 +57,11 @@ restrict the app later. Check a download for customer details before you send it
 ## Troubleshooting
 
 - **Your colleague can’t open the link.** They aren’t in a group the app is
-  shared with, or they haven’t been [added to the workspace](access.md#add-a-colleague).
+  shared with, or named on it, or they haven’t been [added to the workspace](access.md#add-a-colleague).
 - **They can open the app but a number is hidden.** Opening an app and seeing
   sensitive data are separate permissions. Sharing more widely won’t reveal
   a protected value. An admin needs to [check their data access](access.md).
 - **They see an older version.** Your changes may still be in a draft.
   [Publish it](build-an-app.md) first.
-- **There’s no Visibility option.** You can’t change who sees this app. Ask its
+- **There’s no Share option.** You can’t change who sees this app. Ask its
   owner or an admin.

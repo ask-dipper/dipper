@@ -41,7 +41,7 @@ Several drafts can be published as one change, so a dashboard goes live with the
 
 ### Who can edit and publish
 
-- Any editor who can see an app can edit its draft and publish it.
+- Any editor who sees an app through its groups can edit its draft and publish it. So can anyone it is [shared with by name to edit](access.md#sharing-with-one-person), whatever their role.
 - **Locked.** The owner or an admin can lock an app (`locked: true` in its file, [apps](apps.md#app-file)). Then only the owner and admins can edit or publish it, and other editors see it as viewers do. Locking and unlocking commit like a publish.
 
 ### Drift

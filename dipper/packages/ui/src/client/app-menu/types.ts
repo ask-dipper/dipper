@@ -48,6 +48,7 @@ export type MenuApp = Pick<
   | "folder"
   | "visibility"
   | "groups"
+  | "people"
   | "owner"
   | "locked"
   | "archived"
@@ -64,9 +65,10 @@ interface MenuSource extends Pick<
   MenuApp,
   "id" | "title" | "description" | "icon" | "color" | "folder" | "owner" | "can"
 > {
-  readonly access?: Partial<Pick<MenuApp, "visibility" | "groups">> | undefined;
+  readonly access?: Partial<Pick<MenuApp, "visibility" | "groups" | "people">> | undefined;
   readonly visibility?: MenuApp["visibility"];
   readonly groups?: MenuApp["groups"];
+  readonly people?: MenuApp["people"];
   readonly locked?: boolean | undefined;
   readonly archived?: MenuApp["archived"];
   readonly workbookRevision?: MenuApp["workbookRevision"];
@@ -80,13 +82,14 @@ function spreadsheet(item: MenuSource) {
 
 /** The menu's facts about an app. */
 export function menuOf(item: MenuSource): MenuApp {
-  const { visibility = "restricted", groups = [] } = item.access ?? item;
+  const { visibility = "restricted", groups = [], people } = item.access ?? item;
   return {
     id: item.id,
     title: item.title,
     ...(item.description === undefined ? {} : { description: item.description }),
     visibility,
     groups,
+    ...(people === undefined ? {} : { people }),
     locked: item.locked ?? false,
     can: item.can,
     ...spreadsheet(item),

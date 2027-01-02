@@ -4,6 +4,7 @@
 import Type, { type Static } from "typebox";
 import { Role, type GroupInfo } from "./result.ts";
 export type { Role } from "./result.ts";
+import { personKey } from "./person.ts";
 import { CommandError } from "../errors.ts";
 import { warehouseAccess } from "./warehouse-access.ts";
 import { parseYaml } from "../parse.ts";
@@ -323,6 +324,8 @@ export interface AccessNames {
   readonly groups: readonly string[];
   readonly scopes: readonly string[];
   readonly carried: ReadonlyMap<string, readonly string[]>;
+  /** Every name Cube gets for each person, by their email's key. */
+  readonly held: ReadonlyMap<string, readonly string[]>;
 }
 
 /** The names in the text of access.yaml, built-in scopes first. Throws if the file is invalid. */
@@ -332,6 +335,7 @@ export function accessNames(accessYaml: string): AccessNames {
     groups: groupNames(access),
     scopes: access.scopes.map((scope) => scope.name),
     carried: new Map(access.groups.map((group) => [group.name, [...group.scopes]])),
+    held: new Map(access.people.map((person) => [personKey(person.email), policyNamesOf(person)])),
   };
 }
 

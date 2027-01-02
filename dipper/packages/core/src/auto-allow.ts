@@ -174,7 +174,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
 const WHO_SEES = new Set(["access.edit", "connection.share", "skill.publish", "skill.share"]);
 
 /** The app.set fields that change who sees or owns an app, or lock it. */
-const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
+const APP_ACCESS_FIELDS = ["visibility", "groups", "people", "owner", "locked"];
 
 /**
  * The kinds of draft whose publish can change who sees something: each names groups, or can take a

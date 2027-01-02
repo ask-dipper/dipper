@@ -3,6 +3,7 @@
 import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { PublishedVersion, SeenVersion } from "../apps/drafts/schema.ts";
+import { hasRole } from "../access/access.ts";
 import { defineCommand } from "../command.ts";
 import type { VersionKind } from "../drafts/version-kind.ts";
 import { CommandError } from "../errors.ts";
@@ -70,10 +71,15 @@ const versionRestore = defineCommand({
   mcp: "analyst",
   draft: true,
   role: "editor",
+  orAppEdit: true,
   example: { kind: "metric", name: "orders.count", commit: "3f2a91c" },
-  run: async (input, context) => ({
-    result: await kindOf(input).restore(context, { ...input, replace: input.replace === true }),
-  }),
+  run: async (input, context) => {
+    if (input.kind !== appVersionKind.noun && !hasRole(context.person, "editor")) {
+      throw new CommandError("forbidden", "Restoring this needs the editor role or higher.");
+    }
+    const kind = kindOf(input);
+    return { result: await kind.restore(context, { ...input, replace: input.replace === true }) };
+  },
 });
 
 export const versionCommands = [versionList, versionRestore];

@@ -18,13 +18,22 @@ import type { MenuApp } from "./types.ts";
 
 const NOTHING: AppCan = {
   edit: false,
+  comment: true,
+  settings: false,
   setVisibility: false,
   setOwner: false,
   lock: false,
   archive: false,
   restore: false,
 };
-const EDITOR: AppCan = { ...NOTHING, edit: true, setVisibility: true, archive: true };
+const EDITOR: AppCan = {
+  ...NOTHING,
+  edit: true,
+  comment: true,
+  settings: true,
+  setVisibility: true,
+  archive: true,
+};
 
 const SALES: MenuApp = appSummary("weekly-sales", "Weekly sales", {
   visibility: "restricted",

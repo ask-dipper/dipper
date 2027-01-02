@@ -17,15 +17,8 @@ const accessAs = async (email: string) =>
   runCommand("access.get", {}, fake.as(email, await clientRepo(false)));
 
 describe("access.get", () => {
-  it("gives an editor the groups an app can name, each with its description, and no people", async () => {
+  it("gives an editor the groups an app can name, and everyone to share it with", async () => {
     expect(await accessAs("li@acme.com")).toEqual({
-      ok: true,
-      result: { groups: GROUPS },
-    });
-  });
-
-  it("also gives an admin every person, in the file's order", async () => {
-    expect(await accessAs("maya@acme.com")).toEqual({
       ok: true,
       result: {
         groups: GROUPS,

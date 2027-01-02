@@ -64,6 +64,7 @@ import {
   UsageStatus,
   WorkspaceSlideLibrary,
   type Look,
+  type SharedPerson,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Compile } from "typebox/schema";
@@ -380,6 +381,7 @@ export type AddTo = { readonly app: string } | { readonly title: string };
 interface Sharing {
   readonly visibility: "restricted" | "workspace";
   readonly groups?: readonly string[];
+  readonly people: readonly SharedPerson[];
 }
 
 interface AppDetails extends Look {

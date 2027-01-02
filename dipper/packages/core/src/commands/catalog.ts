@@ -132,6 +132,13 @@ export function commandSummary({
   return summary ?? firstSentence(description);
 }
 
+/** The flags that are on, so a command's details leave out the rest. */
+function onlyTrue(flags: Readonly<Record<string, true | undefined>>): Record<string, true> {
+  return Object.fromEntries(
+    Object.entries(flags).flatMap(([name, on]) => (on ? [[name, on]] : [])),
+  );
+}
+
 function metadata({
   name,
   description,
@@ -144,6 +151,7 @@ function metadata({
   orAdmin,
   orSupport,
   orWarehouse,
+  orAppEdit,
   starts,
   example,
 }: Pick<
@@ -159,6 +167,7 @@ function metadata({
   | "orAdmin"
   | "orSupport"
   | "orWarehouse"
+  | "orAppEdit"
   | "starts"
   | "example"
 >) {
@@ -169,11 +178,7 @@ function metadata({
     ...(guidance === undefined ? {} : { guidance }),
     effects,
     role,
-    ...(admin === true ? { admin: true } : {}),
-    ...(support === true ? { support: true } : {}),
-    ...(orAdmin === true ? { orAdmin: true } : {}),
-    ...(orSupport === true ? { orSupport: true } : {}),
-    ...(orWarehouse === true ? { orWarehouse: true } : {}),
+    ...onlyTrue({ admin, support, orAdmin, orSupport, orWarehouse, orAppEdit }),
     ...(starts === undefined ? {} : { starts }),
     ...(example === undefined ? {} : { example }),
   };

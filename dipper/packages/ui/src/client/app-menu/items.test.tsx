@@ -16,6 +16,8 @@ function openMenu(
   const app = appSummary("the-map", "The Map", {
     can: {
       edit: true,
+      comment: true,
+      settings: true,
       setVisibility: true,
       setOwner: true,
       lock: true,

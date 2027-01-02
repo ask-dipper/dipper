@@ -3,6 +3,7 @@
 // with and handed to.
 import Type from "typebox";
 import { accessNames, listPeople, type AccessNames } from "../access/access.ts";
+import { personKey } from "../access/person.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -15,21 +16,26 @@ import {
   Instructions,
   type Look,
   Title,
+  SharedPeople,
+  type SharedPerson,
   Visibility,
   type App,
 } from "@dipper/contracts";
-import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
+import { canLock, canSetOwner, mustSet, sharingOf } from "./permissions.ts";
 
 export const COMMITS = "The change is committed to the client repo, like a publish.";
 
+type Access = NonNullable<App["access"]>;
+
 /** The commit's one line for a change to who sees an app. */
-function sharingMessage(title: string, groups: readonly string[], workspace: boolean): string {
-  if (workspace) {
-    return `Share app "${title}" with the workspace`;
+function sharingMessage(title: string, { visibility, groups = [], people = [] }: Access): string {
+  const named = people.map(({ email, can }) => `${email} (${can})`);
+  if (visibility === "workspace") {
+    return `Share app "${title}" with ${["the workspace", ...named].join(", ")}`;
   }
-  return groups.length === 0
+  return groups.length + named.length === 0
     ? `Restrict app "${title}" to its owner and admins`
-    : `Share app "${title}" with ${groups.join(", ")}`;
+    : `Share app "${title}" with ${[...groups, ...named].join(", ")}`;
 }
 
 /** Only groups listed in access.yaml can be named on a restricted app. */
@@ -60,20 +66,34 @@ async function checkedGroups(
   return names;
 }
 
-/** The new owner's email as access.yaml lists it. Throws when it doesn't. */
-async function listedOwner(context: Context, owner: string): Promise<string> {
-  const people = listPeople(await readAccessFile(context.repoDir));
-  const listed = people.find((email) => email.toLowerCase() === owner.toLowerCase());
+/** The person's email as access.yaml lists it. Throws when it doesn't. */
+function listedEmail(access: string, asked: string): string {
+  const listed = listPeople(access).find((email) => personKey(email) === personKey(asked));
   if (listed === undefined) {
-    throw new CommandError("invalid_input", `${owner} isn't listed in access.yaml.`);
+    throw new CommandError("invalid_input", `${asked} isn't listed in access.yaml.`);
   }
   return listed;
 }
 
-/** Opens the app to edit. An archived one is refused: it is restored on its own first. */
-async function toEdit(context: Context, id: string): Promise<App> {
+/** The people to share with, each once and by the email access.yaml lists. */
+async function checkedPeople(
+  context: Context,
+  people: readonly SharedPerson[],
+): Promise<SharedPerson[]> {
+  const access = await readAccessFile(context.repoDir);
+  const named = people.map(({ email, can }) => ({ email: listedEmail(access, email), can }));
+  const emails = named.map(({ email }) => email);
+  const twice = emails.find((email, at) => emails.indexOf(email) !== at);
+  if (twice !== undefined) {
+    throw new CommandError("invalid_input", `${twice} is named twice. Give them one level.`);
+  }
+  return named;
+}
+
+/** Opens the app to change its settings. An archived one is refused: it is restored on its own first. */
+async function toSet(context: Context, id: string): Promise<App> {
   const app = await openApp(context, id);
-  mustEdit(app, context.person);
+  mustSet(app, context.person);
   return app;
 }
 
@@ -90,6 +110,8 @@ export interface Settings {
   readonly instructions?: string | null;
   readonly visibility?: Visibility;
   readonly groups?: readonly string[];
+  /** Everyone it is shared with by name, in place of those named now. */
+  readonly people?: readonly SharedPerson[];
   readonly owner?: string;
   readonly locked?: boolean;
   readonly archived?: boolean;
@@ -103,24 +125,24 @@ const keyOf = (key: string, value: string | null): KeyChange =>
 
 function rename(title: string): Change {
   return {
-    open: toEdit,
-    keys: [{ key: "title", value: title }],
+    open: toSet,
+    keys: () => [{ key: "title", value: title }],
     message: (app) => `Rename app "${app.title}" to "${title}"`,
   };
 }
 
 function describeApp(description: string | null): Change {
   return {
-    open: toEdit,
-    keys: [keyOf("description", description)],
+    open: toSet,
+    keys: () => [keyOf("description", description)],
     message: plain(description === null ? "Clear the description of" : "Change the description of"),
   };
 }
 
 function setLook({ icon, color }: Pick<Settings, "icon" | "color">): Change {
   return {
-    open: toEdit,
-    keys: [
+    open: toSet,
+    keys: () => [
       ...(icon === undefined ? [] : [keyOf("icon", icon)]),
       ...(color === undefined ? [] : [keyOf("color", color)]),
     ],
@@ -130,8 +152,8 @@ function setLook({ icon, color }: Pick<Settings, "icon" | "color">): Change {
 
 function moveTo(folder: string | null): Change {
   return {
-    open: toEdit,
-    keys: [keyOf("folder", folder)],
+    open: toSet,
+    keys: () => [keyOf("folder", folder)],
     message: (app) =>
       folder === null
         ? `Take app "${app.title}" out of its folder`
@@ -143,7 +165,7 @@ function moveTo(folder: string | null): Change {
 function instruct(instructions: string | null): Change {
   return {
     open: async (context, id) => {
-      const app = await toEdit(context, id);
+      const app = await toSet(context, id);
       if (app.workbook === undefined) {
         const draft =
           app.custom === undefined
@@ -156,18 +178,30 @@ function instruct(instructions: string | null): Change {
       }
       return app;
     },
-    keys: [keyOf("instructions", instructions)],
+    keys: () => [keyOf("instructions", instructions)],
     message: plain(
       instructions === null ? "Remove the instructions of" : "Change the instructions of",
     ),
   };
 }
 
-function share(visibility: Visibility, groups: readonly string[]): Change {
+type Sharing = Pick<Settings, "visibility" | "groups" | "people">;
+
+/** Who sees the app once it is shared this way: what the change leaves out stays as it is. */
+function accessAfter(app: App, sharing: Sharing): Access {
+  const { visibility, groups, people } = { ...sharingOf(app), ...sharing };
   return {
-    open: toEdit,
-    keys: [{ key: "access", value: groups.length === 0 ? { visibility } : { visibility, groups } }],
-    message: (app) => sharingMessage(app.title, groups, visibility === "workspace"),
+    visibility,
+    ...(groups.length === 0 ? {} : { groups: [...groups] }),
+    ...(people.length === 0 ? {} : { people: [...people] }),
+  };
+}
+
+function share(sharing: Sharing): Change {
+  return {
+    open: toSet,
+    keys: (app) => [{ key: "access", value: accessAfter(app, sharing) }],
+    message: (app) => sharingMessage(app.title, accessAfter(app, sharing)),
   };
 }
 
@@ -184,10 +218,10 @@ async function setOwner(context: Context, id: string, owner: string): Promise<Ch
     return app;
   };
   await open(context, id);
-  const listed = await listedOwner(context, owner);
+  const listed = listedEmail(await readAccessFile(context.repoDir), owner);
   return {
     open,
-    keys: [{ key: "owner", value: listed }],
+    keys: () => [{ key: "owner", value: listed }],
     message: (app) => `Set owner of app "${app.title}" to ${listed}`,
   };
 }
@@ -201,7 +235,7 @@ function lock(locked: boolean): Change {
       }
       return app;
     },
-    keys: [locked ? { key: "locked", value: true } : { key: "locked" }],
+    keys: () => [locked ? { key: "locked", value: true } : { key: "locked" }],
     message: plain(locked ? "Lock" : "Unlock"),
   };
 }
@@ -212,15 +246,19 @@ function archive(context: Context, archived: boolean): Change {
     return {
       open: async (opening, id) => {
         const app = await findApp(opening, id);
-        mustEdit(app, opening.person);
+        mustSet(app, opening.person);
         return app;
       },
-      keys: [{ key: "archived" }],
+      keys: () => [{ key: "archived" }],
       message: plain("Restore"),
     };
   }
   const by = { by: context.person.email, at: context.now().toISOString() };
-  return { open: toEdit, keys: [{ key: "archived", value: by }], message: plain("Archive") };
+  return {
+    open: toSet,
+    keys: () => [{ key: "archived", value: by }],
+    message: plain("Archive"),
+  };
 }
 
 /** The changes to what the app says of itself, in the order the menu lists them. */
@@ -247,10 +285,15 @@ function ownChanges(settings: Settings): Change[] {
 
 /** The changes the settings name, in the order the menu lists them. */
 async function changesOf(context: Context, id: string, settings: Settings): Promise<Change[]> {
-  const { visibility, groups, owner, locked } = settings;
+  const { visibility, groups, people, owner, locked } = settings;
   const changes = ownChanges(settings);
-  if (visibility !== undefined) {
-    changes.push(share(visibility, groups ?? []));
+  if (visibility !== undefined || people !== undefined) {
+    changes.push(
+      share({
+        ...(visibility === undefined ? {} : { visibility, groups: groups ?? [] }),
+        ...(people === undefined ? {} : { people: await checkedPeople(context, people) }),
+      }),
+    );
   }
   if (owner !== undefined) {
     changes.push(await setOwner(context, id, owner));
@@ -259,6 +302,22 @@ async function changesOf(context: Context, id: string, settings: Settings): Prom
     changes.push(lock(locked));
   }
   return changes;
+}
+
+/** The changes as one, in one commit. */
+function together([first, ...rest]: readonly Change[]): Change {
+  if (first === undefined) {
+    throw new CommandError("invalid_input", "Name a setting to change.");
+  }
+  const changes = [first, ...rest];
+  return {
+    open: async (opening, named) => {
+      await Promise.all(rest.map(async (each) => each.open(opening, named)));
+      return first.open(opening, named);
+    },
+    keys: (app) => changes.flatMap(({ keys }) => keys(app)),
+    message: (app) => changes.map((each) => each.message(app)).join("; "),
+  };
 }
 
 /**
@@ -283,25 +342,12 @@ export async function settingsChange(
     }
     return archive(context, settings.archived);
   }
-  const [first, ...rest] = changes;
-  if (first === undefined) {
-    throw new CommandError("invalid_input", "Name a setting to change.");
-  }
-  const change: Change =
-    rest.length === 0
-      ? first
-      : {
-          open: async (opening, named) => {
-            await Promise.all(rest.map(async (each) => each.open(opening, named)));
-            return first.open(opening, named);
-          },
-          keys: changes.flatMap(({ keys }) => keys),
-          message: (app) => changes.map((each) => each.message(app)).join("; "),
-        };
-  if (settings.visibility === undefined) {
+  const change = together(changes);
+  const { visibility, groups = [], people } = settings;
+  if (visibility === undefined && people === undefined) {
     return change;
   }
-  const sharing = await checkedGroups(context, settings.visibility, settings.groups ?? []);
+  const sharing = await checkedGroups(context, visibility ?? "restricted", groups);
   return { ...change, sharing };
 }
 
@@ -344,6 +390,11 @@ export const SettingsInput = {
         "With visibility restricted, the groups from access.yaml that see the app, replacing the ones it named. Leave out for a workspace app.",
     }),
   ),
+  people: Type.Optional({
+    ...SharedPeople,
+    description:
+      "The people it is shared with by name, beside its groups, replacing the ones it named: each one's email in access.yaml, and whether they can view, comment, or edit. Edit lets them change and publish this app whatever their role. Left out, they stay as they are, whatever visibility says; an empty list removes them.",
+  }),
   owner: Type.Optional(
     Type.String({
       minLength: 3,

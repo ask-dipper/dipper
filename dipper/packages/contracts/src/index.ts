@@ -193,6 +193,8 @@ export {
   App,
   AppCan,
   AppId,
+  SharedPeople,
+  SharedPerson,
   AppKind,
   kindOf,
   AppSummary,

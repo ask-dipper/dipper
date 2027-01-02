@@ -8,7 +8,7 @@ import type { Context } from "../../command.ts";
 import { Day } from "../../dates/calendar.ts";
 import { CommandError, required } from "../../errors.ts";
 import { readPackage, type AppPackage } from "../package.ts";
-import { isOwner } from "../permissions.ts";
+import { canEdit, isOwner } from "../permissions.ts";
 import type {
   CustomAppStateStore,
   CustomRecord,
@@ -90,7 +90,7 @@ function assertWriteAccess(app: App, schema: CustomTableSchema, person: Person):
       `Only ${app.title}'s owner or an admin can write to ${schema.name}.`,
     );
   }
-  if (!hasRole(person, "editor")) {
+  if (!hasRole(person, "editor") && !canEdit(app, person)) {
     throw new CommandError("forbidden", `Only editors can write to ${schema.name}.`);
   }
 }

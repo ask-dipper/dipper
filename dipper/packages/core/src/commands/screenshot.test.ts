@@ -37,7 +37,7 @@ it("keeps unpublished custom drafts private and draws the published version by d
   const draw = drawer(repo, app, captures);
   expect(await draw("sam@acme.com", true)).toMatchObject({
     ok: false,
-    error: { code: "forbidden" },
+    error: { code: "not_found" },
   });
   expect(await draw(owner)).toMatchObject({ ok: false, error: { code: "not_found" } });
   expect(captures).toEqual([]);

@@ -8,7 +8,7 @@ import {
   Trash2Icon,
   ArchiveRestoreIcon,
   FolderIcon,
-  GlobeIcon,
+  UsersIcon,
   HistoryIcon,
   Link2Icon,
   LockIcon,
@@ -113,15 +113,15 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
     ? { kind: "unlock", icon: LockOpenIcon, label: "Unlock…" }
     : { kind: "lock", icon: LockIcon, label: "Lock…" };
   const settings: readonly Setting[] = [
-    { shown: can.edit, kind: "details", icon: PencilIcon, label: "Edit details…" },
+    { shown: can.settings, kind: "details", icon: PencilIcon, label: "Edit details…" },
     {
       shown: can.edit,
       kind: "instructions",
       icon: ScrollTextIcon,
       label: "Instructions…",
     },
-    { shown: can.edit, kind: "folder", icon: FolderIcon, label: "Move to folder…" },
-    { shown: can.setVisibility, kind: "visibility", icon: GlobeIcon, label: "Visibility…" },
+    { shown: can.settings, kind: "folder", icon: FolderIcon, label: "Move to folder…" },
+    { shown: can.setVisibility, kind: "visibility", icon: UsersIcon, label: "Share…" },
     { shown: can.setOwner, kind: "owner", icon: UserRoundIcon, label: "Owner…" },
     { shown: can.lock, ...lock },
   ];

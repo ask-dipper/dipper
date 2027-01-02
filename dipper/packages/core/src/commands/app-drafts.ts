@@ -243,6 +243,7 @@ export const appEdit = defineCommand({
   mcp: "analyst",
   draft: true,
   role: "editor",
+  orAppEdit: true,
   run: async ({ app, version, ops }, context) => ({
     result: linked(context, await editDraft(context, app, ops, version)),
   }),

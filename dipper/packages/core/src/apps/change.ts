@@ -20,8 +20,8 @@ export interface Change {
    * command arrived: a rename that waited behind a lock is refused by that lock.
    */
   readonly open: (context: Context, id: string) => Promise<App>;
-  /** The top-level keys of its file to set or remove. */
-  readonly keys: readonly KeyChange[];
+  /** The top-level keys of its file to set or remove, given the app as it is. */
+  readonly keys: (app: App) => readonly KeyChange[];
   /** The commit's one line for it as it was, such as: Rename app "Weekly sales" to "Sales by week". */
   readonly message: (app: App) => string;
   /** The groups and scopes to check in Cube when visibility changes. */
@@ -29,11 +29,15 @@ export interface Change {
 }
 
 /** Plan the settings edit against a particular version of the file. */
-function planned(context: Context, id: string, before: string | undefined, change: Change) {
+function planned(
+  context: Context,
+  id: string,
+  { before, app, change }: { before: string | undefined; app: App; change: Change },
+) {
   if (before === undefined) {
     throw new CommandError("not_found", `There is no app ${id}.`);
   }
-  const text = editYaml(before, change.keys);
+  const text = editYaml(before, change.keys(app));
   const checked = checkApp(parse(text), context.weekStart);
   if (!checked.ok) {
     throw new CommandError("invalid_input", checked.problems.join(" "));
@@ -54,15 +58,15 @@ export async function changeApp(
   if (change.sharing === undefined) {
     const app = await changeRepoFile(context, file, async (before) => {
       const current = await change.open(context, id);
-      const next = planned(context, id, before, change);
+      const next = planned(context, id, { before, app: current, change });
       return { ...next, message: change.message(current) };
     });
     return { app };
   }
 
   const checkedText = await repoText(context.repoDir, file);
-  await change.open(context, id);
-  const ready = planned(context, id, checkedText, change);
+  const opened = await change.open(context, id);
+  const ready = planned(context, id, { before: checkedText, app: opened, change });
   const { problems, restricted } = await checkSharing(ready.result, context.cube, change.sharing);
   if (problems.length > 0) {
     throw new CommandError("invalid_input", problems.join(" "));

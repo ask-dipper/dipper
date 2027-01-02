@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { App, CustomSavedChecks, CustomReview, Dataset } from "@dipper/contracts";
-import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
@@ -408,9 +407,6 @@ async function readDraftPackage(
   id: string,
   paths?: readonly string[],
 ): Promise<CustomPackageView> {
-  if (!hasRole(context.person, "editor")) {
-    throw new CommandError("forbidden", "Only editors can read an app's draft.");
-  }
   const opened = await openCustom(context, id, { change: false });
   const { draft, custom } = customDraftIn(opened);
   const { app, review, problems } = evaluateDraft(context, opened, draft, custom);

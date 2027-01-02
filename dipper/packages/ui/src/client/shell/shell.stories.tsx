@@ -176,7 +176,7 @@ export const ChatExpanded: Story = {
 /** Weekly sales as an editor sees it, wearing a globe in sky blue. */
 const SALES = liveApp(
   { ...WEEKLY_SALES, icon: "globe", color: "sky" },
-  { edit: true, setVisibility: true, archive: true },
+  { edit: true, comment: true, settings: true, setVisibility: true, archive: true },
 );
 
 /** Weekly sales at whatever address Storybook draws on. */

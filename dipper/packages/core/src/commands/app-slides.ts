@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import Type, { type Static } from "typebox";
 import {
+  type App,
   AppId,
   AssetId,
   captureSlideAsLayout,
@@ -30,6 +31,7 @@ import {
   changeSlideThread,
   readSlideComments,
 } from "../apps/slides-comments.ts";
+import { mustComment } from "../apps/permissions.ts";
 import { addSlideImage, fetchSlideImage, readSlideImage } from "../apps/slides-images.ts";
 import { feedsModel } from "../surface.ts";
 
@@ -43,15 +45,23 @@ function notADeck(id: string): CommandError {
  * The deck's slides, for someone who can open it: anyone who can see it once it's published, and
  * before that only the editors who can open its draft. Its comments follow the same access.
  */
-async function openSlides(context: Context, id: string): Promise<Slides> {
+async function openDeck(context: Context, id: string): Promise<App & { readonly slides: Slides }> {
   const published = (await publishedText(context.repoDir, id)) !== undefined;
   const app = published
     ? await findApp(context, id)
     : (await openAppDraft(context, id, { change: false })).app;
-  if (app.slides === undefined) {
+  const { slides } = app;
+  if (slides === undefined) {
     throw notADeck(id);
   }
-  return app.slides;
+  return { ...app, slides };
+}
+
+/** The deck, for someone who may comment on it. */
+async function openToComment(context: Context, id: string): ReturnType<typeof openDeck> {
+  const app = await openDeck(context, id);
+  mustComment(app, context.person);
+  return app;
 }
 
 export const appSlidesBrandGet = defineCommand({
@@ -169,6 +179,7 @@ export const appSlidesImagesAdd = defineCommand({
   mcp: false,
   draft: true,
   role: "editor",
+  orAppEdit: true,
   run: async ({ app, name, dataUrl }, context) => {
     await openDeckToChange(context, app);
     return { result: await addSlideImage(context, app, { name, dataUrl }) };
@@ -189,6 +200,7 @@ export const appSlidesImagesFetch = defineCommand({
   mcp: false,
   draft: true,
   role: "editor",
+  orAppEdit: true,
   run: async ({ app, url }, context) => {
     await openDeckToChange(context, app);
     const { id, name } = await fetchSlideImage(context, app, url);
@@ -205,7 +217,7 @@ export const appSlidesImagesGet = defineCommand({
   mcp: false,
   role: "viewer",
   run: async ({ app, id }, context) => {
-    await openSlides(context, app);
+    await openDeck(context, app);
     const image = await readSlideImage(context, app, id);
     if (image === undefined) {
       throw new CommandError("not_found", `The deck has no picture ${id}.`);
@@ -224,7 +236,7 @@ export const appSlidesCommentsList = defineCommand({
   role: "viewer",
   example: { app: "monthly-review" },
   run: async ({ app }, context) => {
-    await openSlides(context, app);
+    await openDeck(context, app);
     return { result: { threads: await readSlideComments(context, app) } };
   },
 });
@@ -246,7 +258,7 @@ function signed(text: string, context: Context): SlideCommentThread["messages"][
 export const appSlidesCommentsAdd = defineCommand({
   name: "app.slides.comments.add",
   description:
-    "Pins a comment to an element or a region of a slide, signed with the caller's name. Anyone who can open the deck may. The new thread is first in the result.",
+    "Pins a comment to an element or a region of a slide, signed with the caller's name. Anyone who can comment on the deck may. The new thread is first in the result.",
   input: Type.Object(
     {
       app: AppId,
@@ -263,7 +275,7 @@ export const appSlidesCommentsAdd = defineCommand({
   mcp: false,
   role: "viewer",
   run: async ({ app, anchor, text, aimedAtDipper }, context) => {
-    const { slides } = await openSlides(context, app);
+    const { slides } = (await openToComment(context, app)).slides;
     const slide = slides.find((each) => each.id === anchor.slideId);
     const message = signed(text, context);
     const thread: SlideCommentThread = {
@@ -286,14 +298,14 @@ export const appSlidesCommentsAdd = defineCommand({
 export const appSlidesCommentsReply = defineCommand({
   name: "app.slides.comments.reply",
   description:
-    "Replies to a comment thread on a slide deck, signed with the caller's name. Anyone who can open the deck may.",
+    "Replies to a comment thread on a slide deck, signed with the caller's name. Anyone who can comment on the deck may.",
   input: Type.Object({ app: AppId, thread: ThreadId, text: CommentText }, strict),
   output: COMMENTS_RESULT,
   effects: "write",
   mcp: false,
   role: "viewer",
   run: async ({ app, thread, text }, context) => {
-    await openSlides(context, app);
+    await openToComment(context, app);
     const message = signed(text, context);
     const threads = await changeSlideThread(context, app, thread, (now) => ({
       ...now,
@@ -306,14 +318,14 @@ export const appSlidesCommentsReply = defineCommand({
 export const appSlidesCommentsResolve = defineCommand({
   name: "app.slides.comments.resolve",
   description:
-    "Resolves a comment thread on a slide deck, or opens it again with resolved: false. Anyone who can open the deck may.",
+    "Resolves a comment thread on a slide deck, or opens it again with resolved: false. Anyone who can comment on the deck may.",
   input: Type.Object({ app: AppId, thread: ThreadId, resolved: Type.Boolean() }, strict),
   output: COMMENTS_RESULT,
   effects: "write",
   mcp: false,
   role: "viewer",
   run: async ({ app, thread, resolved }, context) => {
-    await openSlides(context, app);
+    await openToComment(context, app);
     const by = { resolvedBy: context.person.email, resolvedAt: context.now().toISOString() };
     const threads = await changeSlideThread(context, app, thread, (now) => {
       const { resolvedBy: _by, resolvedAt: _at, ...open } = now;

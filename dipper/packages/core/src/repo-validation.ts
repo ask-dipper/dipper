@@ -13,6 +13,8 @@ export interface Repo {
   readonly scopes?: readonly string[];
   /** The scopes each group carries, which everyone in the group holds. */
   readonly carried?: ReadonlyMap<string, readonly string[]>;
+  /** Every name Cube gets for each person, by their email's key. */
+  readonly held?: ReadonlyMap<string, readonly string[]>;
 }
 
 interface Invalid {
