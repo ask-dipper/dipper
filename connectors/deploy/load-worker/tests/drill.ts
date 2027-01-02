@@ -523,7 +523,8 @@ const together: [string, () => Promise<void>][] = [
     async () => {
       put("go");
       await until("no build", () => [...builds.values()].every((b) => b.ends < Date.now()));
-      buildMs = 4000;
+      // Long enough for the other three loads to end during it on a busy machine.
+      buildMs = 10_000;
       const was = builds.size;
       const first = await begin("roster");
       await until("a build", () => builds.has(first));
