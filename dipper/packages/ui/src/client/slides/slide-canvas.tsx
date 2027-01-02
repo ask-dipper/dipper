@@ -14,6 +14,7 @@ import {
   type SlideLogo,
 } from "@dipper/core/browser";
 import {
+  fontFamilyValue,
   boxPositionOf,
   inLayerOrder,
   slideBgOf,
@@ -276,7 +277,10 @@ export function SlideFooter({
         <span />
         <Logo context={context} corner="top_right" />
       </div>
-      <div className={`${row} bottom-6`} style={{ color: themePalette(theme).muted }}>
+      <div
+        className={`${row} bottom-6`}
+        style={{ color: themePalette(theme).muted, fontFamily: fontFamilyValue(theme.bodyFont) }}
+      >
         <Logo context={context} corner="bottom_left" />
         <span className="flex-1">{theme.footer}</span>
         {theme.showSlideNumbers === true ? (

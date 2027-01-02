@@ -252,6 +252,13 @@ const WORDINGS = new Map<string, Worded>([
       effect: "Everyone sees the new name on the Apps page. Who can see each app stays the same.",
     }),
   ],
+  [
+    "app.slides.comments.reply",
+    (input) => ({
+      question: "Reply to this comment on the deck?",
+      effect: `Everyone who can open the deck sees it straight away: “${String(fieldsOf(input).get("text"))}”`,
+    }),
+  ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", (input, shown) => publishAnywayWording(input, shown) ?? publishWording(input)],
@@ -277,6 +284,7 @@ const SETTING_VERBS: Readonly<Record<string, string>> = {
   icon: "Change the icon of",
   folder: "Change the folder of",
   visibility: "Change who can see",
+  people: "Change who can see, comment on or edit",
   owner: "Change the owner of",
 };
 

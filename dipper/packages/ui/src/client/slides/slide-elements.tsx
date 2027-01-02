@@ -106,7 +106,7 @@ export function fontSizeOf(element: TextElement): number {
   return element.role === undefined ? 20 : ROLE_SIZE[element.role];
 }
 
-function fontFamilyValue(spec: string | undefined): string | undefined {
+export function fontFamilyValue(spec: string | undefined): string | undefined {
   if (spec === undefined || spec.trim() === "") {
     return undefined;
   }
