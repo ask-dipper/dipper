@@ -147,7 +147,7 @@ it("draws a custom component at its full size, and refuses to publish one that t
   }
 }, 120_000);
 
-it("gives each slide a page of its own, and pictures a deck as it was just saved it", async () => {
+it("gives each slide a page of its own, and pictures a deck as it was just saved", async () => {
   await using privateRoot = await mkdtempDisposable(join(tmpdir(), "deck-export-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
   const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
