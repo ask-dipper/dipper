@@ -14,10 +14,12 @@ import {
   findCube,
   membersOf,
   readModel,
+  sqlOf,
   type ModelCube,
   type ModelMember,
   type PolicyEntry,
 } from "../model/model.ts";
+import { usesMemberInModelSql } from "../model/refs.ts";
 import { modelUses } from "../model-uses.ts";
 import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
@@ -70,12 +72,31 @@ async function asked(context: Context, draft: AudienceDraft, now: string[]): Pro
   return groups;
 }
 
-/** The words a member's SQL and filters hold, which name the columns it reads. */
-const wordsIn = ({ sql = "", filters = [] }: ModelMember): string[] =>
-  [sql, ...filters.map((filter) => filter.sql)]
-    .join(" ")
-    .split(/[^A-Za-z0-9_]+/)
-    .filter((word) => word !== "" && word !== "CUBE");
+/** The member, and every other member of the cube its SQL names, directly or through another. */
+function membersBehind(cube: ModelCube, member: ModelMember): Set<ModelMember> {
+  const behind = new Set([member]);
+  // A set gives what is added while it is read, so each member's own members are followed too.
+  for (const each of behind) {
+    for (const other of membersOf(cube)) {
+      const target = { cube: cube.name, member: other.name };
+      if (sqlOf(each).some((sql) => usesMemberInModelSql(sql, target, true))) {
+        behind.add(other);
+      }
+    }
+  }
+  return behind;
+}
+
+/** The words the SQL a member reads holds, through the members it names, which name its columns. */
+const wordsIn = (cube: ModelCube, member: ModelMember): string[] => [
+  ...new Set(
+    [...membersBehind(cube, member)]
+      .flatMap(sqlOf)
+      .join(" ")
+      .split(/[^A-Za-z0-9_]+/)
+      .filter((word) => word !== "" && word !== "CUBE"),
+  ),
+];
 
 /** Why a new group doesn't see a member, in words. */
 interface Kept {
@@ -105,7 +126,7 @@ function shownTo(group: string, cube: ModelCube, others: readonly Peer[]): Shown
       ];
     }
     const hides = others.flatMap((other) =>
-      wordsIn(member)
+      wordsIn(cube, member)
         .filter((column) => !peersShow([other], group, column))
         .map((column) => `the ${other.cube.name} cube hides ${column} from it.`),
     );

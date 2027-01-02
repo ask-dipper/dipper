@@ -58,14 +58,14 @@ function unkeyed(text: string, cube: ModelCube): string {
     );
 }
 
-/** The file with the columns marked as the key: a dimension that reads the one column, or a hidden one. */
+/** The file with the columns marked as the key: the dimension that reads them, or a new hidden one. */
 function keyed(
   text: string,
   cube: ModelCube,
   columns: readonly string[],
 ): { text: string; added?: string } {
-  const [only, ...more] = columns;
-  const reads = (cube.dimensions ?? []).find(({ sql }) => more.length === 0 && sql === only);
+  const sql = joinedKeySql(columns);
+  const reads = (cube.dimensions ?? []).find((each) => each.sql === sql);
   if (reads !== undefined) {
     const shown = reads.public === undefined ? { public: true } : {};
     return {
@@ -81,7 +81,7 @@ function keyed(
   }
   const dimension = {
     name,
-    sql: joinedKeySql(columns),
+    sql,
     type: "string",
     primary_key: true,
     public: false,
@@ -92,13 +92,12 @@ function keyed(
   };
 }
 
-/** Throws when the one column asked for is the cube's one key already. */
+/** Throws when what was asked for is the cube's one key already. */
 function mustChange(cube: ModelCube, columns: readonly string[]): void {
   const now = (cube.dimensions ?? []).filter(({ primary_key: key }) => key === true);
   const [was, ...others] = now;
-  const [only, ...more] = columns;
-  if (others.length === 0 && more.length === 0 && only !== undefined && was?.sql === only) {
-    throw invalidInput(`${only} is already the key of ${cube.name}.`);
+  if (others.length === 0 && was?.sql === joinedKeySql(columns)) {
+    throw invalidInput(`${columns.join(", ")} is already the key of ${cube.name}.`);
   }
 }
 
