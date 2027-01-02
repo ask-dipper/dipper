@@ -83,6 +83,18 @@ export const SlideTheme = Type.Object(
 );
 export type SlideTheme = Static<typeof SlideTheme>;
 
+/** Fonts most computers have, so a deck looks the same where it is opened. */
+export const SLIDE_FONTS: readonly string[] = [
+  "Arial",
+  "Helvetica Neue",
+  "Avenir Next",
+  "Trebuchet MS",
+  "Verdana",
+  "Georgia",
+  "Times New Roman",
+  "Menlo",
+];
+
 const TextRole = Type.Enum([
   "eyebrow",
   "title",
@@ -103,6 +115,13 @@ export const TextElement = Type.Object(
     content: Type.String({ maxLength: 8000 }),
     align: Type.Optional(Type.Enum(["left", "center", "right"])),
     fontSize: Type.Optional(Type.Number({ minimum: 10, maximum: 180 })),
+    font: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 80,
+        description: `A font for this text alone, such as ${SLIDE_FONTS.join(", ")}. Left out, it has the deck's title or body font.`,
+      }),
+    ),
     bold: Type.Optional(Type.Boolean()),
     italic: Type.Optional(Type.Boolean()),
     color: Type.Optional(HexColor),

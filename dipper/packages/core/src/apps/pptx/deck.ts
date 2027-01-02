@@ -127,7 +127,7 @@ function textShapeXml(
     bold: el.bold === true || BOLD_ROLES.has(role),
     italic: el.italic === true,
     colorHex: textColorOf(el, pal),
-    font: HEADING_ROLES.has(role) ? pal.titleFont : pal.bodyFont,
+    font: el.font ?? (HEADING_ROLES.has(role) ? pal.titleFont : pal.bodyFont),
     align: alignAttr(el.align),
     spcAft: role === "body" ? 400 : undefined,
   });

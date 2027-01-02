@@ -1,6 +1,6 @@
 // Minimal top toolbar (View, Add slide, Present, Brand, Comments, Share), floating bottom insert dock,
 // and contextual selected-element formatting bar for Dipper Slides.
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   AlertTriangleIcon,
   AlignCenterIcon,
@@ -36,10 +36,11 @@ import type {
   SlideElement,
   TextElement,
 } from "@dipper/core/browser";
-import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
 import type { useCopy } from "../components/copy.ts";
+import type { ElementPatch } from "./deck-ops.ts";
+import { FontMenu } from "./font-menu.tsx";
 import { fontSizeOf } from "./slide-elements.tsx";
+import { ToolbarMenu } from "./toolbar-menu.tsx";
 
 type CopyState = ReturnType<typeof useCopy>["state"];
 
@@ -70,10 +71,6 @@ interface SlidesToolbarProps {
   readonly onJumpToIssue: (slideId: string, elementId?: string) => void;
 }
 
-const GHOST_BTN =
-  "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-label font-medium text-fg-2 transition-colors hover:bg-muted hover:text-foreground";
-const GHOST_ACTIVE =
-  "inline-flex h-8 items-center gap-1.5 rounded-md bg-muted px-2.5 text-label font-medium text-foreground transition-colors";
 const ICON_BTN =
   "inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 text-fg-2 transition-colors hover:bg-muted hover:text-foreground";
 const ICON_ACTIVE =
@@ -121,30 +118,6 @@ function LayoutThumbGraphic({ id }: { readonly id: string }): ReactNode {
 }
 
 /** A toolbar button and what it opens, which Esc or a press outside closes. */
-function ToolbarMenu({
-  button,
-  align = "start",
-  className,
-  children,
-}: {
-  readonly button: ReactNode;
-  readonly align?: "start" | "end";
-  readonly className: string;
-  readonly children: (close: () => void) => ReactNode;
-}): ReactNode {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={open ? GHOST_ACTIVE : GHOST_BTN}>{button}</PopoverTrigger>
-      <PopoverContent align={align} sideOffset={6} className={cn("rounded-card", className)}>
-        {children(() => {
-          setOpen(false);
-        })}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function AddSlideMenu({
   layouts,
   onPick,
@@ -636,12 +609,11 @@ function TextFormatButtons({
   onUpdate,
 }: {
   readonly element: TextElement;
-  readonly onUpdate: (patch: Partial<SlideElement>) => void;
+  readonly onUpdate: (patch: ElementPatch) => void;
 }): ReactNode {
   const size = fontSizeOf(element);
   return (
     <>
-      <div className="mx-1 h-4 w-px bg-border" />
       <FontSizeButtons
         size={size}
         onChange={(fontSize) => {
@@ -695,7 +667,7 @@ export function ElementFormatBar({
   onRemove,
 }: {
   readonly element: SlideElement;
-  readonly onUpdate: (patch: Partial<SlideElement>) => void;
+  readonly onUpdate: (patch: ElementPatch) => void;
   readonly onDuplicate: () => void;
   readonly onRemove: () => void;
 }): ReactNode {
@@ -705,7 +677,13 @@ export function ElementFormatBar({
       <span className="px-1 text-caption font-medium text-muted-foreground capitalize">
         {element.kind}
       </span>
-      {element.kind === "text" ? <TextFormatButtons element={element} onUpdate={onUpdate} /> : null}
+      {element.kind === "text" ? (
+        <>
+          <div className="mx-1 h-4 w-px bg-border" />
+          <FontMenu value={element.font} onUpdate={onUpdate} />
+          <TextFormatButtons element={element} onUpdate={onUpdate} />
+        </>
+      ) : null}
       <div className="mx-1 h-4 w-px bg-border" />
       <button
         type="button"

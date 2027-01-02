@@ -52,6 +52,7 @@ import {
   mapSlide,
   moveSlideToIndex,
   patchElement,
+  type ElementPatch,
 } from "./deck-ops.ts";
 
 type ExportFormat = "pdf" | "png" | "pptx";
@@ -174,7 +175,7 @@ interface SlideStageProps {
   readonly onPinComment: (anchor: CommentAnchor) => void;
   readonly context: SlideRenderContext;
   readonly onSelect: (id: string | null) => void;
-  readonly onUpdateElement: (id: string, patch: Partial<SlideElement>) => void;
+  readonly onUpdateElement: (id: string, patch: ElementPatch) => void;
   readonly onDuplicateElement: () => void;
   readonly onRemoveElement: (id: string) => void;
   readonly onAddElement: (kind: "text" | "shape") => void;
@@ -350,7 +351,7 @@ function useElementMutations(
   setSelectedId: (id: string | null) => void,
 ) {
   const updateElement = useCallback(
-    (elementId: string, patch: Partial<SlideElement>) => {
+    (elementId: string, patch: ElementPatch) => {
       if (activeSlide !== undefined) {
         commit((d) =>
           mapSlide(d, activeSlide.id, (s) => ({

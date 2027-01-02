@@ -131,3 +131,9 @@ it("draws a line as thin as the page does, and keeps a shape's transparency", ()
     '<a:srgbClr val="112233"><a:alpha val="40000"/></a:srgbClr>',
   );
 });
+
+it("writes a text in the font of its own", () => {
+  const words = { id: "say", kind: "text", at, content: "Hello" } as const;
+  expect(fileOf([{ ...words, font: "Georgia" }])).toContain('<a:latin typeface="Georgia"/>');
+  expect(fileOf([words])).not.toContain("Georgia");
+});

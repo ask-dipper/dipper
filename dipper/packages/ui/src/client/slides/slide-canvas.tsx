@@ -19,7 +19,7 @@ import {
   type SlideRenderContext,
 } from "./slide-elements.tsx";
 import { CommentOverlay } from "./comment-overlay.tsx";
-import { limitPulledEdges, movedBox } from "./deck-ops.ts";
+import { limitPulledEdges, movedBox, type ElementPatch } from "./deck-ops.ts";
 import { snapMoveBox, snapResizeBox, type GuideLine } from "./snap-guides.ts";
 
 interface SlideCanvasProps {
@@ -37,8 +37,7 @@ interface SlideCanvasProps {
   readonly onSelectComment?: ((id: string) => void) | undefined;
   readonly onPinComment?: ((anchor: CommentAnchor) => void) | undefined;
   readonly onSelect?: ((elementId: string | null) => void) | undefined;
-  readonly onUpdateElement?:
-    ((elementId: string, patch: Partial<SlideElement>) => void) | undefined;
+  readonly onUpdateElement?: ((elementId: string, patch: ElementPatch) => void) | undefined;
   readonly className?: string | undefined;
 }
 
@@ -118,7 +117,7 @@ function useElementDrag(
   drag: DragState | null,
   elements: readonly SlideElement[],
   scale: number,
-  onUpdateElement: ((elementId: string, patch: Partial<SlideElement>) => void) | undefined,
+  onUpdateElement: ((elementId: string, patch: ElementPatch) => void) | undefined,
   onGuides: (guides: readonly GuideLine[]) => void,
   onEnd: () => void,
 ): void {

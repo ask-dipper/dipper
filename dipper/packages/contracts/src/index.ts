@@ -378,6 +378,7 @@ export type { CustomComponent } from "./apps/kinds/custom.ts";
 export {
   SLIDE_WIDTH,
   SLIDE_HEIGHT,
+  SLIDE_FONTS,
   SlideId,
   SlideBox,
   SlideLayoutName,

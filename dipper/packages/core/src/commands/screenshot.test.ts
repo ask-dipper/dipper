@@ -97,3 +97,35 @@ it("takes steps before a custom app's picture, and refuses them for a dashboard"
     },
   });
 });
+
+it("pictures one slide of a deck, and says to when the deck is too long for one picture", async () => {
+  const captures: Capture[] = [];
+  const repo = await draftsRepo(fake.cube);
+  const li = "li@acme.com";
+  const ids = Array.from({ length: 9 }, (_, index) => `p${String(index + 1)}`);
+  await repo.run(li, "app.create", { kind: "slides", app: "deck", title: "Deck" });
+  const ops = ids.map((id) => ({ op: "slide.add", slide: { id, elements: [] } }));
+  expect(await repo.run(li, "app.edit", { app: "deck", ops })).toMatchObject({ ok: true });
+  const draw = async (input: object) =>
+    runCommand(
+      "view.screenshot",
+      { app: "deck", draft: true, ...input },
+      {
+        ...repo.as(li),
+        webUrl: WEB,
+        capture: async (capture) => {
+          captures.push(capture);
+          return Promise.resolve(JPEG);
+        },
+      },
+    );
+  const named: unknown = expect.stringContaining("p9");
+  expect(await draw({})).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message: named },
+  });
+  expect(await draw({ slide: "gone" })).toMatchObject({ ok: false, error: { code: "not_found" } });
+  expect(captures).toEqual([]);
+  expect(await draw({ slide: "p9" })).toMatchObject({ ok: true });
+  expect(new URL(captures[0]?.url ?? WEB).searchParams.get("slide")).toBe("p9");
+});

@@ -74,7 +74,7 @@ Every element has an `id`, a `kind` and a place on the canvas, `at: { x, y, w, h
 
 | Kind | What it takes |
 |---|---|
-| `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
+| `text` | `content`, `role` (`eyebrow`, `title`, `subtitle`, `heading`, `body`, `callout`, `footnote`), `font`, `fontSize`, `bold`, `italic`, `align`, `color`, `background` |
 | `component` | `component`: a chart, table or KPI as `component.add` takes it on a dashboard, without `id` and `at`. Its `type` is `kpi`, `line`, `bar`, `stacked_bar`, `area`, `stacked_area`, `combo`, `scatter` or `table`, and it reads one of the deck's datasets |
 | `shape` | `shape` (`rect`, `rounded`, `pill`, `divider`, `line`, `arrow`), `fill`, `stroke`, `label` |
 | `image` | `asset` (the id of a picture in the deck, which `app.slides.images.fetch` copies there from a web address) or `src` (an HTTPS address, blank in screenshots and downloaded files), `alt`, `fit` (`contain`, `cover`) |
@@ -89,13 +89,14 @@ Run `app.check` on the draft. `slides` lists what looks wrong:
 { "command": "app.check", "input": { "app": "october-review", "draft": true } }
 ```
 
-Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so open the draft to see that each number shows. When the person is ready, publish with `draft.publish`.
+Fix every error, such as a box outside the slide or a dataset that doesn't exist, and every warning, such as text that overflows, overlaps or is hard to read. The check doesn't look inside a dataset, so picture each slide with `view.screenshot` (`draft: true` and the `slide` id) to see that each number shows. When the person is ready, publish with `draft.publish`.
 
 ## What people do on the deck's page
 
 These are done on the page, not in chat, so tell the person where to find them:
 
 - **Filter it:** a deck with `inputs` shows them above the slides, and a downloaded file uses the values picked there.
+- **Change a font:** select a text and pick one from the font menu. **Theme font** goes back to the deck's own.
 - **Add a picture:** choose **Add image** under the slide and pick a PNG, JPEG or SVG of up to 3 MB.
 - **Export:** publish the deck, choose **Share**, then **PowerPoint (.pptx)**, **PDF (16:9 deck)** or **PNG (current slide)**.
 - **Freeze the numbers:** choose **View → Freeze numbers**, then publish. The deck keeps the numbers it showed at that moment until someone chooses **Unfreeze numbers**. Dipper keeps the rows in its database, and each person still sees only the numbers their access allows.

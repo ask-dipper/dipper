@@ -105,7 +105,14 @@ export function fontSizeOf(element: TextElement): number {
   return element.role === undefined ? 20 : ROLE_SIZE[element.role];
 }
 
-function textFontFamilyOf(role: TextElement["role"], theme?: SlideTheme): string | undefined {
+/** The font the text is drawn in: its own, or its theme's. */
+function textFontFamilyOf(
+  { font, role }: TextElement,
+  theme: SlideTheme | undefined,
+): string | undefined {
+  if (font !== undefined) {
+    return font;
+  }
   const isHeading = role === "title" || role === "heading" || role === "callout";
   return isHeading ? theme?.titleFont : theme?.bodyFont;
 }
@@ -115,7 +122,7 @@ function textStyle(element: TextElement, theme?: SlideTheme): CSSProperties {
   const display = role === "title" || role === "callout";
   const weight = element.bold === true || role === "title" ? 700 : 400;
   return {
-    fontFamily: textFontFamilyOf(role, theme),
+    fontFamily: textFontFamilyOf(element, theme),
     fontSize: `${String(fontSizeOf(element))}px`,
     lineHeight: display ? 1.12 : 1.38,
     fontWeight: weight,

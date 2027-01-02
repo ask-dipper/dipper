@@ -13,7 +13,7 @@ import { offers } from "../surface.ts";
 import { scratchTarget } from "./app-custom-scratch.ts";
 import { draftQuery } from "./draft-query.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
-import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
+import { Screenshot, AppId, Name, SlideId, type App } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { failure, type Envelope } from "../calls/command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
@@ -21,7 +21,13 @@ import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import type { ScriptCall } from "../sandbox/protocol.ts";
 import { capturePage, MAX_SCREENSHOT_BYTES, type Capture } from "../apps/render.ts";
-import { appCaptureTarget, checkPlaced, pageTarget } from "../apps/capture-target.ts";
+import {
+  appCaptureTarget,
+  checkDeckFits,
+  checkPlaced,
+  checkSlide,
+  pageTarget,
+} from "../apps/capture-target.ts";
 
 const JPEG: Static<typeof Screenshot>["mimeType"] = "image/jpeg";
 
@@ -46,8 +52,9 @@ function dashboardTarget(
   inputs: Readonly<Record<string, unknown>>,
   context: Context,
   draft: boolean,
+  slide: string | undefined,
 ): ReturnType<typeof appCaptureTarget> {
-  const target = appCaptureTarget(app, inputs, context, NO_SCREENSHOTS);
+  const target = appCaptureTarget(app, inputs, context, NO_SCREENSHOTS, slide);
   if (!draft) {
     return target;
   }
@@ -74,10 +81,22 @@ function stepsBefore(
   return { before: async (page) => takeSteps(page, steps) };
 }
 
+/** The part of the app the picture is of is there, and small enough to picture. */
+function checkPart(app: App, component: string | undefined, slide: string | undefined): void {
+  if (component !== undefined) {
+    checkPlaced(app, component);
+  }
+  if (slide === undefined) {
+    checkDeckFits(app);
+  } else {
+    checkSlide(app, slide);
+  }
+}
+
 export const viewScreenshot = defineCommand({
   name: "view.screenshot",
   description:
-    "Takes a picture of a published app, an app's draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. For a custom app, steps first click, fill, select and drag, as in app.custom.interact, to picture a dialog, menu or tab that isn't there when the app opens. Nothing they save is kept, and if one fails there is no picture. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
+    "Takes a picture of a published app, an app's draft (draft: true), one dashboard component, or one slide of a deck, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. For a custom app, steps first click, fill, select and drag, as in app.custom.interact, to picture a dialog, menu or tab that isn't there when the app opens. Nothing they save is kept, and if one fails there is no picture. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
   input: Type.Object(
     {
       app: AppId,
@@ -90,6 +109,11 @@ export const viewScreenshot = defineCommand({
       inputs: Type.Optional(InputValues),
       hub: InHub,
       component: Type.Optional(Name),
+      slide: Type.Optional({
+        ...SlideId,
+        description:
+          "One slide of a deck, by its id, hidden or not. Left out, the picture holds every slide that isn't hidden.",
+      }),
       steps: Type.Optional(InteractionSteps),
     },
     { additionalProperties: false },
@@ -104,14 +128,12 @@ export const viewScreenshot = defineCommand({
     const inputs = await inputsIn(context, app, input);
     // Checked here so a bad value fails now, not as an error drawn inside the page.
     inputValues(app, inputs, context.weekStart);
-    const { component } = input;
+    const { component, slide } = input;
     const steps = stepsBefore(app, input.steps);
-    if (component !== undefined) {
-      checkPlaced(app, component);
-    }
+    checkPart(app, component, slide);
     const target =
       app.custom === undefined
-        ? dashboardTarget(app, inputs, context, draft)
+        ? dashboardTarget(app, inputs, context, draft, slide)
         : pageTarget(
             app,
             new URLSearchParams({ customCapture: draft ? "draft" : "published" }),
@@ -128,7 +150,7 @@ export const viewScreenshot = defineCommand({
     if (bytes.length > MAX_SCREENSHOT_BYTES) {
       throw new CommandError(
         "invalid_input",
-        "The picture is too large to send to the AI model. Capture one component instead.",
+        "The picture is too large to send to the AI model. Capture one component or slide instead.",
       );
     }
     return {

@@ -22,6 +22,7 @@ import {
 import { Problem } from "../states/problem.tsx";
 import type { BrandChange } from "./brand-change.ts";
 import { nextSlideItemId } from "./deck-ops.ts";
+import { fontChoices } from "./font-menu.tsx";
 
 interface BrandStudioPanelProps {
   readonly library: WorkspaceSlideLibrary;
@@ -107,8 +108,6 @@ const THEME_COLOR_FIELDS: readonly {
   { key: "accent", label: "Accent" },
 ];
 
-const FONT_CHOICES = ["Helvetica Neue", "Georgia", "Trebuchet MS", "Avenir Next", "Menlo"];
-
 function FontRow({
   label,
   value,
@@ -118,8 +117,7 @@ function FontRow({
   readonly value: string | undefined;
   readonly onChange: (next: string | undefined) => void;
 }): ReactNode {
-  const choices =
-    value !== undefined && !FONT_CHOICES.includes(value) ? [value, ...FONT_CHOICES] : FONT_CHOICES;
+  const choices = fontChoices(value);
   return (
     <div className="flex flex-col gap-1">
       <span className="text-caption text-fg-2">{label}</span>
@@ -134,7 +132,7 @@ function FontRow({
             style={{ fontFamily: font }}
             className={`rounded-chip border px-1.5 py-0.5 text-caption ${value === font ? "border-ring bg-muted text-foreground" : "border-border bg-card text-fg-2 hover:text-foreground"}`}
           >
-            {font.split(" ")[0]}
+            {font}
           </button>
         ))}
       </div>
