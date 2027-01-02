@@ -7,7 +7,7 @@ import { audienceText, onlyMe, type Audience } from "../library/share-schema.ts"
 import { withWriteLock } from "../repo/lock.ts";
 import { checkSkill, titleFromName } from "./file.ts";
 import { personalId, personalSkills, type PersonalSkill } from "./personal.ts";
-import { unavailable, workspaceSkill } from "./saved.ts";
+import { isWorkspaceName, unavailable } from "./saved.ts";
 
 interface Saved {
   readonly version: number;
@@ -32,7 +32,7 @@ export async function savePersonal(
       "Take access out of the file. skill.share says who else can run a personal skill.",
     );
   }
-  if ((await workspaceSkill(context, name)) !== undefined) {
+  if (await isWorkspaceName(context.repoDir, name)) {
     throw taken(name);
   }
   const { title = titleFromName(name), description, instructions, inputs = [], output } = skill;

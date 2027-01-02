@@ -6,17 +6,15 @@
 /** A number tag, with its words, and where it points: the result, the row, and the field. */
 export const VALUE_TAG = /\[([^\]]*)\]\(value:([\w-]+\/\d+\/[\w.]+)\)/g;
 
-const SCALES: Readonly<Record<string, number>> = {
-  k: 1e3,
-  thousand: 1e3,
-  m: 1e6,
-  million: 1e6,
-  b: 1e9,
-  billion: 1e9,
-};
+/** What a unit scales by, from its first letter: thousand or K, million, M, MM or mn, and so on. */
+const SCALES: Readonly<Record<string, number>> = { t: 1e3, k: 1e3, m: 1e6, b: 1e9 };
 
-/** A number in words: its sign, digits, decimals, and what it is scaled by, such as K or %. */
-const NUMBER = /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*(thousand|million|billion|[kmb]|%)?/i;
+/**
+ * A number in words: its sign, digits, decimals, and what it is scaled by, such as K or %. A letter
+ * that begins a word scales nothing, as in "12 bookings".
+ */
+const NUMBER =
+  /([-−(])?\s*[^\d\s.-]{0,3}?(\d+(?:\.(\d+))?)\s*(thousand|million|billion|(?:k|m[mn]?|bn?)(?!\p{L})|%)?/iu;
 
 /**
  * Whether the words say the stored value, as it rounds to the digits shown: $41.2K says 41,200
@@ -28,7 +26,7 @@ export function says(words: string, value: number): boolean {
     return false;
   }
   const [, sign, digits = "", decimals = "", unit = ""] = found;
-  const scale = SCALES[unit.toLowerCase()] ?? 1;
+  const scale = SCALES[unit.charAt(0).toLowerCase()] ?? 1;
   const shown = Number(digits) * scale * (sign === undefined ? 1 : -1);
   const within = 0.5 * 10 ** -decimals.length * scale * (1 + 1e-9);
   const stored = unit === "%" ? [value * 100, value] : [value];

@@ -129,9 +129,14 @@ export function valuesFor(
 const absent = (row: number): string =>
   `Row ${String(row)} is missing, or a value isn't a plain one.`;
 
-/** Just the declared columns, with an empty one as null. */
+/** Just the declared columns, with an empty one, blank text included, as null. */
 const only = (columns: readonly OutputColumn[], row: Row): Row =>
-  Object.fromEntries(columns.map(({ name }) => [name, row[name] ?? null]));
+  Object.fromEntries(
+    columns.map(({ name }) => {
+      const value = row[name] ?? null;
+      return [name, typeof value === "string" && value.trim() === "" ? null : value];
+    }),
+  );
 
 function tooLong(columns: readonly OutputColumn[], rows: readonly Row[]): string[] {
   const long = columns.filter(({ name }) =>

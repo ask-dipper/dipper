@@ -33,7 +33,7 @@ const InputField = Type.Object(
  */
 const FrontMatter = Type.Object({
   name: Type.String(),
-  description: Type.String({ minLength: 1, maxLength: 1024 }),
+  description: Type.String({ pattern: "\\S", maxLength: 1024 }),
   access: Type.Optional(
     Type.Object(
       { groups: Type.Array(Type.String({ minLength: 1 })) },
@@ -45,7 +45,7 @@ const FrontMatter = Type.Object({
   activation: Type.Optional(Type.Unknown()),
   inputs: Type.Optional(Type.Array(InputField, { maxItems: MAX_INPUTS })),
   output: Type.Optional(OutputColumns),
-  dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+  dipperTitle: Type.Optional(Type.String({ pattern: "\\S", maxLength: 120 })),
   dipperEnabled: Type.Optional(Type.Boolean()),
 });
 

@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from "bun:test";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
@@ -14,12 +15,13 @@ const quote = (steps: string, fields = "") => ({
 const LI = { people: ["li@acme.com"], groups: [], workspace: false };
 
 type Run = (command: string, input: unknown) => ReturnType<typeof runCommand>;
+let repoDir = "";
 let libraryDir = "";
 let sam: Run;
 let li: Run;
 let dev: Run;
 beforeEach(async () => {
-  const repoDir = await clientRepo(true);
+  repoDir = await clientRepo(true);
   libraryDir = await tempFolder();
   const as =
     (email: string): Run =>
@@ -104,4 +106,24 @@ it("switches a built-in skill off and on for the workspace", async () => {
   expect(await sam("skill.get", { name })).toMatchObject(refused("not_found"));
   expect(await dev("skill.switch", { name, enabled: true })).toMatchObject({ ok: true });
   expect(await sam("skill.get", { name })).toMatchObject({ ok: true });
+});
+
+it("leaves the rest of a skill's file as it was when it is switched off", async () => {
+  const use = "Use it when someone asks for a price. ".repeat(2).trim();
+  const text = quote("1. Read the list.", `inputs: [{ name: item, prompt: Which one? }]\n`).text;
+  const long = text.replace("Price a quote.", use);
+  await dev("skill.publish", { ...NAME, text: long });
+  expect(await dev("skill.switch", { ...NAME, enabled: false })).toMatchObject({ ok: true });
+  expect(await readFile(join(repoDir, "skills/price-a-quote/SKILL.md"), "utf8")).toBe(
+    long.replace("\n---\n\n", "\ndipperEnabled: false\n---\n\n"),
+  );
+});
+
+it("refuses a personal skill that could never run", async () => {
+  const blank = quote("1. Read the list.").text.replace("Price a quote.", '" "');
+  expect(await sam("skill.save", { ...NAME, text: blank })).toMatchObject(refused("invalid_input"));
+  // A workspace skill with a mistake in it still has its name.
+  await mkdir(join(repoDir, "skills/price-a-quote"), { recursive: true });
+  await writeFile(join(repoDir, "skills/price-a-quote/SKILL.md"), "No front matter.\n");
+  expect(await sam("skill.save", quote("1. Read the list."))).toMatchObject(refused("conflict"));
 });

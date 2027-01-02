@@ -138,6 +138,29 @@ it("holds choices, dates and numbers to what was declared", async () => {
   );
 });
 
+it("refuses a day no calendar has", async () => {
+  const due = (day: string) => ({ value: { rows: [{ row: 1, due: day }] } });
+  replies = [due("2026-02-30"), due("2026-02-28 09:30")];
+  const columns = [{ name: "due", type: "time", about: "When" }];
+  expect(await ask({ source: { rows: [{ orders: 3 }] }, columns }, on(SCRIPT))).toMatchObject({
+    result: { tables: { rows: { rows: [{ due: "2026-02-28 09:30" }] } } },
+  });
+  expect(asked[1]?.problem).toContain("due must be a date");
+});
+
+it("takes blank text for an empty cell, which only an optional column may hold", async () => {
+  const note = { name: "note", type: "string", about: "Anything odd", optional: true };
+  replies = [
+    { value: { rows: [{ row: 1, group_name: " ", note: "" }] } },
+    { value: { rows: [{ row: 1, group_name: "Fans", note: "" }] } },
+  ];
+  const input = { source: { rows: [{ orders: 3 }] }, columns: [...COLUMNS, note] };
+  expect(await ask(input, on(SCRIPT))).toMatchObject({
+    result: { tables: { rows: { rows: [{ orders: 3, group_name: "Fans", note: null }] } } },
+  });
+  expect(asked[1]?.problem).toBe("In row 1, group_name is missing.");
+});
+
 it("refuses a question that is too big or unclear before it costs anything", async () => {
   const script = on(SCRIPT);
   const rows = (count: number, note = "x") => ({
