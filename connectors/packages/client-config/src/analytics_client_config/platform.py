@@ -9,7 +9,11 @@ from analytics_client_config.reader import Reader
 PLATFORM_SETTINGS = {
     "alerts": ("slack",),
     "alerts.slack": ("dagster_url",),
-    "dbt": ("build_after_loads", "full_refresh_after_history"),
+    "dbt": (
+        "build_after_loads",
+        "full_refresh_after_history",
+        "drop_expired_checks",
+    ),
 }
 
 _URL = re.compile(r"https?://[^\s]+")
@@ -38,6 +42,9 @@ class Dbt:
     # A build the sensor requests for loaded history may need to reread
     # older rows than an incremental model usually sees.
     full_refresh_after_history: bool = False
+    # The sweep of dbt checks' scratch builds only reports the expired ones
+    # until this is on (ADR 0127).
+    drop_expired_checks: bool = False
 
 
 def alerts(reader: Reader) -> Alerts:
@@ -56,4 +63,5 @@ def dbt(reader: Reader) -> Dbt:
         full_refresh_after_history=reader.boolean(
             "full_refresh_after_history", default=False
         ),
+        drop_expired_checks=reader.boolean("drop_expired_checks", default=False),
     )

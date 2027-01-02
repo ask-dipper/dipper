@@ -140,6 +140,7 @@
   "docs.search": "4a177697",
   "draft.check": "a2bc9ff2",
   "draft.check.get": "66c7f4c1",
+  "draft.check.keep": "4e70b03b",
   "draft.discard": "3b893a17",
   "draft.get": "47ba7927",
   "draft.list": "bfaf1ace",

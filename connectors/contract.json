@@ -4327,6 +4327,19 @@
           }
         }
       },
+      "dbt_check_keep": {
+        "keep_dbt_check": {
+          "name": {
+            "type": "String",
+            "required": true
+          },
+          "days": {
+            "type": "Int",
+            "required": true
+          }
+        }
+      },
+      "dbt_check_sweep": {},
       "dbt_model_drop": {
         "drop_dbt_model": {
           "model": {
@@ -4606,7 +4619,8 @@
       ],
       "dbt": [
         "build_after_loads",
-        "full_refresh_after_history"
+        "full_refresh_after_history",
+        "drop_expired_checks"
       ],
       "pipes.<pipe>": [
         "schedule"
@@ -8251,6 +8265,14 @@
         "metadata": [
           "namespace",
           "dropped"
+        ]
+      },
+      "dbt_check_sweep": {
+        "settings": {},
+        "lane": "check",
+        "metadata": [
+          "drops",
+          "builds"
         ]
       },
       "dbt_model_drop": {

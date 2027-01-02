@@ -14,6 +14,13 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New `dbt_check_sweep` job finds the tables dbt checks left behind, every six
+  hours. It reports them, and deletes the expired ones once
+  `dbt.drop_expired_checks: true` is in `client.yaml`: a day after a check
+  ended, or sooner for one canceled or cut off. `dbt_check_keep` keeps a
+  check's tables for up to 14 days. Upgrade step: read the first sweep's report
+  in Dagster, keep any check still needed, then turn the setting on.
+
 ## 13.2.0
 
 - The separate load worker marks a request it refuses, such as one made before it

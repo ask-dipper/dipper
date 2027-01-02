@@ -32,7 +32,8 @@ node's message.
 
 Running again with the same name replaces that scratch build. A scratch
 namespace holds a copy of the client's models, so its schemas need the same
-care as the real ones; ``dbt_check_drop`` removes it.
+care as the real ones; ``dbt_check_drop`` removes it, and ``dbt_check_sweep``
+one left behind.
 """
 
 import os
@@ -40,6 +41,7 @@ import re
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import dagster as dg
@@ -354,6 +356,14 @@ def check_dbt_draft(
     log_skipped(context.log, report.skipped)
     context.log.info("dbt check passed in %s", report.namespace)
     return dg.Output(None, metadata=report.metadata())
+
+
+def ended_at(record: dg.RunRecord) -> datetime:
+    """When a run that is over ended. One canceled while it was queued has no
+    end, only the time Dagster last changed it."""
+    if record.end_time is not None:
+        return datetime.fromtimestamp(record.end_time, UTC)
+    return record.update_timestamp.astimezone(UTC)
 
 
 def active_check(instance: dg.DagsterInstance, name: str) -> dg.DagsterRun | None:
