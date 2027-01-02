@@ -258,14 +258,26 @@ export async function createCustomAppDraft(
   return readCustomDraftView(context, input.app);
 }
 
+function applyFontsPatch(doc: ReturnType<typeof formatted>, fonts: EditCustomInput["fonts"]): void {
+  if (fonts === undefined) {
+    return;
+  }
+  if (fonts === null || fonts.length === 0) {
+    doc.deleteIn(["custom", "fonts"]);
+  } else {
+    doc.setIn(["custom", "fonts"], fonts);
+  }
+}
+
 function applyManifestPatch(
   yamlText: string,
-  patch: Pick<EditCustomInput, "entry" | "capabilities" | "datasets" | "instructions">,
+  patch: Pick<EditCustomInput, "entry" | "fonts" | "capabilities" | "datasets" | "instructions">,
 ): string {
   const doc = formatted(yamlText);
   if (patch.entry !== undefined) {
     doc.setIn(["custom", "entry"], patch.entry);
   }
+  applyFontsPatch(doc, patch.fonts);
   if (patch.capabilities !== undefined) {
     doc.setIn(["custom", "capabilities"], patch.capabilities);
   }
@@ -291,6 +303,13 @@ function touchedWords(touched: readonly string[]): string[] {
   return [`update ${touched.length === 1 ? first : `${String(touched.length)} files`}`];
 }
 
+function fontsSummary(fonts: EditCustomInput["fonts"]): string | undefined {
+  if (fonts === undefined) {
+    return undefined;
+  }
+  return fonts === null || fonts.length === 0 ? "clear fonts" : "update fonts";
+}
+
 function defaultEditSummary(input: EditCustomInput, touched: readonly string[]): string {
   if (input.summary !== undefined) {
     return input.summary;
@@ -308,12 +327,17 @@ function defaultEditSummary(input: EditCustomInput, touched: readonly string[]):
   if (input.entry !== undefined) {
     parts.push(`set entry to ${input.entry}`);
   }
+  const fontPart = fontsSummary(input.fonts);
+  if (fontPart !== undefined) {
+    parts.push(fontPart);
+  }
   return parts.length > 0 ? parts.join(", ") : "edit custom app";
 }
 
 function hasEditPatch(input: EditCustomInput): boolean {
   return (
     input.entry !== undefined ||
+    input.fonts !== undefined ||
     input.capabilities !== undefined ||
     input.datasets !== undefined ||
     input.instructions !== undefined ||
@@ -370,7 +394,7 @@ export async function editCustomAppDraft(
   if (!hasEditPatch(input)) {
     throw new CommandError(
       "invalid_input",
-      "Provide at least one change to files, patches, capabilities, datasets, instructions, or entry.",
+      "Provide at least one change to files, patches, capabilities, datasets, instructions, fonts, or entry.",
     );
   }
   const now = context.now().toISOString();

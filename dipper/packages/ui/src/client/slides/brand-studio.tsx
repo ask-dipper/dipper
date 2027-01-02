@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   captureSlideAsLayout,
+  primaryFontFamily,
   resolveWorkspaceLayouts,
   themeColorOrDefault,
   validateWorkspaceTheme,
@@ -107,7 +108,63 @@ const THEME_COLOR_FIELDS: readonly {
   { key: "accent", label: "Accent" },
 ];
 
-const FONT_CHOICES = ["Helvetica Neue", "Georgia", "Trebuchet MS", "Avenir Next", "Menlo"];
+const FONT_CHOICES = [
+  "Helvetica Neue",
+  "Georgia",
+  "Avenir Next",
+  "Inter",
+  "DM Sans",
+  "Playfair Display",
+  "Space Grotesk",
+  "JetBrains Mono",
+];
+
+function CustomFontInput({
+  label,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly onSelect: (font: string) => void;
+}): ReactNode {
+  const [custom, setCustom] = useState("");
+  const apply = (): void => {
+    const trimmed = custom.trim();
+    if (trimmed === "") {
+      return;
+    }
+    onSelect(trimmed);
+    setCustom("");
+  };
+  return (
+    <div className="flex gap-1">
+      <input
+        type="text"
+        value={custom}
+        onChange={(e) => {
+          setCustom(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            apply();
+          }
+        }}
+        placeholder="Google Font name (e.g. Fraunces)"
+        aria-label={`Custom ${label.toLowerCase()}`}
+        maxLength={80}
+        className="min-w-0 flex-1 rounded-control border border-border bg-card px-2 py-1 text-caption text-foreground placeholder:text-muted-foreground"
+      />
+      <button
+        type="button"
+        disabled={custom.trim() === ""}
+        onClick={apply}
+        className="rounded-control border border-border bg-muted px-2 py-1 text-caption font-medium text-foreground hover:bg-muted/80 disabled:opacity-40"
+      >
+        Use
+      </button>
+    </div>
+  );
+}
 
 function FontRow({
   label,
@@ -121,23 +178,27 @@ function FontRow({
   const choices =
     value !== undefined && !FONT_CHOICES.includes(value) ? [value, ...FONT_CHOICES] : FONT_CHOICES;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <span className="text-caption text-fg-2">{label}</span>
       <div className="flex flex-wrap gap-1">
-        {choices.map((font) => (
-          <button
-            key={font}
-            type="button"
-            onClick={() => {
-              onChange(value === font ? undefined : font);
-            }}
-            style={{ fontFamily: font }}
-            className={`rounded-chip border px-1.5 py-0.5 text-caption ${value === font ? "border-ring bg-muted text-foreground" : "border-border bg-card text-fg-2 hover:text-foreground"}`}
-          >
-            {font.split(" ")[0]}
-          </button>
-        ))}
+        {choices.map((font) => {
+          const display = primaryFontFamily(font);
+          return (
+            <button
+              key={font}
+              type="button"
+              onClick={() => {
+                onChange(value === font ? undefined : font);
+              }}
+              style={{ fontFamily: display }}
+              className={`rounded-chip border px-1.5 py-0.5 text-caption ${value === font ? "border-ring bg-muted text-foreground" : "border-border bg-card text-fg-2 hover:text-foreground"}`}
+            >
+              {display}
+            </button>
+          );
+        })}
       </div>
+      <CustomFontInput label={label} onSelect={onChange} />
     </div>
   );
 }

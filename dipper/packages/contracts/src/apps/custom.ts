@@ -3,6 +3,7 @@
 import Type, { type Static } from "typebox";
 import { Member } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
+import { CustomFonts } from "./fonts.ts";
 import { Name } from "./kinds/parts.ts";
 
 export const CUSTOM_APP_RUNTIME = "v1" as const;
@@ -198,6 +199,7 @@ export const CustomApp = Type.Object(
       description: "Pinned custom app runtime version.",
     }),
     entry: CustomEntryPath,
+    fonts: Type.Optional(CustomFonts),
     capabilities: CustomCapabilities,
   },
   strict,

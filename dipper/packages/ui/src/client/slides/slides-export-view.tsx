@@ -19,6 +19,7 @@ import {
   type SlideRenderContext,
 } from "./slide-elements.tsx";
 import { useSlideImages, type ReadSlideImage } from "./slide-images.ts";
+import { useSlideFonts } from "./use-slide-fonts.ts";
 
 interface SlidesExportViewProps extends Setting {
   readonly app: App & { readonly slides: Slides };
@@ -89,6 +90,7 @@ export function SlidesExportView(props: SlidesExportViewProps): ReactNode {
   const ids = useMemo(() => awaitedIds(shown), [shown]);
   const [componentsDrawn, report] = useReady(ids);
   const { images, ready: imagesRead } = useSlideImages(shown.id, deck, api.getSlideImage);
+  const fontsReady = useSlideFonts(deck.theme);
   const read = [...page.datasets.values()].every((load) => load.state !== "loading");
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   const context = useMemo<SlideRenderContext>(
@@ -101,7 +103,7 @@ export function SlidesExportView(props: SlidesExportViewProps): ReactNode {
         <div
           data-app=""
           data-slides-export=""
-          data-ready={componentsDrawn && imagesRead && read ? "" : undefined}
+          data-ready={componentsDrawn && imagesRead && fontsReady && read ? "" : undefined}
           className="bg-background"
           style={colors}
         >

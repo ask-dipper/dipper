@@ -195,4 +195,30 @@ describe("createCustomBundler's refusals", () => {
     }
     expect(existsSync(mark)).toBe(false);
   });
+
+  it("inlines declared custom fonts into bundle CSS and includes them in the cache key", async () => {
+    const fonts = {
+      loadCss: async (specs: readonly string[]) =>
+        Promise.resolve(specs.map((name) => `@font-face { font-family: '${name}'; }`).join("\n")),
+    };
+    const bundler = createCustomBundler(undefined, { fonts });
+    const files = { "src/App.tsx": "export default () => <main>Hi</main>;" };
+    const a = await bundler({
+      kind: "app",
+      id: "font-app",
+      entry: "src/App.tsx",
+      files,
+      fonts: ["Playfair Display"],
+    });
+    const b = await bundler({
+      kind: "app",
+      id: "font-app",
+      entry: "src/App.tsx",
+      files,
+      fonts: ["Space Grotesk"],
+    });
+    expect(a.css).toContain("@font-face { font-family: 'Playfair Display'; }");
+    expect(b.css).toContain("@font-face { font-family: 'Space Grotesk'; }");
+    expect(a.hash).not.toBe(b.hash);
+  });
 });
