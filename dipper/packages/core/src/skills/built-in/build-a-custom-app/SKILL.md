@@ -28,7 +28,9 @@ For allowed npm packages, call `docs.get` with `{ "name": "custom-code-packages"
    files, and `app.custom.get` with `paths` to read specific files). For fixed/rolling
    windows without a date picker, set `timeDimension.dateRange` directly (e.g.
    `"last 12 months"`). Inspect the screenshot returned with each write (or call
-   `view.screenshot` with `draft: true`) against the checklist below. If screenshots are
+   `view.screenshot` with `draft: true`) against the checklist below. Picture each dialog,
+   menu and tab too, by passing `view.screenshot` the `steps` that open it, such as
+   `[{ "click": "Open card" }]`. Never change the code to open one on load. If screenshots are
    unavailable, share the draft link, ask for a screenshot, and never claim visual review.
 6. **Test calculations and controls.** Add unit tests under `tests/*.test.ts` and
    interaction checks with `app.custom.interact`. Run `app.custom.test` after each edit
@@ -108,13 +110,14 @@ webfonts/CSS `@import`/`url()`, no `fetch`/`WebSocket`/`EventSource`, no `localS
 
 ## Visual design tokens and states
 
-- **Tokens:** surfaces (`--theme-page`, `--theme-card`, `--theme-popover`, `--theme-hover`,
+- **Tokens:** for every exact name and its light and dark values, read "Design tokens" in
+  `docs.get` `custom-code-sdk`. In short: surfaces (`--theme-page`, `--theme-card`, `--theme-popover`, `--theme-hover`,
   `--theme-selected`, `--theme-sunken`), text (`--theme-text`, `-2`, `-3`), borders
   (`--theme-border-faint`, `--theme-border`, `-strong`), actions (`--theme-primary`,
   `--theme-accent`—never in charts or KPI tiles), status (`--theme-good`, `-bad`,
   `-warning`, `-info`, `-neutral` + `-bg`), series (`--theme-series-1..8`, `-other`,
   `--theme-prior`, `--theme-chart-grid`), radii/shadows, and `--theme-font` /
-  `--theme-size-*`.
+  `--theme-size-*` (`display`, `headline`, `title`, `lead`, `body`, `label`, `caption`, `badge`).
 - **Custom themes:** if requested, override `--theme-*` in `src/theme.css` with complete
   `:root` and `.dark` blocks, using system font stacks (no external fonts).
 - **Layout & data honesty:** title/controls → KPIs → primary view → breakdowns. No nested
