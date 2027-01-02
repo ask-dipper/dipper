@@ -71,6 +71,11 @@ export const PAGE_STARTS: readonly PageStart[] = [
     reads: [["metric.list", { include_unlisted: true }]],
   },
   {
+    paths: ["/skills"],
+    code: ["skills/skills.tsx"],
+    reads: [["skill.list", { include_off: true }]],
+  },
+  {
     paths: ["/data/models", "/data/models/:model", "/data/staging", "/data/staging/:model"],
     code: ["data/data-models.tsx"],
     reads: [["cube.list", {}]],
