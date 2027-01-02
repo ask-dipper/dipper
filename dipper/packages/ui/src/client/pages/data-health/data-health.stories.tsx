@@ -5,7 +5,12 @@ import { useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
-import { ACME_LOADS, HEALTH_NOW, START_ONLY_LOADS } from "../../../../stories/sample-health.ts";
+import {
+  ACME_LOADS,
+  HEALTH_NOW,
+  SAMPLE_CHECK_TABLES,
+  START_ONLY_LOADS,
+} from "../../../../stories/sample-health.ts";
 import { MANY_SOURCES } from "../../../../stories/sample-many-sources.ts";
 import {
   KLAVIYO_CHECK,
@@ -304,4 +309,23 @@ export const HistoryFailed: Story = {
 export const HistoryForReaders: Story = {
   args: { api: withHistory("running") },
   play: openOrders,
+};
+
+/** A developer whose workspace only reports what checks left, and one drop that failed. */
+export const ChecksReportOnly: Story = {
+  args: {
+    runsLoads: true,
+    api: sampleApi({
+      listCheckTables: async () =>
+        Promise.resolve({
+          ...SAMPLE_CHECK_TABLES,
+          deletes: false,
+          checks: SAMPLE_CHECK_TABLES.checks.map((check) =>
+            check.name === "fct_orders"
+              ? { ...check, state: "failed" as const, problem: "Insufficient privileges." }
+              : check,
+          ),
+        }),
+    }),
+  },
 };

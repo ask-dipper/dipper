@@ -153,6 +153,7 @@ export {
   PublishedVersion,
 } from "./apps/drafts/schema.ts";
 export { DraftSummary, ListedDraft } from "./drafts/schemas.ts";
+export { CheckTables, type CheckTable } from "./loads/check-tables.ts";
 export { DbtModelPreview } from "./dbt/previewed.ts";
 export {
   KeptModelDraft,

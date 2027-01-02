@@ -948,7 +948,8 @@ retries, and `contract.json` lists it under `drop_jobs`.
 `dbt_check_sweep` catches the builds nobody dropped
 ([ADR 0127](../../docs/adrs/0127-expire-the-scratch-builds-of-dbt-checks.md)).
 Every six hours it reports each scratch build it finds and its state: `active`,
-`kept`, `recent`, `expired` or `unmatched`. Set `dbt.drop_expired_checks: true`
+`kept`, `recent`, `expired` or `unmatched`, and on Snowflake its size in
+bytes. A run with `report_only: true` drops nothing, whatever the setting. Set `dbt.drop_expired_checks: true`
 in `client.yaml` to have it drop the expired ones: a day after the check
 passed or failed, and at the next sweep for one canceled or cut off. It never
 drops an `unmatched` build, which no `dbt_check` in this Dagster made; read

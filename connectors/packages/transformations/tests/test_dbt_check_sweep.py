@@ -15,6 +15,7 @@ from analytics_transformations.defs import (
     dbt_check_keep,
 )
 from analytics_transformations.defs import dbt_check_sweep as module
+from analytics_transformations.drops import CHECK_SIZES
 from tests.client_repository import DBT, mounted_env, toolkit_repository
 from tests.run_reports import report
 
@@ -145,6 +146,64 @@ def test_the_sweep_drops_only_what_expired(dropping: Path) -> None:
     gone = {"local_check_old_marts", "local_check_crashed_marts"}
     assert _schemas(dropping) == before - gone
     assert "old" not in _states(again)
+
+
+def test_a_run_that_only_reports_drops_nothing(dropping: Path) -> None:
+    before = _schemas(dropping)
+    settings = {"ops": {"sweep_dbt_checks": {"config": {"report_only": True}}}}
+    with dg.instance_for_test() as instance:
+        _history(instance)
+        result = module.job.execute_in_process(instance=instance, run_config=settings)
+
+    assert report(result)["drops"] is True
+    assert _states(result)["old"] == "expired"
+    assert _schemas(dropping) == before
+
+
+def test_each_build_is_told_with_its_name_and_size(
+    warehouse: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alone = dbt_check_drop.run_alone
+
+    def measured(env: dict[str, str], macro: str, namespace: str) -> str:
+        if macro != CHECK_SIZES:
+            return alone(env, macro, namespace)
+        return (
+            "analytics-bytes local_check_old_marts 2048\n"
+            "12:00:01  analytics-bytes local_check_stranger_marts 0\n"
+        )
+
+    monkeypatch.setattr(dbt_check_drop, "run_alone", measured)
+    with dg.instance_for_test() as instance:
+        _history(instance)
+        result = module.job.execute_in_process(instance=instance)
+
+    builds = cast(list[dict[str, object]], report(result)["builds"])
+    assert {tuple(build) for build in builds} == {module.BUILD_FIELDS}
+    told = {build["namespace"]: (build["name"], build["bytes"]) for build in builds}
+    assert told["local_check_old"] == ("old", 2048)
+    assert told["local_check_stranger"] == (None, 0)
+    assert told["local_check_fresh"] == ("fresh", None)
+    assert warehouse.exists()
+
+
+def test_checks_that_cant_be_measured_are_still_dropped(
+    dropping: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alone = dbt_check_drop.run_alone
+
+    def unmeasured(env: dict[str, str], macro: str, namespace: str) -> str:
+        if macro == CHECK_SIZES:
+            raise RuntimeError("not authorized")
+        return alone(env, macro, namespace)
+
+    monkeypatch.setattr(dbt_check_drop, "run_alone", unmeasured)
+    with dg.instance_for_test() as instance:
+        _history(instance)
+        result = module.job.execute_in_process(instance=instance)
+
+    assert _states(result)["old"] == "dropped"
+    assert "local_check_old_marts" not in _schemas(dropping)
 
 
 def test_a_drop_that_fails_leaves_the_others_dropped_and_fails_the_run(

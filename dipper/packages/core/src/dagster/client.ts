@@ -6,6 +6,8 @@ import { CommandError } from "../errors.ts";
 import { noReply, within, type Upstream } from "../upstream.ts";
 import type { LoadRunner } from "../loads/runner.ts";
 import { CHECK_JOB, CHECK_TAGS, KEEP_JOB, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
+import { SWEEP_JOB, type CheckTablesJob } from "../loads/check-tables.ts";
+import { latestTables } from "./check-tables.ts";
 import { EMPTY_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { HistoryAdoptions } from "../loads/history-adopt-runner.ts";
 import { ADOPT_JOB } from "../toolkit/connector-jobs.ts";
@@ -129,6 +131,21 @@ function lookups(ask: Ask): Lookups {
   };
 }
 
+/** Dipper Connectors' job that finds the tables dbt checks left behind. */
+function checkTables(ask: Ask): CheckTablesJob {
+  return {
+    latest: async (signal) => latestTables(ask, signal),
+    refresh: async (tags, signal) =>
+      startJob(
+        ask,
+        SWEEP_JOB,
+        { settings: { report_only: true }, tags },
+        `Dagster has no ${SWEEP_JOB} job. Upgrade Dipper Connectors to a version that has it.`,
+        signal,
+      ),
+  };
+}
+
 /** Dipper Connectors' jobs that delete what a name owns. */
 function drops(ask: Ask): Drops {
   return {
@@ -186,6 +203,8 @@ export interface DagsterPorts {
   readonly dagster: DagsterReads;
   /** Starts and reads dbt drafts' checks for draft.check. */
   readonly dbtChecks: DbtChecks;
+  /** Reads what dbt checks left in the warehouse for dbt.check.list. */
+  readonly checkTables: CheckTablesJob;
   /** Starts and reads pipe drafts' checks for draft.check. */
   readonly pipeChecks: PipeChecks;
   /** Runs the jobs that only read a source, for source.table.options and source.table.key.check. */
@@ -218,6 +237,7 @@ export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
           signal,
         ),
     },
+    checkTables: checkTables(ask),
     pipeChecks: pipeChecks(ask),
     lookups: lookups(ask),
     drops: drops(ask),

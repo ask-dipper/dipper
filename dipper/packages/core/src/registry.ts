@@ -132,6 +132,7 @@ import { draftKeptCommands } from "./commands/draft.ts";
 import { martCommands } from "./commands/marts.ts";
 import { lineageGet } from "./commands/lineage.ts";
 import { dbtDraft, dbtEdit, dbtGet, dbtRemove } from "./commands/dbt-commands.ts";
+import { dbtCheckList, dbtCheckRefresh } from "./commands/dbt-checks.ts";
 import { dbtCleanup, dbtCleanupList } from "./commands/dbt-cleanup.ts";
 import { dbtProjectEdit, dbtProjectGet } from "./commands/dbt-project.ts";
 import { cubeDraft } from "./commands/cubes.ts";
@@ -292,6 +293,8 @@ export const commands: readonly Command[] = [
   dbtGet,
   dbtEdit,
   dbtRemove,
+  dbtCheckList,
+  dbtCheckRefresh,
   dbtCleanup,
   dbtCleanupList,
   dbtProjectGet,

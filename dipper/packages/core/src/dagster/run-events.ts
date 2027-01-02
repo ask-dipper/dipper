@@ -12,6 +12,7 @@ export const ENTRY = `fragment Entry on MetadataEntry {
   ... on TextMetadataEntry { text }
   ... on IntMetadataEntry { intValue intRepr }
   ... on JsonMetadataEntry { jsonString }
+  ... on BoolMetadataEntry { boolValue }
 }`;
 
 export const Entry = Type.Object({
@@ -20,6 +21,7 @@ export const Entry = Type.Object({
   intValue: Nullable(Type.Integer()),
   intRepr: Type.Optional(Type.String()),
   jsonString: Type.Optional(Type.String()),
+  boolValue: Nullable(Type.Boolean()),
 });
 
 /** An entry's whole number as text. Dagster leaves intValue null past 32 bits, and intRepr is exact. */

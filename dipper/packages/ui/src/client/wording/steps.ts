@@ -164,6 +164,8 @@ const TECHNICAL: Readonly<Record<string, Words>> = {
   "dbt.get": ["Read dbt files", "Reading dbt files"],
   "dbt.edit": ["Changed a dbt draft", "Changing a dbt draft"],
   "dbt.remove": ["Removed a table from the dbt project", "Removing a table from the dbt project"],
+  "dbt.check.list": ["Read what checks left behind", "Reading what checks left behind"],
+  "dbt.check.refresh": ["Looked again at checks’ tables", "Looking again at checks’ tables"],
   "dbt.cleanup": ["Requested leftover table cleanup", "Requesting leftover table cleanup"],
   "dbt.cleanup.list": ["Found leftover tables", "Looking for leftover tables"],
   "dbt.project.get": ["Read the dbt project's files", "Reading the dbt project's files"],

@@ -123,6 +123,11 @@ def drop_jobs() -> dict[str, dict[str, object]]:
             "settings": found[name],
             "lane": defs().resolve_job_def(name).tags[RUN_LANE],
             "metadata": list(metadata),
+            **(
+                {"builds": list(dbt_check_sweep.BUILD_FIELDS)}
+                if name == dbt_check_sweep.JOB_NAME
+                else {}
+            ),
         }
         for name, metadata in sorted(DROP_METADATA.items())
     }

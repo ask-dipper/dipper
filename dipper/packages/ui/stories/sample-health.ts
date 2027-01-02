@@ -1,6 +1,6 @@
 // Made-up loads for the Data health page's stories and tests: Acme on the morning
 // of November 18, 2026, in New York.
-import { presetChanges, type LoadList } from "@dipper/core/browser";
+import { presetChanges, type CheckTables, type LoadList } from "@dipper/core/browser";
 import type { HealthCommands } from "../src/client/stack-api.ts";
 
 /** The time the page's stories and tests read "today" from. */
@@ -219,3 +219,51 @@ export function sampleLoads(): Pick<
     },
   };
 }
+
+/** What checks left in the warehouse, one in each state. */
+export const SAMPLE_CHECK_TABLES: CheckTables = {
+  asOf: "2026-11-18T12:00:00.000Z",
+  deletes: true,
+  checks: [
+    {
+      namespace: "production_check_project_2f9c",
+      state: "unmatched",
+      bytes: 40_900_000_000,
+    },
+    {
+      namespace: "production_check_fct_refunds",
+      name: "fct_refunds",
+      state: "kept",
+      run: "sample-check-refunds",
+      status: "failed",
+      endedAt: "2026-11-15T16:20:00.000Z",
+      expiresAt: "2026-11-24T16:20:00.000Z",
+      bytes: 6_200_000_000,
+    },
+    {
+      namespace: "production_check_dim_customers",
+      name: "dim_customers",
+      state: "expired",
+      run: "sample-check-customers",
+      status: "canceled",
+      endedAt: "2026-11-18T09:05:00.000Z",
+      bytes: 1_640_000_000,
+    },
+    {
+      namespace: "production_check_fct_orders",
+      name: "fct_orders",
+      state: "recent",
+      run: "sample-check-orders",
+      status: "succeeded",
+      endedAt: "2026-11-18T10:40:00.000Z",
+      expiresAt: "2026-11-19T10:40:00.000Z",
+      bytes: 820_000_000,
+    },
+    {
+      namespace: "production_check_dim_products",
+      name: "dim_products",
+      state: "active",
+      bytes: 48_000_000,
+    },
+  ],
+};
