@@ -2,8 +2,8 @@
 // person deletes its file, its Python, its dbt source file, and its listing in client.yaml, and
 // Dagster loads the client again until its load is gone, as for source.remove. Dipper refuses while
 // a client model reads the pipe's tables, a dbt snapshot watches one, or a run of its load is queued
-// or running, and puts it all back if Dagster can't load the client without it. Its raw tables stay until source.data.remove,
-// and its key until source.key.remove.
+// or running, and puts it all back if Dagster can't load the client without it. Its raw tables stay
+// until source.data.remove, and its key until source.key.remove.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { snapshotReasons } from "../dbt/snapshot-files.ts";
