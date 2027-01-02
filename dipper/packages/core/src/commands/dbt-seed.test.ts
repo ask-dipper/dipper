@@ -83,6 +83,7 @@ it("keeps the draft when the caller stops waiting for the rules check", async ()
   const checks: DbtChecks = {
     start: async () => Promise.resolve(run),
     latest: async () => Promise.resolve(undefined),
+    keep: async () => Promise.resolve(run),
     rules: {
       start: async () => {
         gone.abort();

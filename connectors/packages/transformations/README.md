@@ -945,6 +945,17 @@ running. Its metadata names the namespace and each schema it `dropped`; run
 again, it drops nothing and succeeds. It queues in the `check` lane, never
 retries, and `contract.json` lists it under `drop_jobs`.
 
+`dbt_check_sweep` catches the builds nobody dropped
+([ADR 0127](../../docs/adrs/0127-expire-the-scratch-builds-of-dbt-checks.md)).
+Every six hours it reports each scratch build it finds and its state: `active`,
+`kept`, `recent`, `expired` or `unmatched`. Set `dbt.drop_expired_checks: true`
+in `client.yaml` to have it drop the expired ones: a day after the check
+passed or failed, and at the next sweep for one canceled or cut off. It never
+drops an `unmatched` build, which no `dbt_check` in this Dagster made; read
+what it holds, then drop it with `dbt_check_drop`. To keep a build longer,
+start `dbt_check_keep` with the check's `name` and `days`, at most 14. Run it
+again to extend, or with `days: 0` to let go.
+
 ## dbt documentation site
 
 The `dbt_docs` job runs `dbt docs generate --static` and writes the single

@@ -71,7 +71,7 @@ rules for implementing those choices.
 | 0058 | [Sources are orchestrator-agnostic: a manifest and a window load](0058-sources-are-orchestrator-agnostic.md) | Accepted; amended by 0081, 0099 and 0124 |
 | 0059 | [Run DuckLake loads together](0059-run-ducklake-loads-together.md) | Superseded by 0123 |
 | 0060 | [Check a draft's rules beside any run](0060-check-a-drafts-rules-beside-any-run.md) | Accepted |
-| 0061 | [Delete data through named jobs](0061-delete-data-through-named-jobs.md) | Accepted; amended by 0062 and extended by 0065, 0068, 0071 and 0072; one rule for jobs that write a source's data (2026-12-06) |
+| 0061 | [Delete data through named jobs](0061-delete-data-through-named-jobs.md) | Accepted; amended by 0062 and extended by 0065, 0068, 0071, 0072 and 0127; one rule for jobs that write a source's data (2026-12-06) |
 | 0062 | [Read seeds and snapshots from every layer](0062-read-seeds-and-snapshots-from-every-layer.md) | Accepted |
 | 0063 | [Let a client name the time of day a daily load runs](0063-let-a-client-name-the-time-of-day-a-daily-load-runs.md) | Accepted; extended by 0077; amended by 0100 |
 | 0064 | [Retry DuckLake commits and build once per history load](0064-retry-ducklake-commits-and-build-once-per-history-load.md) | Accepted; commit retries removed by 0123 |
@@ -137,6 +137,7 @@ rules for implementing those choices.
 | 0124 | [Keep our own record of loaded days](0124-keep-our-own-record-of-loaded-days.md) | Proposed |
 | 0125 | [Remove the history trim](0125-remove-the-history-trim.md) | Accepted |
 | 0126 | [Run loads and builds on one DuckDB version](0126-run-loads-and-builds-on-one-duckdb-version.md) | Accepted under the owner's request of 2027-01-01 to remove what only served several warehouses |
+| 0127 | [Expire the scratch builds of dbt checks](0127-expire-the-scratch-builds-of-dbt-checks.md) | Accepted by the owner on 2027-01-02 |
 
 ## Convention
 

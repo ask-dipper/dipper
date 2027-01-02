@@ -25,6 +25,8 @@ import { metricKept } from "./metric-drafts.ts";
 import { draftQuery } from "./draft-query.ts";
 import { MODEL_SET_KINDS, publishTogether } from "./change-set.ts";
 import type { DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
+import { MOST_KEPT_DAYS } from "../loads/dbt-checks.ts";
+import { LoadRun } from "../loads/run.ts";
 import { Started, type CheckedKind, type DraftCheck } from "../loads/draft-checks.ts";
 import { FOR_AUTHORS, FOR_WAREHOUSE_READERS, ONLY as AUTHORS_ONLY } from "./roles.ts";
 import { functionKind } from "./function-drafts.ts";
@@ -274,6 +276,39 @@ const draftCheckGet = defineCommand({
   }),
 });
 
+const draftCheckKeep = defineCommand({
+  name: "draft.check.keep",
+  description: `Keeps the tables a dbt draft's check built, for ${String(MOST_KEPT_DAYS)} days at most from now, and returns the run that records it. ${AUTHORS_ONLY} Where the workspace deletes expired checks, a check's tables otherwise go a day after it ends. Run it again to keep them longer, or with days 0 to stop. Publishing or discarding the draft still deletes them. It takes the dbt kinds only.`,
+  guidance:
+    "Use when a developer needs a check's tables for longer than a day, such as to look into a failed test. Not after every check: the tables take as much storage as the models they copy.",
+  input: Type.Object(
+    {
+      ...Named.properties,
+      days: Type.Integer({
+        minimum: 0,
+        maximum: MOST_KEPT_DAYS,
+        description: "How many days to keep them from now. 0 stops keeping them.",
+      }),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({ run: LoadRun }),
+  effects: "write",
+  starts: "run",
+  // It changes only how long a scratch place nothing reads stays.
+  draft: true,
+  ...FOR_AUTHORS,
+  example: { kind: "dbt", name: "fct_orders", days: 7 },
+  run: async ({ kind, name, days }, context) => {
+    const found = kindOf(context, kind, name);
+    const { keep } = checkOf(found);
+    if (keep === undefined) {
+      throw new CommandError("invalid_input", `The ${found.noun} draft's check doesn't expire.`);
+    }
+    return { result: { run: await keep(name, days, context) } };
+  },
+});
+
 /** What draft.preview or draft.publish runs for the kind. */
 function stepOf(kind: KeptKind, step: "preview" | "publish"): DraftStep {
   const found = kind[step];
@@ -462,6 +497,7 @@ export const draftKeptCommands = [
   draftList,
   draftCheck,
   draftCheckGet,
+  draftCheckKeep,
   draftPreview,
   draftQuery,
   draftSummary,
