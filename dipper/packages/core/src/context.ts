@@ -60,7 +60,7 @@ export interface ContextOptions extends SignInServices {
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
   /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
-  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode" | "loadFonts"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
   /** Runs scripts. Unset, the config's Docker image does. Tests pass a stand-in. */

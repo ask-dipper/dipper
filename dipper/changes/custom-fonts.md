@@ -1,0 +1,1 @@
+- Custom apps, custom dashboard components, and slide decks now support custom fonts (Google Fonts by family name or HTTPS font stylesheets and `.woff2`/`.woff`/`.ttf`/`.otf` URLs). Dipper fetches and inlines them on the server as `@font-face` rules so sandboxed frames and slide exports render them without external browser requests. Upgrade step: none.

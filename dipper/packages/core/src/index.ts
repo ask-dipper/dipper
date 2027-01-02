@@ -215,6 +215,7 @@ export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
+export { proxyFetch } from "./web/proxy-fetch.ts";
 export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { KeyForm } from "./sources/schemas.ts";
 export { ConnectionKeyForm } from "./connections/schema.ts";
@@ -295,6 +296,7 @@ export {
 } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export type { ChatStep } from "./chat-steps.ts";
+export { CustomFont, MAX_CUSTOM_FONTS, customFontsFrom, fontNameFromUrl } from "@dipper/contracts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./chat/draft-picture.ts";

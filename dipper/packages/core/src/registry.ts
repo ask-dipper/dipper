@@ -54,6 +54,7 @@ import { appFolderRename } from "./commands/app-folders.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
   appCustomBundle,
+  appFonts,
   appCustomCheck,
   appCustomDataset,
   appCustomEdit,
@@ -309,6 +310,7 @@ export const commands: readonly Command[] = [
   appCustomInteract,
   appCustomTest,
   appCustomBundle,
+  appFonts,
   appComponentGet,
   appComponentBundle,
   appCustomDataset,

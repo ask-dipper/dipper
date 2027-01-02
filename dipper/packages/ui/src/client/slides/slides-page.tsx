@@ -37,6 +37,7 @@ import { SlideCanvas } from "./slide-canvas.tsx";
 import { SlideFilmstrip, SlideThumb } from "./slide-filmstrip.tsx";
 import { PresentMode } from "./present-mode.tsx";
 import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-toolbar.tsx";
+import { useSlideFonts } from "./use-slide-fonts.ts";
 import { CommentsPanel } from "./comments-panel.tsx";
 import type { BrandChange } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
@@ -978,6 +979,7 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { app, inputs, theme } = props;
   const editable = props.editable === true;
   const state = useSlideEditor(props);
+  useSlideFonts(state.deck.theme);
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
   const exported = useDeckExport(props.onExport);
   const image = useAddImage(props.onAddImage, state);

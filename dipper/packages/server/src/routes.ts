@@ -32,6 +32,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "POST /api/downloads/warehouse": { runs: ["warehouse.export"] },
   "GET /api/custom-apps/:id/frame": { runs: ["app.custom.bundle"] },
   "GET /api/app-components/:app/:component/frame": { runs: ["app.component.bundle"] },
+  "GET /api/fonts.css": { runs: ["app.fonts"] },
   "GET /api/session": { runs: ["whoami"] },
 
   "GET /api/chat": { runs: ["conversation.options"] },
