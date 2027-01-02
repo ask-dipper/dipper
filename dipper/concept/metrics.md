@@ -343,7 +343,7 @@ dipper cube.remove '{"cube":"visits"}'
 ```
 
 - **Only while nothing uses it.** A remove is refused and names what uses the cube: the apps, hubs, skills, functions, settings, routines, drafts, and people's Home that name anything of it, another cube's metric built from it, another cube that joins or extends it, and a draft that would add to it or change who sees it. The person takes it out of those first.
-- **The file.** The cube's lines go, with the comment written above it, and every other line stays. A file left with no cube is removed. The dbt mart the cube read stays.
+- **The file.** The cube's lines go, with the comment written above it, and every other line stays. A file left with nothing else, such as a view, is removed. The dbt mart the cube read stays.
 - **Cube checks it.** Cube runs the rest of the model without the cube first, from a draft the live model never holds. If it can't, nothing is removed. Then the change commits as the person, as "Remove cube".
 - **Where.** The CLI and the in-app agent, which runs it only when the person asked for that cube to go, and asks first, as for any write that takes effect straight away. Not on the analyst profile.
 

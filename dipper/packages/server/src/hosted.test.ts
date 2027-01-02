@@ -334,6 +334,29 @@ it("never echoes a rejected request's private parameters to the HTTP client or l
   }
 });
 
+it("keeps a browser signed in for a week after its last use, as it does a CLI", async () => {
+  const workspace = await host(REFERENCE);
+  const cookie = cookiesOf((await openLink(workspace)).opened);
+  const listApps = async () =>
+    visit(workspace, "/api/commands/app.list", { body: {}, headers: { cookie } });
+  expect(setCookies(await listApps())).toEqual([]);
+
+  // Two days on, the sign-in is renewed, so the browser must be told to keep its cookie longer too.
+  const left = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+  workspace.started.database.prepare(`UPDATE "session" SET "expiresAt" = ?`).run(left);
+  const renewed = setCookies(await listApps());
+  expect(renewed).toHaveLength(1);
+  expect(renewed[0]).toStartWith(cookie);
+  expect(renewed[0]).toContain("Max-Age=604800");
+  expect(setCookies(await listApps())).toEqual([]);
+
+  // A page that is no longer signed in never clears a cookie a newer sign-in may have set.
+  workspace.started.database.exec(`DELETE FROM "session"`);
+  const ended = await listApps();
+  expect(ended.status).toBe(401);
+  expect(setCookies(ended)).toEqual([]);
+});
+
 it("shows a viewer the same permitted apps on both surfaces and stops a revoked connection", async () => {
   const workspace = await host(REFERENCE);
   const { started } = workspace;

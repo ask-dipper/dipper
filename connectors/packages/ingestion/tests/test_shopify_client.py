@@ -126,6 +126,18 @@ def test_throttled_and_429_responses_recover_and_honor_longer_retry_after() -> N
     assert waits == [5.0, 4.0, 8.0]
 
 
+@pytest.mark.parametrize(
+    ("asked", "waited"),
+    [("7.0", 7.0), ("7", 7.0), ("Fri, 02 Oct 2026 00:00:00 GMT", 2.0), ("\u00b2", 2.0)],
+)
+def test_a_wait_shopify_asks_for_may_have_decimals(asked: str, waited: float) -> None:
+    waits: list[float] = []
+    budget = Budget(ExecutionLimits(), sleeper=waits.append)
+    transport = Replies([HttpResponse(429, None, asked, b""), ok({"data": {}})])
+    _ = ShopifyClient("fixture.myshopify.com", "fixture", budget, transport).query("q")
+    assert waits == [waited]
+
+
 def test_partial_errors_denials_and_version_fallback_fail_closed() -> None:
     transport = Replies(
         [

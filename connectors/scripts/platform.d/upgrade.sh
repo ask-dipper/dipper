@@ -36,10 +36,8 @@ upgrade_work=$(mktemp -d)
 # scripts/platform runs every command from this tree's root.
 upgrade_root=$PWD
 
-if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then
-    DOCKER_SOCKET_GID=$(stat -c '%g' /var/run/docker.sock)
-    export DOCKER_SOCKET_GID
-fi
+# The rehearsal's stacks read no env file, so a group named there is not used.
+docker_socket_group
 
 # The release the stack runs: its files and its images' tag. Empty until the
 # stack first starts.
@@ -250,18 +248,23 @@ upgrade_stack up --no-build --detach --wait --wait-timeout 240
 upgrade_step settle "$upgrade_since"
 upgrade_stack exec -T ingestion python - compare "$upgrade_before" \
     < packages/ingestion/tests/upgrade_rows.py
-# Dagster alone holds what the previous release loaded (ADR 0124). Its days are
-# missing from the load record until the import, and nothing loads before it.
+# A release from before the load record (ADR 0124) left what it loaded to Dagster
+# alone. Its days are missing from the record until the import, and nothing loads
+# before it. A later release recorded them itself, so both must already match.
 upgrade_history() {
     upgrade_stack exec -T ingestion \
         python -m analytics_ingestion.defs.load_history "$1"
 }
-if upgrade_history compare; then
-    echo 'The load record already matches Dagster before any import' >&2
-    exit 1
+if git cat-file -e "$upgrade_object:packages/ingestion/src/analytics_ingestion/defs/load_history.py" 2>/dev/null; then
+    upgrade_history compare
+else
+    if upgrade_history compare; then
+        echo 'The load record already matches Dagster before any import' >&2
+        exit 1
+    fi
+    # The import ends with a comparison of its own.
+    upgrade_history import
 fi
-# The import ends with a comparison of its own.
-upgrade_history import
 upgrade_since=$(date +%s)
 upgrade_step run shopify_orders_load 2026-01-02
 # The load starts a build by itself.

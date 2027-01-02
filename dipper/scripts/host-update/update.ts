@@ -56,22 +56,44 @@ async function prepare(where: Where, moves: readonly Move[]): Promise<void> {
   }
 }
 
-/** Commits the new pins alone, and gives the commit. */
-async function movePins(dir: string, moves: readonly Move[]): Promise<string> {
+/**
+ * Pins each part at one end of its move and commits those files alone, whatever else people change
+ * in the repo meanwhile. The files stay as they were when git refuses the commit.
+ */
+async function commitPins(
+  dir: string,
+  moves: readonly Move[],
+  { end, verb }: { readonly end: "from" | "to"; readonly verb: string },
+): Promise<void> {
+  const pins = moves.map((move) => {
+    const path = join(dir, move.part.file);
+    return { ...move, path, text: readFileSync(path, "utf8") };
+  });
+  for (const { part, path, text, [end]: version } of pins) {
+    writeFileSync(path, pinnedAt(text, part, version));
+  }
+  const what = pins.map(({ part, [end]: version }) => `${part.name} ${version}`).join(" and ");
+  const files = pins.map(({ part }) => part.file);
+  const commit = ["commit", "--quiet", "--message", `${verb} ${what}`, "--", ...files];
+  try {
+    await gitIn(dir, [...AUTHOR, ...commit]);
+  } catch (error) {
+    for (const { path, text } of pins) {
+      writeFileSync(path, text);
+    }
+    throw error;
+  }
+}
+
+/** Commits the new pins, unless somebody is editing those files. */
+async function movePins(dir: string, moves: readonly Move[]): Promise<void> {
   const files = moves.map(({ part }) => part.file);
-  const git = async (...args: readonly string[]) => gitIn(dir, args);
-  await git("diff", "--quiet", "HEAD", "--", ...files).catch((cause: unknown) => {
+  await gitIn(dir, ["diff", "--quiet", "HEAD", "--", ...files]).catch((cause: unknown) => {
     throw new Error(`${files.join(" or ")} has changes nobody committed. Commit or undo them.`, {
       cause,
     });
   });
-  for (const { part, to } of moves) {
-    const path = join(dir, part.file);
-    writeFileSync(path, pinnedAt(readFileSync(path, "utf8"), part, to));
-  }
-  const what = moves.map(({ part, to }) => `${part.name} ${to}`).join(" and ");
-  await git(...AUTHOR, "commit", "--quiet", "--message", `Update to ${what}`, "--", ...files);
-  return (await git("rev-parse", "HEAD")).trim();
+  await commitPins(dir, moves, { end: "to", verb: "Update to" });
 }
 
 const restart = async ({ machine, dir, checkout }: Where): Promise<void> => {
@@ -83,11 +105,11 @@ const restart = async ({ machine, dir, checkout }: Where): Promise<void> => {
 export async function update(where: Where, moves: readonly Move[]): Promise<void> {
   const { machine, dir } = where;
   await prepare(where, moves);
-  const commit = await movePins(dir, moves);
+  await movePins(dir, moves);
   try {
     await restart(where);
   } catch (error) {
-    await gitIn(dir, [...AUTHOR, "revert", "--no-edit", commit]);
+    await commitPins(dir, moves, { end: "from", verb: "Go back to" });
     if (error instanceof Failure && error.code === LOADS_RUN) {
       throw new Error("Loads were still running after two hours, so nothing changed.", {
         cause: error,

@@ -1,7 +1,9 @@
 // Columns a caller declares before the rows exist: what an AI model fills in (ai.ask), and the
 // table a skill closes with (concept/skills.md#output). Every value is checked against them.
 import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
 import type { QueryResult } from "../cube/schema.ts";
+import { Day } from "../dates/calendar.ts";
 import { strict } from "../strict.ts";
 
 /** The longest text a model writes in one cell. */
@@ -41,9 +43,11 @@ const FITS: Readonly<Record<Kind, (value: unknown) => boolean>> = {
   string: (value) => typeof value === "string" && value.trim() !== "",
   number: (value) => typeof value === "number" && Number.isFinite(value),
   boolean: (value) => typeof value === "boolean",
+  // Parsing alone rolls February 30 into March.
   time: (value) =>
     typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}($|[T ])/.test(value) &&
+    Value.Check(Day, value.slice(0, 10)) &&
+    /^.{10}($|[T ])/.test(value) &&
     Number.isFinite(Date.parse(value)),
 };
 const NEEDS: Readonly<Record<Kind, string>> = {

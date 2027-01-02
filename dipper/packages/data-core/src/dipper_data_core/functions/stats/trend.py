@@ -15,6 +15,7 @@ from dipper_data_core.functions.series import MIN_SEASONS, seasons_in, slope_of,
 from dipper_data_core.functions.support import (
     FEWEST,
     SIGNIFICANCE,
+    InputProblemError,
     Records,
     Vector,
     about,
@@ -65,6 +66,9 @@ def run(
         season_length: Periods in a repeating pattern, such as 7 for days. Found when left out.
         fill_missing: Read a group's missing period as zero, for a count or a total.
     """
+    if season_length is not None and season_length < 1:
+        msg = "season_length has to be 1 or more."
+        raise InputProblemError(msg)
     found, warnings = split(data, value, time, by, fill_missing=fill_missing)
     rows: Records = []
     for series in found:

@@ -4,7 +4,7 @@ import { isMap, type Document, type YAMLMap } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
 import { keepFormat, WRITTEN_OUT } from "../../repo/yaml-print.ts";
-import { checkApp } from "../check.ts";
+import { checkAppIn } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { configure } from "./filter.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
@@ -44,7 +44,7 @@ function applied(
     op.fill !== true &&
     op.component.type === "section";
   if (op.op === "input.configure") {
-    const checked = checkApp(doc.toJS(), weekStart);
+    const checked = checkAppIn(doc, weekStart);
     if (!checked.ok) {
       throw new CommandError("invalid_input", checked.problems.join(" "));
     }
@@ -52,7 +52,7 @@ function applied(
   }
   edit(doc, fixedHeading ? { ...op, at: { ...op.at, h: smallestSize("section").h } } : op);
   keepFormat(doc);
-  const checked = checkApp(doc.toJS(), weekStart);
+  const checked = checkAppIn(doc, weekStart);
   if (!checked.ok) {
     throw new CommandError(
       "invalid_input",

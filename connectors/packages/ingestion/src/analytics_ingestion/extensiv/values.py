@@ -48,7 +48,10 @@ def utc(value: object, zone: ZoneInfo) -> datetime | None:
         raise ValueError("is not an ISO time") from None
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=zone)
-    return moment.astimezone(UTC)
+    try:
+        return moment.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("is out of range") from None
 
 
 def typed(row: Row, fields: Fields, zone: ZoneInfo, where: str) -> Row:

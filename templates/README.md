@@ -22,7 +22,7 @@ The steps, in Markdown.
 ```
 
 `name` is `template-` and the folder's name, so it never takes the name of a workspace's own skill.
-`kind` is `dashboard`, `spreadsheet`, `notebook`, `tree` or `custom`.
+`kind` is `dashboard`, `spreadsheet`, `notebook`, `tree`, `slides` or `custom`.
 `teams` is every team it suits, from `leadership`, `finance`, `marketing`, `operations` and `sales`,
 which covers support too. The gallery shows it under each.
 

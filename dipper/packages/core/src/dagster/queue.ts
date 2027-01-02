@@ -21,7 +21,7 @@ export interface TagLimit {
   readonly limit: number;
 }
 
-/** The queue's limits. With no `atOnce`, only tags hold runs back. */
+/** The queue's limits. With no `atOnce`, only tags hold runs back. A limit of 0 lets no run start. */
 export interface QueueLimits {
   readonly atOnce?: number | undefined;
   readonly tags: readonly TagLimit[];
@@ -145,6 +145,11 @@ const under = (run: FlightRun, hold: Hold): boolean =>
 
 // In words for people: no tool or tag names, which mean nothing to someone at a brand.
 function whyOf(hold: Hold, behind: number): string {
+  if (hold.capacity === 0) {
+    return hold.bucket === undefined
+      ? "No runs start here for now: the limit on runs at once is 0."
+      : "Runs like this one don't start for now: their limit is 0.";
+  }
   const ahead = behind === 1 ? "1 run is ahead of it" : `${String(behind)} runs are ahead of it`;
   if (hold.bucket === undefined) {
     const atOnce =
@@ -208,7 +213,7 @@ export function queueOf({ runs, limits, usual, now }: Flight): RunList {
     }
     const behind = [...admitted.runs, ...held].filter((each) => under(each, hold)).map(ahead);
     held.push(run);
-    const known = behind.every((each) => each.remainingSeconds !== undefined);
+    const known = hold.capacity > 0 && behind.every((each) => each.remainingSeconds !== undefined);
     const total = behind.reduce((sum, each) => sum + (each.remainingSeconds ?? 0), 0);
     return {
       place: held.length,

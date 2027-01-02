@@ -19,7 +19,6 @@ from dipper_data_core.functions.support import (
     Vector,
     groups,
     many,
-    need,
     numbers,
     words,
 )
@@ -129,13 +128,20 @@ def run(
     if time is None:
         for name, rows in groups(data, by):
             values = numbers(rows, value)
-            others = rows.drop(columns=[value]).reset_index(drop=True)
+            # The answer's own columns win over ones of the same name.
+            others = rows.drop(columns=[value, *RETURNS["points"]], errors="ignore")
             if len(values) < FEWEST:
                 small += 1
                 continue
-            parts.append((name, others, values, np.full(len(values), np.median(values))))
+            parts.append(
+                (
+                    name,
+                    others.reset_index(drop=True),
+                    values,
+                    np.full(len(values), np.median(values)),
+                )
+            )
     else:
-        need(data, time)
         found, warnings = split(data, value, time, by, fill_missing=fill_missing)
         for each in found:
             series = each if window == 1 else in_windows(each, window)

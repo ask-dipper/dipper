@@ -157,6 +157,27 @@ def test_a_product_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:
     ]
 
 
+def test_a_variant_deleted_during_the_read_does_not_take_its_product(
+    tmp_path: Path,
+) -> None:
+    shop = FakeCatalogShop(child_size=2)
+    long = variant(11, metafields=[metafield(n) for n in range(1, 4)])
+    live = product(1, variants=[long, variant(12)])
+    shop.add(live)
+
+    def delete(_: FakeCatalogShop) -> None:
+        live["variants"] = [variant(12)]
+
+    shop.on_follow = delete
+
+    _ = run(tmp_path, shop, ["products"])
+
+    assert query(
+        tmp_path,
+        "select product_id, variant_id from raw_shopify_products.products__variants",
+    ) == [("gid://shopify/Product/1", "gid://shopify/ProductVariant/12")]
+
+
 def test_a_product_that_breaks_the_field_contract_fails_the_load(
     tmp_path: Path,
 ) -> None:

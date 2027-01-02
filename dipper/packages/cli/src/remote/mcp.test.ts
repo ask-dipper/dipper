@@ -3,8 +3,9 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type { IncomingMessage } from "node:http";
 import { afterEach, expect, test } from "bun:test";
+import { isRecord } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
-import { closeHosts, laptop, startHost } from "../../test/fake-host.ts";
+import { closeHosts, json, laptop, startHost } from "../../test/fake-host.ts";
 
 afterEach(closeHosts);
 
@@ -98,6 +99,33 @@ test("answers each request itself when the host refuses the credential", async (
   expect(replies).toHaveLength(1);
   expect(replies[0]).toMatchObject({ jsonrpc: "2.0", id: 1, error: { code: -32000 } });
   expect(JSON.stringify(replies)).toContain("has ended or can't be used here");
+});
+
+test("answers a request the host left without one, so the agent doesn't wait forever", async () => {
+  const host = await startHost({
+    "/mcp": ({ body }, response) => {
+      const method = isRecord(body) ? body["method"] : undefined;
+      if (method === "tools/list") {
+        // As /mcp answers when it can't tell who is calling.
+        json(response, { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Try." } }, 500);
+      } else if (method === "tools/call") {
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        response.end('data: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n');
+      } else {
+        response.writeHead(200, { "content-type": "text/html" }).end("<p>Down for maintenance");
+      }
+    },
+  });
+  const { replies } = await talk(host.url, "dipper_ci", [
+    message(1, "ping"),
+    message(2, "tools/list"),
+    message(3, "tools/call", { name: "discover" }),
+  ]);
+  const answer = (id: number) => replies.find((reply) => isRecord(reply) && reply["id"] === id);
+  expect(answer(1)).toMatchObject({ error: { code: -32000 } });
+  expect(answer(2)).toMatchObject({ error: { code: -32603, message: "Try." } });
+  expect(answer(3)).toMatchObject({ error: { code: -32000 } });
+  expect(replies).toHaveLength(4);
 });
 
 test("a host decides the profile, so --profile and --read-only are refused", async () => {

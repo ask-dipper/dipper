@@ -120,4 +120,18 @@ describe("dipper host backup", () => {
     expect(failed.message).toContain("Is the stack running?");
     expect(await readdir(join(home, ".dipper", "backups", "dipper-juno"))).toEqual([]);
   });
+
+  it("leaves nothing when it is stopped halfway, as systemd stops one that takes too long", async () => {
+    // The data folder is being copied when the signal comes.
+    const tar = `#!/usr/bin/env bash
+case "$1" in
+  --version) echo "tar (GNU tar) 1.35" ;;
+  *) kill -TERM "$PPID" ;;
+esac
+`;
+    await writeFile(join(home, "bin", "tar"), tar, { mode: 0o755 });
+    const stopped = await rejectionOf(backup([]));
+    expect(stopped.message).toContain("No backup was made.");
+    expect(await readdir(join(home, ".dipper", "backups", "dipper-juno"))).toEqual([]);
+  });
 });

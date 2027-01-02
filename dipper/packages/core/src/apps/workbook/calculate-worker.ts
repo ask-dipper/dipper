@@ -11,11 +11,24 @@ import {
   type WorkbookCell,
   type WorkbookSheet,
 } from "@dipper/contracts";
-import { CellValueType, LocaleType, Univer, type ICellData } from "@univerjs/core";
+import {
+  CellValueType,
+  LocaleType,
+  Univer,
+  Range,
+  type ICellData,
+  type IRange,
+} from "@univerjs/core";
 import { FUniver } from "@univerjs/core/facade";
-import { FormulaExecutedStateType, UniverFormulaEnginePlugin } from "@univerjs/engine-formula";
+import {
+  ErrorType,
+  FormulaDataModel,
+  FormulaExecutedStateType,
+  UniverFormulaEnginePlugin,
+} from "@univerjs/engine-formula";
 import "@univerjs/engine-formula/facade";
 import { UniverSheetsPlugin } from "@univerjs/sheets";
+import type { FWorksheet } from "@univerjs/sheets/facade";
 import "@univerjs/sheets/facade";
 import { UniverSheetsFormulaPlugin } from "@univerjs/sheets-formula";
 import "@univerjs/sheets-formula/facade";
@@ -61,19 +74,52 @@ async function recalculate(api: FUniver) {
   }
 }
 
-async function dependencies(api: FUniver) {
+function reference(sheetId: string, range: IRange) {
+  return {
+    sheetId,
+    firstRow: range.startRow,
+    lastRow: range.endRow,
+    firstColumn: range.startColumn,
+    lastColumn: range.endColumn,
+  };
+}
+
+/** The cells each array formula fills, by its sheet, row and column. */
+type Spills = Record<string, Record<number, Record<number, IRange>>>;
+
+async function dependencies(api: FUniver, spills: Spills) {
   const trees = await api.getFormula().getAllDependencyTrees(4000);
-  return trees.map(({ row, column, subUnitId, rangeList }) => ({
-    sheetId: subUnitId,
-    address: addressOf(row, column),
-    sources: rangeList.map(({ sheetId, range }) => ({
-      sheetId,
-      firstRow: range.startRow,
-      lastRow: range.endRow,
-      firstColumn: range.startColumn,
-      lastColumn: range.endColumn,
-    })),
-  }));
+  return trees.map(({ row, column, subUnitId, rangeList }) => {
+    const spill = spills[subUnitId]?.[row]?.[column];
+    return {
+      sheetId: subUnitId,
+      address: addressOf(row, column),
+      sources: rangeList.map(({ sheetId, range }) => reference(sheetId, range)),
+      ...(spill ? { spill: reference(subUnitId, spill) } : {}),
+    };
+  });
+}
+
+/** What a sheet's formulas give, in their own cells and in the others an array formula fills. */
+function results(sheet: FWorksheet, { cells }: WorkbookSheet, spills: Spills[string] = {}) {
+  const values: Record<string, unknown> = {};
+  function read(row: number, column: number) {
+    const cell = sheet.getRange(row, column).getCellData();
+    const value = cell?.v ?? null;
+    values[addressOf(row, column)] = cell?.t === CellValueType.BOOLEAN ? Boolean(value) : value;
+  }
+  for (const [address, cell] of Object.entries(cells)) {
+    if (cell.formula === undefined) {
+      continue;
+    }
+    const { row, column } = position(address);
+    read(row, column);
+    const spill = spills[row]?.[column];
+    if (spill && values[address] !== ErrorType.SPILL) {
+      Range.foreach(spill, read);
+    }
+  }
+  return values;
 }
 
 /** The most cells of a circular reference to name. */
@@ -115,16 +161,14 @@ async function evaluate(workbook: Workbook) {
     if (circular.length > 0) {
       return { problem: circularProblem(workbook, circular) };
     }
-    const values = workbook.sheets.map(({ id, cells }): [string, Record<string, unknown>] => {
-      const sheet = book.getSheetBySheetId(id);
+    const model = engine.__getInjector().get(FormulaDataModel);
+    const spills = model.getArrayFormulaRange()[book.getId()] ?? {};
+    const values = workbook.sheets.map((item): [string, Record<string, unknown>] => {
+      const sheet = book.getSheetBySheetId(item.id);
       if (!sheet) {
         throw new Error("Missing sheet");
       }
-      const formulas = Object.entries(cells).filter(([, item]) => item.formula !== undefined);
-      return [
-        id,
-        Object.fromEntries(formulas.map(([at]) => [at, sheet.getRange(at).getValue() ?? null])),
-      ];
+      return [item.id, results(sheet, item, spills[item.id])];
     });
     return {
       values: Object.fromEntries(values),
@@ -136,7 +180,7 @@ async function evaluate(workbook: Workbook) {
           workbook.sheets.some((sheet) => sheet.name === e.sheetName && sheet.kind === "sheet"),
         )
         .map((e) => `${e.sheetName}!${addressOf(e.row, e.column)} ${e.errorType}`),
-      dependencies: await dependencies(api),
+      dependencies: await dependencies(api, spills),
     };
   } finally {
     engine.dispose();

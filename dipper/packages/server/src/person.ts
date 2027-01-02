@@ -33,8 +33,8 @@ import type { SignIn } from "./sign-in.ts";
 
 const COOKIE = "dipper_as";
 
-/** What a request says about who made it. */
-type Asked = Pick<Request, "query" | "headers">;
+/** What a request says about who made it, and the reply that can renew their sign-in. */
+type Asked = Pick<Request, "query" | "headers" | "res">;
 
 function cookieOf(cookieHeader: string | undefined, name: string): string | undefined {
   const prefix = `${name}=`;
@@ -126,6 +126,14 @@ async function cliPersonOf(
   return cli === undefined ? undefined : { ...cli, via: "signin" };
 }
 
+/** The email of whoever signed in with this browser, whose cookie the reply renews when it is due. */
+async function signedInTo(
+  signIn: SignIn | undefined,
+  { headers, res }: Asked,
+): Promise<string | undefined> {
+  return signIn?.emailOf(headers, (cookies) => res?.append("set-cookie", [...cookies]));
+}
+
 /**
  * Finds who a request is made as: a valid headless render token first (so an app input named `as`
  * cannot override a tokenized capture on a loopback server), else the picked person when the
@@ -150,7 +158,7 @@ export function identify(
     if (cli !== undefined) {
       return cli;
     }
-    const session = await signIn?.emailOf(request.headers);
+    const session = await signedInTo(signIn, request);
     if (session !== undefined) {
       return { email: session, via: "session" };
     }
@@ -305,7 +313,7 @@ async function viewerOf(
     return { picked: undefined, signedIn: undefined, rendered: email, who };
   }
   const picked = pickerIsOn(config) ? personOf(request) : undefined;
-  const signedIn = await signIn?.emailOf(request.headers);
+  const signedIn = await signedInTo(signIn, request);
   const who = await (picked === undefined
     ? whoamiAs(config, signIn, stores, signedIn, "session")
     : whoamiAs(config, signIn, stores, picked, "picker"));

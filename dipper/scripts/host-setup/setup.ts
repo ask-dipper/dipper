@@ -4,13 +4,14 @@ import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { accountOf, PATH, type Account } from "./account.ts";
+import { accountOf, type Account } from "./account.ts";
 import type { Asked, Snowflake } from "./choices.ts";
 import {
   clientEnv,
   credentialPath,
   filesOf,
   freeOffset,
+  PATH,
   placesOf,
   portsAt,
   REGISTRY,
@@ -301,10 +302,10 @@ const fetchTag = async (account: Account, checkout: string, tag: string): Promis
   );
 
 /** The value a settings file gives a name. */
-function valueOf(text: string, name: string): string {
+export function valueOf(text: string, name: string): string {
   const value = new RegExp(`^${name}=(.+)$`, "mu").exec(text)?.[1];
   if (value === undefined) {
-    throw new Error(`The client's repo gives no ${name}.`);
+    throw new Error(`The client's settings give no ${name}.`);
   }
   return value;
 }

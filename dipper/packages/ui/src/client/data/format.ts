@@ -32,7 +32,7 @@ export const usd = (amount: number): string => USD.format(amount);
 /**
  * A day, or the day of an ISO instant, as midnight UTC, only to write it in words with a formatter
  * set to UTC, so it reads as the same day in any time zone. A calendar that picks days uses local
- * midnight instead (dateOf in inputs/date-range.ts).
+ * midnight instead (localDateOf in inputs/date-range.ts).
  */
 export const utcDateOf = (day: string): Date => new Date(`${day.slice(0, 10)}T00:00:00Z`);
 

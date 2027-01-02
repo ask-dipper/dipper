@@ -23,6 +23,7 @@ import { failed } from "../content/blocks.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 import { ranCommand, toolResult, type Call } from "../command-runtime/run.ts";
 import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../content/command-names.ts";
+import { ListedCalls } from "../hooks/write-checks.ts";
 import { runBatch } from "./run-batch.ts";
 
 /**
@@ -150,20 +151,6 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
   });
 }
 
-const ListedCall = Type.Object(
-  {
-    command: Type.String({
-      description: "The command's name, such as load.schedule or draft.publish.",
-    }),
-    input: Type.Optional(
-      Type.Record(Type.String(), Type.Unknown(), {
-        description: "Input per command.describe.",
-      }),
-    ),
-  },
-  { additionalProperties: false },
-);
-
 const RunInput = Type.Object(
   {
     command: Type.Optional(
@@ -176,14 +163,7 @@ const RunInput = Type.Object(
         description: "Input per command.describe for a single command.",
       }),
     ),
-    calls: Type.Optional(
-      Type.Array(ListedCall, {
-        minItems: 2,
-        maxItems: 50,
-        description:
-          "Batch of 2 to 50 related write commands to request under one approval, in order (including draft.publish and cube.join.add batches). Omit command when passing calls.",
-      }),
-    ),
+    calls: Type.Optional(ListedCalls),
   },
   { additionalProperties: false },
 );

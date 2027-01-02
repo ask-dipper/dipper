@@ -131,6 +131,55 @@ sys.exit(0)
     assert end == Done(printed="", error="The script exited with 3.\n")
 
 
+def test_text_with_half_a_character_still_reaches_dipper(tmp_path: Path) -> None:
+    code = r"""
+import dipper
+
+print("caf\u00e9 \ud83d!")
+dipper.answer("Top \ud83d", table=[{"na\udc00me": "a\ud800b"}])
+raise ValueError("bad \udfff")
+"""
+    _, end = _run(code, [], tmp_path)
+    assert end.printed == "caf\u00e9 \ufffd!\n"
+    assert end.answer == "Top \ufffd"
+    assert end.table is not None
+    assert end.table.columns[0].name == "na\ufffdme"
+    assert end.table.rows == [{"na\ufffdme": "a\ufffdb"}]
+    assert end.error is not None
+    assert end.error.endswith("ValueError: bad \ufffd\n")
+
+
+def test_numpy_values_in_plain_rows_keep_their_kind(tmp_path: Path) -> None:
+    code = """
+import numpy as np
+import dipper
+
+day = np.datetime64("2026-11-20T08:30", "ns")
+took = np.timedelta64(90, "s").astype("timedelta64[ns]")
+long, both = np.longdouble("1.5"), np.clongdouble(1)
+dipper.answer(table=[
+    {"day": day, "took": took, "long": long, "both": both},
+    {"day": np.datetime64("NaT", "ns"), "took": None, "long": np.longdouble("nan"), "both": None},
+])
+"""
+    _, end = _run(code, [], tmp_path)
+    assert end.error is None
+    assert end.table is not None
+    assert [column.type for column in end.table.columns] == ["time", "string", "number", "string"]
+    assert end.table.rows == [
+        {"day": "2026-11-20T08:30:00", "took": "0:01:30", "long": 1.5, "both": "(1+0j)"},
+        {"day": None, "took": None, "long": None, "both": None},
+    ]
+
+
+def test_a_script_that_is_cancelled_did_not_finish(tmp_path: Path) -> None:
+    _, end = _run("import asyncio\nraise asyncio.CancelledError('stopped')\n", [], tmp_path)
+    assert end.error is not None
+    assert "CancelledError: stopped" in end.error
+    _, end = _run("import sys\nsys.exit(['no rows'])\n", [], tmp_path)
+    assert end.error == "The script exited with ['no rows'].\n"
+
+
 def test_the_traceback_starts_at_the_script(tmp_path: Path) -> None:
     _calls, end = _run("def f():\n    return 1 / 0\n\nf()\n", [], tmp_path)
     assert end.error is not None

@@ -4,7 +4,7 @@ import { accountOf } from "../host-setup/account.ts";
 import { CONTAINER_USER, placesOf } from "../host-setup/layout.ts";
 import type { Machine } from "../host-setup/machine.ts";
 import { keep } from "../host-setup/secrets.ts";
-import { readSaved } from "../host-setup/setup.ts";
+import { readSaved, valueOf } from "../host-setup/setup.ts";
 
 /** What saved AI keys and sign-ins are encrypted with. Every other password can be a new one. */
 const KEY_NAME = "DIPPER_AUTH_SECRET";
@@ -71,15 +71,6 @@ tar -C "$from$repo" -cf - . | unpack "$repo"
 docker ps --quiet --filter "label=com.docker.compose.project=$a" | xargs -r docker stop >/dev/null
 `;
 
-/** The line of the settings that gives a name. */
-function lineOf(settings: string, name: string): string {
-  const line = settings.split("\n").find((each) => each.startsWith(`${name}=`));
-  if (line === undefined) {
-    throw new Error(`The settings give no ${name}.`);
-  }
-  return line;
-}
-
 /** Puts the copy's data back. The client is stopped afterwards, until setup starts it again. */
 export async function restore(
   machine: Machine,
@@ -100,12 +91,8 @@ export async function restore(
     throw new Error(`${from} holds no copy of ${client}. Give the folder restic restored to.`);
   }
   // The repo's ports are in its .env, which comes back with it.
-  const portOf = async (file: string) =>
-    lineOf(await machine.read(`${file}/.env`), "DIPPER_PORT_OFFSET")
-      .split("=")[1]
-      ?.trim() ?? "";
   const { offset } = await readSaved(machine, registry);
-  const before = await portOf(`${from}${repo}`);
+  const before = valueOf(await machine.read(`${from}${repo}/.env`), "DIPPER_PORT_OFFSET").trim();
   if (before !== String(offset)) {
     throw new Error(
       `The copy uses --offset ${before}, and ${client} was set up here with ${String(offset)}. They must match.`,
@@ -125,7 +112,7 @@ export async function restore(
   const host = (await machine.run("hostname", ["-s"])).trim();
   await account.run(repo, 'sed -i "s/^DIPPER_HOST=.*/DIPPER_HOST=$1/" dipper.env', [host]);
 
-  const key = lineOf(await machine.read(`${copied}/web.conf`), KEY_NAME);
+  const key = `${KEY_NAME}=${valueOf(await machine.read(`${copied}/web.conf`), KEY_NAME)}`;
   const now = (await machine.read(`${secrets}/web.conf`)).trim().split("\n");
   const web = now.map((line) => (line.startsWith(`${KEY_NAME}=`) ? key : line));
   await keep(machine, client, "web", `${web.join("\n")}\n`);

@@ -21,6 +21,7 @@ This checks the app, permissions, Cube and calculation engine. It leaves model i
 - [`calculate.test.ts`](../packages/core/src/apps/workbook/calculate.test.ts) checks `ROUND`, `SUM`, `SUMIFS`, `XLOOKUP`, `INDEX` with `MATCH`, `IFERROR` and `LET` on specific inputs, and each failure below. Run it on every engine upgrade.
 - Sheets-style `QUERY` and a missing worksheet returned `#NAME?`. Division by zero returned `#DIV/0!` and an incomplete expression returned `#VALUE!`. Preserve the authored formula for repair. Block publication of a failed calculation.
 - A self-reference returned zero **before** the circular reference diagnostic arrived. The [worker](../packages/core/src/apps/workbook/calculate-worker.ts) waits for both applied results and the calculation end notification, then rejects cycles. A stopped or timed-out calculation also fails. A JavaScript timer cannot interrupt synchronous work, so the calculation runs in a worker with an external deadline and a memory budget.
+- An array formula, such as `SEQUENCE` or `FILTER`, also fills the cells beside it. The engine's dependency tree lists only what a formula reads, so the worker reports the filled rectangle with it. [`dependencies.ts`](../packages/core/src/apps/workbook/dependencies.ts) follows a change through every cell of that rectangle, and through content that blocks it.
 - An empty cell can legitimately behave like zero. Verify source availability and shape before evaluating formulas. Treat a missing binding or revoked access as unavailable, even if a formula could mask it.
 
 ## Practical size

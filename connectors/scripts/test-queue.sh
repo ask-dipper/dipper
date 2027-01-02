@@ -52,6 +52,25 @@ queued HEAVY_CHECKS_FULL_SPEED=0 echo after
 [ "$(cat "$queue_fixture/out")" = after ] || fail 'a stopped command kept the place'
 [ $(($(date +%s) - started)) -lt 30 ] || fail 'a stopped command held the place too long'
 
+# A shell waiting for a slow program is stopped at once, and cleans up first.
+started=$(date +%s)
+# shellcheck disable=SC2016 # The queued shell expands it.
+if queued HEAVY_CHECKS_LIMIT_SECONDS=1 \
+    sh -c 'trap "sleep 2; touch \"\$1\"; exit 143" TERM; sh -c "sleep 40; true"; true' \
+    sh "$queue_fixture/cleaned"; then
+    fail 'a shell stopped for time succeeded'
+fi
+[ -f "$queue_fixture/cleaned" ] || fail 'a shell stopped for time did not clean up'
+[ $(($(date +%s) - started)) -lt 30 ] || fail 'a shell waiting for a slow program held the place'
+
+# A command that ignores the request is killed.
+started=$(date +%s)
+if HEAVY_CHECKS_STOP_SECONDS=1 queued HEAVY_CHECKS_LIMIT_SECONDS=1 \
+    sh -c 'trap "" TERM; sleep 40; true'; then
+    fail 'a command killed for time succeeded'
+fi
+[ $(($(date +%s) - started)) -lt 30 ] || fail 'a command that ignores its stop kept the place'
+
 # Measure a separate nice +10 so the OS applies its own limit (19 on Linux, 20 on macOS).
 caller=$(ps -o nice= -p $$ | tr -d ' ')
 low=$(nice -n 10 sh -c 'ps -o nice= -p $$' | tr -d ' ')

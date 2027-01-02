@@ -15,6 +15,9 @@ import {
 } from "@dipper/contracts";
 import { logOf } from "../test/client-repo.ts";
 import { AppCheck } from "../apps/check-result.ts";
+import { memoryCustomState } from "../apps/custom/state-store.ts";
+import { CommandError } from "../errors.ts";
+import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 
 describe("slide decks", () => {
@@ -192,6 +195,20 @@ describe("slide decks", () => {
       expect(outcome).toMatchObject({ ok: false, error: { code: "invalid_file" } });
     }
     expect(await readFile(path, "utf8")).toBe("version: 1\nthemes: oops\n");
+  });
+
+  it("keeps a discarded deck's draft when what it stored couldn't be cleared", async () => {
+    const repo = await draftsRepo(cube.cube);
+    const deck = { kind: "app", name: "october-review" };
+    const start = { app: "october-review", title: "October review", kind: "slides" };
+    expect(await repo.run("li@acme.com", "app.create", start)).toMatchObject({ ok: true });
+    const clearApp = async () => Promise.reject(new CommandError("upstream", "No database."));
+    const away = { ...repo.as("li@acme.com"), customState: { ...memoryCustomState(), clearApp } };
+    expect(await runCommand("draft.discard", deck, away)).toMatchObject({
+      ok: false,
+      error: { code: "upstream" },
+    });
+    expect(await repo.run("li@acme.com", "draft.discard", deck)).toMatchObject({ ok: true });
   });
 
   it("lists the company's layouts beside Dipper's, with their elements", async () => {

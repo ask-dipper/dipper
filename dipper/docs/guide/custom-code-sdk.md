@@ -37,6 +37,11 @@ Drafts keep preferences and records apart from the live ones, and block actions.
 screenshot (`view.screenshot`, or the one a draft edit returns) only reads work, so a
 picture never writes anything.
 
+A test of a draft can save: `app.custom.interact`, `app.custom.test`, and a draft's screenshot
+with `steps`. There `dipper.tables` and `dipper.preferences` work on a copy of the draft's
+preview data, which is deleted when the run ends. Each run starts from a new copy. A test
+of a published app only reads.
+
 ### Data, in a custom app
 
 A component gets its data from the card's `dataset` and `also` instead.
@@ -390,6 +395,86 @@ URLs, CSS `@import`, `import.meta.url`, `import.meta.glob`, `fetch`, `WebSocket`
 `localStorage`, `sessionStorage`, `document.cookie`, `window.parent`, and `eval`
 are blocked.
 
+## Design tokens
+
+These are all the names, with the value each has in light and dark mode. Use them as
+CSS variables, such as `var(--theme-card)`. They are in every app and component
+already, and change with the person's mode.
+
+- The accent here is coral, the default. Each person picks their own.
+- Series colors are the default palette's. A component gets its dashboard's from
+  `seriesColor`.
+- Each text size has a Tailwind class, such as `text-body` for `--theme-size-body`.
+  So do corners (`rounded-card`), shadows (`shadow-pop`) and status colors (`text-good`).
+- There are no spacing tokens. Use Tailwind's scale, such as `p-4` and `gap-3`.
+
+| Token | Light | Dark | For |
+| --- | --- | --- | --- |
+| `--theme-page` | `#eff3f8` | `#0b0d12` | An app's background |
+| `--theme-card` | `#ffffff` | `#181c23` | Cards and panels |
+| `--theme-popover` | `#ffffff` | `#1d2027` | Menus, tooltips and dialogs |
+| `--theme-hover` | `#e6ecf3` | `#22262d` | A row or control under the pointer |
+| `--theme-selected` | `#e3eefb` | `#1b2a3d` | A chosen row |
+| `--theme-sunken` | `#e9eef4` | `#21252d` | Fills and wells inside a card |
+| `--theme-scrim` | `rgb(16 24 40 / 0.18)` | `rgb(0 0 0 / 0.5)` | The veil behind an open dialog |
+| `--theme-text` | `#1f2430` | `#eceef2` | Main words and numbers |
+| `--theme-text-2` | `#545b69` | `#b0b6c1` | Supporting words |
+| `--theme-text-3` | `#606978` | `#959caa` | Faint words, such as captions |
+| `--theme-border-faint` | `#e4e9f0` | `#20242b` | Lines inside a card |
+| `--theme-border` | `#d5dce6` | `#333944` | Outlines |
+| `--theme-border-strong` | `#b4bfcd` | `#4c5462` | Outlines that must stand out |
+| `--theme-accent` | `var(--theme-accent-coral)` | Same | Small marks, never charts or number tiles |
+| `--theme-accent-foreground` | `var(--theme-accent-coral-foreground)` | Same | Words on it |
+| `--theme-accent-strong` | `var(--theme-accent-coral-strong)` | Same | The accent as text |
+| `--theme-accent-tint` | `var(--theme-accent-coral-tint)` | Same | A highlighted row |
+| `--theme-primary` | `#1f2430` | `#eceef2` | The one filled button |
+| `--theme-primary-foreground` | `#ffffff` | `#14161b` | Words on it |
+| `--theme-destructive` | `#c62f2b` | `#ff6b63` | A button that deletes |
+| `--theme-destructive-foreground` | `#ffffff` | `#ffffff` | Words on it |
+| `--theme-good` | `#1d7a45` | `#4cc07a` | Better |
+| `--theme-good-bg` | `#e2f4e8` | `#133022` | Behind it |
+| `--theme-bad` | `#c62f2b` | `#ff7a72` | Worse |
+| `--theme-bad-bg` | `#fde6e4` | `#3b1a19` | Behind it |
+| `--theme-neutral` | `#5b6170` | `#b0b6c1` | No change |
+| `--theme-neutral-bg` | `#edf1f6` | `#22262d` | Behind it |
+| `--theme-warning` | `#9a6200` | `#e9a93a` | Needs care |
+| `--theme-warning-bg` | `#fdf1dc` | `#33260f` | Behind it |
+| `--theme-info` | `#2867b2` | `#4f9ef0` | For information |
+| `--theme-info-bg` | `#e3eefb` | `#1b2a3d` | Behind it |
+| `--theme-series-1` | `#1f5fae` | `#4f9ef0` | Chart series 1 |
+| `--theme-series-2` | `#b8801f` | `#daa442` | Chart series 2 |
+| `--theme-series-3` | `#548264` | `#54946f` | Chart series 3 |
+| `--theme-series-4` | `#7277b5` | `#b2b7fa` | Chart series 4 |
+| `--theme-series-5` | `#3c8d90` | `#5fc2c8` | Chart series 5 |
+| `--theme-series-6` | `#995b9d` | `#c07fc4` | Chart series 6 |
+| `--theme-series-7` | `#5c6a7d` | `#8c9bb2` | Chart series 7 |
+| `--theme-series-8` | `#8a7a3a` | `#b0a25e` | Chart series 8 |
+| `--theme-series-other` | `#8e949d` | `#606773` | The rest, grouped |
+| `--theme-prior` | `#8f95a0` | `#6b7280` | Prior-period and budget lines, dashed |
+| `--theme-chart-grid` | `#eceef2` | `#252930` | Grid lines |
+| `--theme-radius-card` | `16px` | Same | Cards |
+| `--theme-radius-control` | `12px` | Same | Buttons and fields |
+| `--theme-radius-md` | `10px` | Same | Boxes inside a card |
+| `--theme-radius-chip` | `8px` | Same | Chips |
+| `--theme-radius-mark` | `4px` | Same | Small marks |
+| `--theme-shadow-card` | `0 0 0 1px var(--theme-border), 0 1px 2px rgb(16 24 40 / 0.05)` | `0 0 0 1px var(--theme-border), 0 1px 2px rgb(0 0 0 / 0.3)` | A card. It draws the outline, so add no border |
+| `--theme-shadow-pop` | `0 4px 12px rgb(16 24 40 / 0.08), 0 16px 40px rgb(16 24 40 / 0.12)` | `0 4px 12px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4)` | Menus and tooltips |
+| `--theme-shadow-panel` | `0 12px 40px rgb(16 24 40 / 0.18)` | `0 16px 48px rgb(0 0 0 / 0.6)` | Dialogs and side panels |
+| `--theme-size-display` | `1.75rem` | Same | 28px: the one big number |
+| `--theme-size-headline` | `1.25rem` | Same | 20px: a page title |
+| `--theme-size-title` | `1.125rem` | Same | 18px: a section title |
+| `--theme-size-lead` | `1rem` | Same | 16px: opening words |
+| `--theme-size-body` | `0.875rem` | Same | 14px: most text |
+| `--theme-size-label` | `0.8125rem` | Same | 13px: labels |
+| `--theme-size-caption` | `0.78125rem` | Same | 12.5px: captions |
+| `--theme-size-badge` | `0.6875rem` | Same | 11px: badges |
+| `--theme-focus` | `3px solid var(--theme-accent)` | Same | A control's focus outline |
+| `--theme-quick` | `150ms` | Same | A change of color |
+| `--theme-move` | `240ms` | Same | A change of place or size |
+| `--theme-ease` | `cubic-bezier(0.32, 0.72, 0, 1)` | Same | Every transition |
+| `--theme-font` | `"Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif` | Same | All text |
+| `--theme-font-numbers` | `var(--theme-font)` | Same | Numbers, with `tabular-nums` |
+
 ## Fixed dataset date ranges
 
 A dataset's `timeDimension.dateRange` does not require a `$input` date picker.
@@ -406,7 +491,10 @@ Use a `$input` reference (for example `"$dates"`) when the app binds to a
 
 When `DIPPER_WEB_URL` is configured, both Dipper chat and MCP return a draft
 screenshot with `app.create` and `app.custom.edit`, and you can re-capture
-anytime with `view.screenshot` (`{ "app": "<id>", "draft": true }`). Use
+anytime with `view.screenshot` (`{ "app": "<id>", "draft": true }`). To picture a
+dialog, menu or tab that isn't there when the app opens, add the `steps` that open it, as
+in `app.custom.interact`: `{ "app": "<id>", "draft": true, "steps": [{ "click": "Open card" }] }`.
+Nothing the steps save is kept, and if one fails there is no picture. Use
 `patches` in `app.custom.edit` for targeted search-and-replace edits instead of
 resending large files inline, and pass `paths` to `app.custom.get` to read only
 selected files.

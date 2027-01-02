@@ -35,7 +35,7 @@ reads behind it. Any caller loads it with `kit.windowed.load(source, env,
   `[start, end)` reads every Pacific day it touches with the Search Analytics
   `query` method, `dataState: all`, so fresh, still-changing days load too.
 - **Paging.** dlt pages with `startRow` and `rowLimit` (25,000) until a page
-  is empty.
+  is empty. It reads the reports in turns, so each keeps its own place.
 - **Replacement.** Each performance table merges with `delete-insert` on the
   property and day: a day read again is replaced whole, so a day Google
   finalizes keeps only its final rows. Search Console deletes nothing else.

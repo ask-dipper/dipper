@@ -14,7 +14,7 @@ const Observation = Type.Object(
 const StepResult = Type.Object(
   {
     ...Observation.properties,
-    action: Type.Enum(["click", "fill", "select"]),
+    action: Type.Enum(["click", "fill", "select", "drag"]),
     target: Type.String(),
     changed: Type.Boolean({ description: "Whether the visible text changed, not just the input." }),
   },

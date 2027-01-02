@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { audienceFor, canRead } from "../library/audience.ts";
 import { Audience } from "../library/share-schema.ts";
-import { builtInSkills, skillHandoff } from "./built-in.ts";
+import { BUILT_IN_NAMES, builtInSkills, skillHandoff } from "./built-in.ts";
 import type { Skill } from "./file.ts";
 import { personalId, personalSkills, runnable, type PersonalSkill } from "./personal.ts";
 import { isFor, readSkills } from "./repo.ts";
@@ -34,6 +34,12 @@ export const unavailable = (name: string): CommandError =>
  */
 export const managesSkills = ({ person }: Pick<Context, "person">): boolean =>
   mayRun(person, { role: "developer", orAdmin: true }) && !person.support;
+
+/** Whether the workspace has the name: a built-in skill's, or a folder's, whatever is in it. */
+export async function isWorkspaceName(repoDir: string, name: string): Promise<boolean> {
+  const { skills } = await readSkills(repoDir);
+  return BUILT_IN_NAMES.includes(name) || skills.some(({ folder }) => folder === name);
+}
 
 /** A file or built-in skill of that name, switched off ones included. */
 export async function workspaceSkill(

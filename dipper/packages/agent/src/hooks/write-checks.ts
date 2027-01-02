@@ -29,17 +29,40 @@ export function chatWrite(name: string): Command | undefined {
 
 const ListedCall = Type.Object(
   {
-    command: Type.String({ description: "The command's name, such as load.schedule." }),
+    command: Type.String({
+      description: "The command's name, such as load.schedule or draft.publish.",
+    }),
     input: Type.Optional(
-      Type.Record(Type.String(), Type.Unknown(), { description: "The command's input." }),
+      Type.Record(Type.String(), Type.Unknown(), {
+        description: "Input per command.describe.",
+      }),
     ),
   },
   { additionalProperties: false },
 );
-export const TogetherInput = Type.Object(
-  { calls: Type.Array(ListedCall, { minItems: 2, maxItems: 50 }) },
-  { additionalProperties: false },
-);
+
+/** What run_command takes as a batch. */
+export const ListedCalls = Type.Array(ListedCall, {
+  minItems: 2,
+  maxItems: 50,
+  description:
+    "Batch of 2 to 50 related write commands to request under one approval, in order (including draft.publish and cube.join.add batches). Omit command when passing calls.",
+});
+export const TogetherInput = Type.Object({ calls: ListedCalls }, { additionalProperties: false });
+
+const cantRun = (name: string): string => `The person can't run ${name}.`;
+
+/** Why the person can't make these calls, whatever their input, if they can't. */
+export function notTheirs(
+  as: Pick<AgentContext, "person">,
+  asks: readonly RunAsk[],
+): string | undefined {
+  const barred = asks.find(({ command: name }) => {
+    const command = chatWrite(name);
+    return command === undefined || !mayRun(as.person, command);
+  });
+  return barred === undefined ? undefined : cantRun(barred.command);
+}
 
 /** Why calls are in the wrong order, if they are: one builds on another that comes after it. */
 function outOfOrder(asks: readonly RunAsk[]): string | undefined {
@@ -65,7 +88,7 @@ function refusal(
     return `${name} only reads, so it needs no permission. Run it yourself and leave it out.`;
   }
   if (!mayRun(as.person, command)) {
-    return `The person can't run ${name}.`;
+    return cantRun(name);
   }
   if (!Value.Check(command.input, input)) {
     return `The input for ${name} isn't one it takes. Read its schema with command.describe.`;

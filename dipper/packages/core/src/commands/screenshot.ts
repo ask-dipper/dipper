@@ -5,9 +5,12 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { pictureAfter, type Look } from "../chat/draft-picture.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
+import { takeSteps } from "../apps/custom/interact.ts";
+import { InteractionSteps } from "../apps/custom/interaction.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { offers } from "../surface.ts";
+import { scratchTarget } from "./app-custom-scratch.ts";
 import { draftQuery } from "./draft-query.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
@@ -17,7 +20,7 @@ import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import type { ScriptCall } from "../sandbox/protocol.ts";
-import { capturePage, MAX_SCREENSHOT_BYTES } from "../apps/render.ts";
+import { capturePage, MAX_SCREENSHOT_BYTES, type Capture } from "../apps/render.ts";
 import { appCaptureTarget, checkPlaced, pageTarget } from "../apps/capture-target.ts";
 
 const JPEG: Static<typeof Screenshot>["mimeType"] = "image/jpeg";
@@ -57,10 +60,24 @@ function dashboardTarget(
   return { ...target, url: url.href };
 }
 
+/** What the capture does first, for steps that open what the picture is of. */
+function stepsBefore(
+  app: App,
+  steps: Static<typeof InteractionSteps> | undefined,
+): Pick<Capture, "before"> {
+  if (steps === undefined) {
+    return {};
+  }
+  if (app.custom === undefined) {
+    throw new CommandError("invalid_input", "Only a custom app takes steps before its picture.");
+  }
+  return { before: async (page) => takeSteps(page, steps) };
+}
+
 export const viewScreenshot = defineCommand({
   name: "view.screenshot",
   description:
-    "Takes a picture of a published app, an app's draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
+    "Takes a picture of a published app, an app's draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. For a custom app, steps first click, fill, select and drag, as in app.custom.interact, to picture a dialog, menu or tab that isn't there when the app opens. Nothing they save is kept, and if one fails there is no picture. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
   input: Type.Object(
     {
       app: AppId,
@@ -73,6 +90,7 @@ export const viewScreenshot = defineCommand({
       inputs: Type.Optional(InputValues),
       hub: InHub,
       component: Type.Optional(Name),
+      steps: Type.Optional(InteractionSteps),
     },
     { additionalProperties: false },
   ),
@@ -87,6 +105,7 @@ export const viewScreenshot = defineCommand({
     // Checked here so a bad value fails now, not as an error drawn inside the page.
     inputValues(app, inputs, context.weekStart);
     const { component } = input;
+    const steps = stepsBefore(app, input.steps);
     if (component !== undefined) {
       checkPlaced(app, component);
     }
@@ -101,9 +120,10 @@ export const viewScreenshot = defineCommand({
           );
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
-      ...target,
+      ...(draft && input.steps !== undefined ? scratchTarget(target, context, app.id) : target),
       format: "jpeg",
       component,
+      ...steps,
     });
     if (bytes.length > MAX_SCREENSHOT_BYTES) {
       throw new CommandError(

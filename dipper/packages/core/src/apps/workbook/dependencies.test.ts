@@ -135,4 +135,7 @@ test("keeps removed protected outputs in review, ignoring case, substrings and q
     { name: "Plan_total", consumers: [] },
   ]);
   expect(change.impact()).toEqual({ changes: review.changes, total: review.total });
+  const tab = named(`='5" pipe'!A1+sold_units&"x"`);
+  tab.book.ranges?.shift();
+  expect(() => assess(original, tab)).toThrow("A formula still uses Sold_units");
 });

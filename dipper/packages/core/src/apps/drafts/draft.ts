@@ -111,7 +111,8 @@ export type NextAppDraft = (
 
 /**
  * What publish did: the app as published, and the commit message it wrote. A warning says the
- * draft couldn't be cleared; it clears itself the next time it opens.
+ * draft couldn't be cleared, which clears itself the next time it opens, or that a notebook's rows
+ * weren't kept.
  */
 export interface PublishedApp extends Released {
   readonly app: App;
@@ -484,11 +485,10 @@ export async function discardAppDraft(
   await withEditableDraft(context, app, version, async (opened) => {
     const draft = draftIn(opened);
     const dropped = await save(context, app, opened, null);
-    await clearDiscarded(context, { app, draft, version: dropped });
-    if (opened.text === undefined && opened.app.slides !== undefined) {
-      // Its comments, pictures and frozen numbers go too, so a later deck of its id never shows them.
-      await context.customState?.clearApp(app);
-    }
+    // A deck that was never published takes its comments, pictures and frozen numbers with it, so a
+    // later deck of its id never shows them.
+    const everything = opened.text === undefined && opened.app.slides !== undefined;
+    await clearDiscarded(context, { app, draft, version: dropped, everything });
   });
 }
 
@@ -518,9 +518,30 @@ function requireCode(app: App | undefined, code: CodeFiles, entries: readonly Dr
   }
 }
 
+/** The draft with more changes, and the app they leave. Throws when one doesn't apply. */
+function added(context: Context, draft: DraftBody, entries: readonly DraftEntry[]) {
+  const { app } = checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
+  const next: DraftBody = {
+    ...draft,
+    entries: [...draft.entries, ...entries],
+    updatedAt: context.now().toISOString(),
+  };
+  return { app, next };
+}
+
 /**
- * The draft with more changes, which must each apply after the ones before. Throws, keeping none
- * of them, when one doesn't.
+ * The draft partway through one edit, whose later changes may still write the code a card needs.
+ * What is saved comes from withEntries.
+ */
+export const partway = (
+  context: Context,
+  draft: DraftBody,
+  entries: readonly DraftEntry[],
+): DraftBody => added(context, draft, entries).next;
+
+/**
+ * The draft with more changes, which must each apply after the ones before, and leave each card
+ * its code. Throws, keeping none of them, when they don't.
  */
 export function withEntries(
   context: Context,
@@ -528,14 +549,9 @@ export function withEntries(
   entries: readonly DraftEntry[],
   code: CodeFiles,
 ): DraftBody {
-  const { app } = checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
-  const all = [...draft.entries, ...entries];
-  requireCode(app, code, all);
-  return {
-    ...draft,
-    entries: all,
-    updatedAt: context.now().toISOString(),
-  };
+  const { app, next } = added(context, draft, entries);
+  requireCode(app, code, next.entries);
+  return next;
 }
 
 /** The draft without one of its changes. Throws when a later one depends on it. */
@@ -733,6 +749,24 @@ export async function prepareAppPublish(
 }
 
 /**
+ * Keeps a published notebook's rows. Its commit is made, so a failure is a warning, as it is for its
+ * draft.
+ */
+async function keepRows(publishRows: (() => Promise<void>) | undefined): Promise<Released> {
+  try {
+    await publishRows?.();
+    return {};
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+    return {
+      warning: `Published, but the rows its steps returned weren't kept: ${error.message} Run the published notebook with analysis.run so people see them.`,
+    };
+  }
+}
+
+/**
  * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
  * draft version and published text still stand before noting, writing, and clearing the draft.
  */
@@ -758,8 +792,13 @@ export async function publishAppDraft(
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
-      await publishRows?.();
-      return { app, message, ...(await publication.release()) };
+      const rows = await keepRows(publishRows);
+      const released = await publication.release();
+      const warnings = [rows.warning, released.warning].filter((each) => each !== undefined);
+      return {
+        ...{ app, message },
+        ...(warnings.length === 0 ? {} : { warning: warnings.join(" ") }),
+      };
     },
     { signal: context.signal },
   );

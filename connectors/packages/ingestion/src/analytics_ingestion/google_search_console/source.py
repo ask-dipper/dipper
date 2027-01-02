@@ -169,13 +169,17 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
     first, last = between
     site = f"sites/{quote(site_url, safe='')}"
     query = f"{site}/searchAnalytics/query"
-    pages = OffsetPaginator(
-        limit=PAGE_SIZE,
-        offset_body_path="startRow",
-        limit_body_path="rowLimit",
-        total_path=None,
-        stop_after_empty_page=True,
-    )
+
+    def pages() -> OffsetPaginator:
+        """A paginator keeps its place and dlt reads the reports in turns, so
+        each report has its own."""
+        return OffsetPaginator(
+            limit=PAGE_SIZE,
+            offset_body_path="startRow",
+            limit_body_path="rowLimit",
+            total_path=None,
+            stop_after_empty_page=True,
+        )
 
     def report(table: str, dimensions: tuple[str, ...], kind: str) -> EndpointResource:
         body = {
@@ -193,7 +197,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
                 "method": "POST",
                 "json": body,
                 "data_selector": "rows",
-                "paginator": pages,
+                "paginator": pages(),
             },
             "processing_steps": [{"map": _row(site_url, ("date", *dimensions))}],
         }
@@ -211,7 +215,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
                 "dataState": "all",
             },
             "data_selector": "rows",
-            "paginator": pages,
+            "paginator": pages(),
         },
         "include_from_parent": ["day"],
         "processing_steps": [{"map": _appearance(site_url)}],

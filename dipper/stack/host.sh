@@ -1,10 +1,25 @@
 #!/usr/bin/env bash
-# Sourced by the scripts that run a client's stack: client.sh, restart.sh, and web.sh. A client's
-# dipper.env names the one machine that runs it, as DIPPER_HOST=<its `hostname -s`>, so its stack
-# never starts on two machines (docs/release-policy.md). check_host <client folder> returns 2 with
+# Sourced by the scripts that run a client's stack: client.sh, restart.sh, and web.sh.
+# client_folder <client> finds the folder a person names.
+# A client's dipper.env names the one machine that runs it, as DIPPER_HOST=<its `hostname -s`>, so
+# its stack never starts on two machines (docs/release-policy.md). check_host <client folder> returns 2 with
 # a message naming that machine when this one has another short name. When dipper.env names none,
 # it warns and goes on, so a client made before DIPPER_HOST runs until it is pinned. Acme, whose
 # client.yaml says `client: acme`, runs on any machine: fixtures/client and every copy of it.
+
+# The client's folder, from the folder itself or its name in clients/ beside this checkout, or in
+# DIPPER_CLIENTS_DIR.
+client_folder() {
+  local clients=${DIPPER_CLIENTS_DIR:-} dir=$1
+  [[ -n $clients ]] || clients=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/clients
+  if [[ $dir != */* && ! -d $dir ]]; then
+    dir=$clients/$dir
+  fi
+  if ! (cd "$dir" 2>/dev/null && pwd); then
+    echo "$1 is not a client folder, and there is no $clients/$1." >&2
+    return 2
+  fi
+}
 
 # Whether the folder is Acme, the made-up client: fixtures/client or a copy of it.
 is_acme() {

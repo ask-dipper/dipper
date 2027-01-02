@@ -49,7 +49,7 @@ also slows with the rows it matches. So `subscribers`
 reads the window five minutes at a time, asking for `updated_at__gte` and
 `updated_at__lt`, several slices at once (dlt's `parallelized`, five
 requests in flight), and `subscriber_ids` reads joins a day at a time
-(`created_at__gte`, `created_at__lt`) from 2018 through tomorrow the same
+(`created_at__gte`, `created_at__lt`) from 2018 through today (UTC) the same
 way. `keywords` reads `/keywords`, which Postscript does not page. dlt
 retries 429s and server errors with backoff.
 

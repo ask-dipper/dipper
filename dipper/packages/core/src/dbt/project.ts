@@ -10,7 +10,7 @@ import { parseDocument } from "yaml";
 import { draftBody } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { ENDS_STATEMENT, readExpression } from "./jinja.ts";
-import { readSql, statementsOf, stripComments } from "./sql.ts";
+import { BRANCH, readSql, statementsOf, stripComments, TAGS } from "./sql.ts";
 import { WRITING_MACRO } from "./writing-macros.ts";
 import { textProblems } from "./yaml-text.ts";
 
@@ -74,11 +74,21 @@ const setsConfig = (plain: string): boolean =>
     ),
   );
 
-/** What each Jinja tag holds, where quoted text can become SQL. */
-const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
+/**
+ * A {% raw %} block whose text could open a comment or a tag. Jinja writes that text as it is, so
+ * reading it as Jinja would hide the SQL after the block from the checks here.
+ * An odd start counts as one and an odd end doesn't, since either mistake then only refuses more.
+ */
+const RAW_OPENS =
+  /\{%[^\w{%]*raw\b(?:(?!\{%[-+]?[ \t\r\n]*endraw[ \t\r\n]*[-+]?%\})[\s\S])*?\{(?:[{#]|%(?![-+]?[ \t\r\n]*endraw[ \t\r\n]*[-+]?%\}))/u;
 
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
+  if (RAW_OPENS.test(text)) {
+    problems.push(
+      "A {% raw %} block in it holds {{, {% or {#, which could hide SQL from Dipper's checks. Leave those out of the block.",
+    );
+  }
   const plain = stripComments(text, problems);
   const reaches = [WRITING_MACRO, REACHES, DBT_AS_VALUE]
     .map((pattern) => pattern.exec(plain)?.[0])
@@ -99,8 +109,10 @@ function macroProblems(text: string): string[] {
       `It defines ${named}, which dbt looks up by name to decide how or where every model is built. A check could then build over the tables people read.`,
     );
   }
+  // Quoted text in a tag can become SQL.
   const inTags = (plain.match(TAGS) ?? []).some((tag) => ENDS_STATEMENT.test(tag));
-  if (inTags || statementsOf(plain).includes(";")) {
+  const rendered = plain.replace(TAGS, (tag) => (tag.startsWith("{%") ? BRANCH : `value${BRANCH}`));
+  if (inTags || statementsOf(rendered).includes(";")) {
     problems.push("The SQL must have no semicolon.");
   }
   return problems;

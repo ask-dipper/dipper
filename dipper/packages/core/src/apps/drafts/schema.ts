@@ -381,7 +381,7 @@ export const Published = Type.Object(
     warning: Type.Optional(
       Type.String({
         description:
-          "Set when the app was published but its draft couldn't be cleared. It clears itself the next time it opens.",
+          "Set when the app was published but something after that failed: its draft couldn't be cleared, which clears itself the next time it opens, or a notebook's rows weren't kept.",
       }),
     ),
   },

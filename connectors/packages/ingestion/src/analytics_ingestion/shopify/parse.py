@@ -39,6 +39,8 @@ def money_currency(node: JsonObject | None, field: str) -> str | None:
 
 
 def number_value(node: JsonObject, field: str) -> Decimal | None:
+    """A nullable ``Float``, rounded to the stored scale: a third or a sum of
+    tax rates has more digits than that, unlike an amount of money."""
     value = selected_value(node, field)
     if value is None:
         return None

@@ -28,6 +28,7 @@ def is_doc(name: str) -> bool:
         "CHANGELOG.md",
         "ROADMAP.md",
         "GLOSSARY.md",
+        "CONTRIBUTING.md",
     } or (
         path.suffix == ".md"
         and (

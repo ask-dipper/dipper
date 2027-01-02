@@ -328,14 +328,11 @@ class ShopifyClient:
     def _check_status(self, response: HttpResponse) -> None:
         """Raise for any HTTP status or API version other than a served 200."""
         if response.status in RETRYABLE_HTTP:
-            wait = 1.0
-            if response.retry_after and response.retry_after.isdigit():
-                wait = float(response.retry_after)
             throttled = response.status == 429
             if throttled:
                 self.stats.record_throttle()
             raise RetryableSourceError(
-                f"Shopify HTTP {response.status}", wait, throttled=throttled
+                f"Shopify HTTP {response.status}", response.wait, throttled=throttled
             )
         if response.status in {401, 403}:
             raise SourceError(f"Shopify denied access (HTTP {response.status})")

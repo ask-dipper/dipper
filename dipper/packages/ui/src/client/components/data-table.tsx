@@ -9,7 +9,13 @@ import {
   type Formats,
   type Totals,
 } from "@dipper/core/browser";
-import { useTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
+import {
+  sortFn_alphanumeric,
+  sortFn_basic,
+  useTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { TableBody, TableRow } from "../../vendor/shadcn/table.tsx";
@@ -342,7 +348,11 @@ function columnDefs(shown: readonly Column[]): ColumnDef<typeof features, Row>[]
   return shown.map((column) => ({
     id: column.name,
     header: columnLabel(column),
-    accessorFn: (row) => row[column.name] ?? null,
+    // TanStack puts undefined last in either direction, but would read null as zero.
+    accessorFn: (row) => row[column.name] ?? undefined,
     sortUndefined: "last",
+    // Set by the column's type. TanStack would guess both from the first rows, which may be empty.
+    sortFn: column.type === "string" ? sortFn_alphanumeric : sortFn_basic,
+    sortDescFirst: column.type === "number" || column.type === "boolean",
   }));
 }

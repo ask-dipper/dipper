@@ -135,7 +135,8 @@ function NewTokenForm({
   const make = () => {
     run(async () => {
       const token = await api.createToken(name.trim(), days);
-      setName("");
+      // Keeps a name typed while this one was being made.
+      setName((now) => (now === name ? "" : now));
       onMade(token);
     });
   };

@@ -4,19 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 
 from analytics_ingestion.shopify import order_commercial_fields as commercial
 from analytics_ingestion.shopify import order_extras_fields as extras
 from analytics_ingestion.shopify import order_payment_fields as payment
-from analytics_ingestion.shopify.errors import ContractError
+from analytics_ingestion.shopify.errors import ContractError, SourceError
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_list,
     as_object,
     gid,
     objects,
-    required_instant,
     required_int,
     required_str,
 )
@@ -44,23 +42,6 @@ class RefundChildren:
     adjustments: list[JsonObject]
     shipping_lines: list[JsonObject]
     transactions: list[JsonObject]
-
-
-@dataclass(frozen=True)
-class OrderException:
-    order_id: str
-    updated_at: datetime
-    reason: str
-
-
-@dataclass(frozen=True)
-class ParsedOrder:
-    """A complete order observation ready to load."""
-
-    order_id: str
-    created_at: datetime
-    updated_at: datetime
-    content: Row  # rows without metadata, children sorted by stable ID
 
 
 def _sorted(rows: list[Row], key: str) -> list[Row]:
@@ -202,43 +183,32 @@ def _refund_row(base: Row, data: JsonObject, children: RefundChildren) -> Row:
     }
 
 
-def order_identity(data: JsonObject) -> tuple[str, datetime, datetime]:
-    """Control fields; failures here invalidate the whole retained observation."""
-    return (
-        gid(data.get("id"), "Order", "order.id"),
-        required_instant(data, "createdAt"),
-        required_instant(data, "updatedAt"),
-    )
-
-
 def parse_order(
     shop_id: str,
     data: JsonObject,
     lines: Sequence[JsonObject],
     refund_children: Mapping[str, RefundChildren],
-) -> ParsedOrder | OrderException:
-    """Parse one complete order or explain why it cannot replace prior data."""
-    order_id, created_at, updated_at = order_identity(data)
+) -> Row | None:
+    """One complete order with its nested rows, children sorted by stable ID;
+    None when a refund vanished while it was read. An order that breaks the
+    field contract or can't be shown to be complete fails."""
+    order_id = gid(data.get("id"), "Order", "order.id")
     try:
-        count = data.get("transactionsCount")
+        count = as_object(data.get("transactionsCount"), "transactionsCount")
         transactions = objects(data.get("transactions"), "transactions")
-        if count is None:
-            return OrderException(order_id, updated_at, "transactions_count_missing")
-        count_data = as_object(count, "transactionsCount")
-        precision = required_str(count_data, "precision")
-        expected = required_int(count_data, "count")
+        precision = required_str(count, "precision")
+        expected = required_int(count, "count")
         if precision != "EXACT" or expected != len(transactions):
-            return OrderException(order_id, updated_at, "transactions_unverified")
+            raise ContractError("transactions_unverified")
         refunds = objects(data.get("refunds"), "refunds")
         if len(refunds) >= REFUND_LIMIT:
-            return OrderException(order_id, updated_at, "refunds_at_limit")
+            raise ContractError("refunds_at_limit")
         base: Row = {"shop_id": shop_id, "order_id": order_id}
         refund_rows: list[Row] = []
         for refund in refunds:
-            refund_id = gid(refund.get("id"), "Refund", "refund.id")
-            children = refund_children.get(refund_id)
+            children = refund_children.get(gid(refund.get("id"), "Refund", "refund.id"))
             if children is None:
-                return OrderException(order_id, updated_at, "refund_children_missing")
+                return None
             refund_rows.append(_refund_row(base, refund, children))
         line_rows = [_line_row(base, line) for line in lines]
         transaction_rows = [
@@ -250,8 +220,8 @@ def parse_order(
             (transaction_rows, "transaction_id"),
         ):
             if len({row[key] for row in rows}) != len(rows):
-                return OrderException(order_id, updated_at, f"duplicate_{key}")
-        content: Row = {
+                raise ContractError(f"duplicate_{key}")
+        return {
             **base,
             **_read_fields(ORDER_FIELDS, data),
             "transactions_count": expected,
@@ -262,6 +232,5 @@ def parse_order(
             **_order_children(base, data),
             **extras.extras_content(base, data),
         }
-    except ContractError as error:
-        return OrderException(order_id, updated_at, f"contract: {error}")
-    return ParsedOrder(order_id, created_at, updated_at, content)
+    except (ContractError, SourceError) as error:
+        raise ContractError(f"Order {order_id}: {error}") from None

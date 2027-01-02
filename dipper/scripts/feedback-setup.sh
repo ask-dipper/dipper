@@ -30,11 +30,13 @@ configure() {
   fi
   systemctl --user is-enabled --quiet "$unit"
   [[ $action == install ]] || exit 0
-  local secret drop=$units/$unit.d tmp=
+  local secret drop=$units/$unit.d
   IFS= read -rs secret
   [[ $secret =~ ^github_pat_[[:alnum:]_]+$ ]] || exit 1
   mkdir -p "$dir" "$drop"
   [[ ! -L $dir && ! -L $drop && -O $dir && -O $drop ]] || exit 1
+  # Not local: when a command fails, the trap runs after the function's own variables are gone.
+  tmp=
   trap 'rm -f -- "$tmp"' EXIT
   tmp=$(mktemp "$dir/.feedback.XXXXXXXX")
   printf 'DIPPER_PRIVATE_FEEDBACK_REPO=%s\nDIPPER_PRIVATE_FEEDBACK_TOKEN=%s\n' "$3" "$secret" > "$tmp"

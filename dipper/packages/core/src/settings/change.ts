@@ -6,7 +6,7 @@ import Type from "typebox";
 import type { Document } from "yaml";
 import { Value } from "typebox/value";
 import { accessNames, DIPPER_GROUP } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
+import { currentViewer, readAccessFile } from "../access/file.ts";
 import { aroundModels, checkBackup } from "./ai.ts";
 import { CONFIG_FILE, editClientConfig } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
@@ -125,16 +125,20 @@ function mustBeOpen(setting: Setting, files: Settings["files"]): void {
   }
 }
 
+function mustMayChange(context: Context, { key, by }: Setting): void {
+  if (!mayChange(context, by)) {
+    throw new CommandError(
+      "forbidden",
+      `Changing ${key} is for ${WHO[by]}, or Dipper's support account.`,
+    );
+  }
+}
+
 function asked(context: Context, { settings, files }: Settings, given: Given): Setting[] {
   const chosen = Object.entries(given).map(([key, value]) => {
     const setting = settingNamed(settings, key);
     mustBeOpen(setting, files);
-    if (!mayChange(context, setting.by)) {
-      throw new CommandError(
-        "forbidden",
-        `Changing ${key} is for ${WHO[setting.by]}, or Dipper's support account.`,
-      );
-    }
+    mustMayChange(context, setting);
     checkValue(setting, value);
     return setting;
   });
@@ -153,9 +157,19 @@ interface Changed {
   readonly after?: unknown;
 }
 
-/** The changes that change something, against the file's text as it is under the lock. */
-function changesIn(chosen: readonly Setting[], given: Given, files: Settings["files"]): Changed[] {
+/**
+ * The changes that change something, against the file's text and the caller's access as both are
+ * under the lock. An earlier change can have taken the caller's rights since they asked.
+ */
+async function changesIn(
+  context: Context,
+  chosen: readonly Setting[],
+  given: Given,
+  files: Settings["files"],
+): Promise<Changed[]> {
+  const caller = await currentViewer(context);
   return chosen.flatMap((setting) => {
+    mustMayChange(caller, setting);
     mustBeOpen(setting, files);
     const before = valueOf(setting, files);
     const after = given[setting.key] ?? undefined;
@@ -253,7 +267,7 @@ async function changeConfig(
       [CONFIG_FILE]: await repoText(context.repoDir, CONFIG_FILE),
       [CLIENT_YAML]: await readClientYaml(context),
     };
-    const changed = changesIn(chosen, given, files);
+    const changed = await changesIn(context, chosen, given, files);
     await checkModels(context, doc, config, changed);
     setValues(doc, valuesOf(changed, "after"));
     // `models` with nothing in it still says that chat is on, with Dipper's default.
@@ -303,7 +317,7 @@ async function changeClientYaml(
         [CONFIG_FILE]: await repoText(context.repoDir, CONFIG_FILE),
         [CLIENT_YAML]: before,
       };
-      changed = changesIn(chosen, given, files);
+      changed = await changesIn(context, chosen, given, files);
       if (before === undefined || changed.length === 0) {
         return { text: before, message: "", result: undefined };
       }

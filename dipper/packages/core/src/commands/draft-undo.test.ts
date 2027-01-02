@@ -60,3 +60,36 @@ it("lets an editor undo only in a draft of their own", async () => {
   await draft("Three.");
   expect(await runCommand("draft.undo", METRIC, li())).toMatchObject({ ok: false });
 });
+
+it("keeps a draft its author's when access.yaml changes the case of their address", async () => {
+  await draft("One.", li());
+  await draft("Two.", li());
+  const before = li();
+  const recased = { ...before, person: { ...before.person, email: "Li@Acme.com" } };
+  expect(await runCommand("draft.undo", METRIC, recased)).toMatchObject({
+    ok: true,
+    result: { definition: { description: "One." } },
+  });
+  expect(await draft("Three.", recased)).toMatchObject({ ok: true });
+});
+
+it("returns the draft as the undo left it, whatever the next person does with it", async () => {
+  await draft("One.");
+  await draft("Two.");
+  const context = omar();
+  const store = context.draftStores?.metric;
+  if (store === undefined) {
+    throw new Error("The context has no metric drafts.");
+  }
+  // The next one in line discards the draft as soon as the undo has written it.
+  const update: typeof store.update = async (name, expected, next, change) => {
+    const version = await store.update(name, expected, next, change);
+    await store.update(name, version ?? 0, null);
+    return version;
+  };
+  const draftStores = { ...context.draftStores, metric: { ...store, update } };
+  expect(await runCommand("draft.undo", METRIC, { ...context, draftStores })).toMatchObject({
+    ok: true,
+    result: { version: 3, definition: { description: "One." } },
+  });
+});

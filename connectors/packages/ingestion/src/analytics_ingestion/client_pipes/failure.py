@@ -12,7 +12,7 @@ Every text has each secret value replaced. The response is what the API sent
 to explain an error, cut short; it is never a row of data.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
 from dlt.common.schema.exceptions import DataValidationError
@@ -20,6 +20,7 @@ from dlt.extract.exceptions import ResourceExtractionError
 from dlt.pipeline.exceptions import PipelineStepFailed
 from requests import HTTPError, RequestException
 
+from analytics_ingestion.kit.causes import causes
 from analytics_ingestion.kit.redaction import redact
 from analytics_ingestion.kit.windowed import Explained
 
@@ -58,15 +59,6 @@ class RunFailed(Explained):
     def __init__(self, reason: Reason) -> None:
         super().__init__(reason.message, reason.metadata())
         self.reason: Reason = reason
-
-
-def _chain(error: BaseException) -> Iterator[BaseException]:
-    seen: set[int] = set()
-    found: BaseException | None = error
-    while found is not None and id(found) not in seen:
-        seen.add(id(found))
-        yield found
-        found = found.__cause__ or found.__context__
 
 
 def _excerpt(text: str, secrets: Sequence[str], most: int) -> str:
@@ -134,7 +126,7 @@ def _cause(chain: Sequence[BaseException], secrets: Sequence[str]) -> Reason:
 
 def explain(error: PipelineStepFailed, secrets: Sequence[str]) -> Reason:
     """Why the run failed, from dlt's exception, with ``secrets`` replaced."""
-    chain = list(_chain(error))
+    chain = list(causes(error))
     cause = _cause(chain, secrets)
     typed = any(isinstance(found, DataValidationError) for found in chain)
     resource = next(

@@ -1,10 +1,12 @@
 """Meta's Graph API answers: its error text, its JSON and lookups by id."""
 
+import re
 from collections.abc import Collection, Mapping
-from typing import cast
+from typing import cast, override
 
 import requests
 from dlt.sources.helpers.rest_client.client import RESTClient
+from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.redaction import redact_request
@@ -19,6 +21,7 @@ UNREADABLE = 100
 UNREADABLE_SUBCODE = 33
 
 Row = dict[str, object]
+_TOKEN = re.compile(r"([?&])access_token=[^&#]*&?")
 
 
 class MetaApiError(RuntimeError):
@@ -40,6 +43,22 @@ class MetaApiError(RuntimeError):
 
 class MetaRateLimit(MetaApiError):
     """Meta explicitly limited requests rather than denying access."""
+
+
+class NextPages(JSONLinkPaginator):
+    """Follows Meta's ``paging.next`` without the access token Meta repeats in
+    it: the header already carries it, and an error or a log quotes the URL."""
+
+    def __init__(self) -> None:
+        super().__init__(next_url_path="paging.next")
+
+    @override
+    def update_state(
+        self, response: requests.Response, data: list[object] | None = None
+    ) -> None:
+        super().update_state(response, data)
+        if self._next_reference:
+            self._next_reference = _TOKEN.sub(r"\1", self._next_reference)
 
 
 def body(response: requests.Response) -> object:

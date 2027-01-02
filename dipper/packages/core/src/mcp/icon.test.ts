@@ -64,6 +64,13 @@ it("falls back to the website the server names, by the icon its front page links
   expect(await iconOf({ websiteUrl: "https://www.shipdesk.example" })).toBe("image/png");
 });
 
+it("looks on the server's own host when the website it names isn't an https one", async () => {
+  web["https://mcp.shipdesk.example/favicon.ico"] = PNG;
+  for (const websiteUrl of ["data:,shipdesk", "mailto:help@shipdesk.example", "http://a.example"]) {
+    expect(await iconOf({ websiteUrl })).toBe("image/png");
+  }
+});
+
 it("tries the server's own host, then the one above it, for a server it doesn't know", async () => {
   web["https://shipdesk.example/favicon.ico"] = Buffer.from("0000010001", "hex");
   expect(await iconOf()).toBe("image/x-icon");

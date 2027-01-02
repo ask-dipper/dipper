@@ -102,7 +102,7 @@ from the tables people read. You publish it like any other draft.
 
 ## Troubleshooting
 
-- **“Forbidden dependency.”** A reporting table can’t read raw data directly.
+- **The check says `forbidden-dependency`.** A reporting table can’t read raw data directly.
   Only a staging model can. Point your table at the staging model instead.
 - **The check found problems.** Dipper keeps your draft and lists what to fix.
   For a failed test, ask which rows failed. Duplicate product IDs are a common

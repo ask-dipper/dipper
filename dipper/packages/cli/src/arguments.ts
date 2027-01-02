@@ -32,60 +32,17 @@ const flags = {
 type Parsed = ReturnType<typeof parseArgs<typeof flags>>;
 export type OptionName = keyof typeof flags.options;
 
-const OPTION_KEYS: Readonly<Record<OptionName, true>> = {
-  all: true,
-  as: true,
-  attach: true,
-  component: true,
-  confirm: true,
-  conversation: true,
-  days: true,
-  field: true,
-  help: true,
-  host: true,
-  "input-file": true,
-  json: true,
-  local: true,
-  name: true,
-  op: true,
-  out: true,
-  profile: true,
-  "read-only": true,
-  version: true,
-  wait: true,
-};
-
 /** Every option the CLI parses, so tests can verify each one against every kind of call. */
-export const ALL_OPTIONS: readonly OptionName[] = [
-  "all",
-  "as",
-  "attach",
-  "component",
-  "confirm",
-  "conversation",
-  "days",
-  "field",
-  "help",
-  "host",
-  "input-file",
-  "json",
-  "local",
-  "name",
-  "op",
-  "out",
-  "profile",
-  "read-only",
-  "version",
-  "wait",
-];
-
-// Keep ALL_OPTIONS exhaustive with flags.options.
-const _checkAllOptions: readonly (keyof typeof OPTION_KEYS)[] = ALL_OPTIONS;
-void _checkAllOptions;
+export const ALL_OPTIONS: readonly OptionName[] = Object.keys(flags.options).filter(
+  (name): name is OptionName => name in flags.options,
+);
 
 /** The subcommands about the hosted Dippers the CLI is signed in to. */
 const HOST_ACTIONS = ["login", "logout", "hosts", "status"] as const;
 export type HostAction = (typeof HOST_ACTIONS)[number];
+
+export const isHostAction = (name: string | undefined): name is HostAction =>
+  HOST_ACTIONS.some((action) => action === name);
 
 export type Action =
   "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
@@ -117,10 +74,16 @@ function actionOf({ values, positionals: [name] }: Parsed): Action {
   if (values.help === true || name === "help") {
     return "help";
   }
-  if (name === REVIEW || name === "validate" || name === "mcp" || name === "ask") {
+  if (
+    name === REVIEW ||
+    name === "validate" ||
+    name === "mcp" ||
+    name === "ask" ||
+    isHostAction(name)
+  ) {
     return name;
   }
-  return HOST_ACTIONS.find((action) => action === name) ?? "workspace";
+  return "workspace";
 }
 
 function callName({ action, positionals }: Arguments): string {

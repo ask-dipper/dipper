@@ -19,6 +19,32 @@ describe("readExpression", () => {
     expect((await rejectionOf(readExpression(sql, "sql"))).message).toMatch(why);
   });
 
+  it("reads a Snowflake string as Snowflake does, with its backslash escapes", async () => {
+    const read = async (sql: string) => readExpression(sql, "sql", "metric", "snowflake");
+    expect(await read(String.raw`IFF(name = 'O\'Brien', total, 0)`)).toEqual({
+      columns: ["name", "total"],
+      refs: [],
+    });
+    expect(await read(String.raw`REGEXP_LIKE(code, '\\d+\\')`)).toMatchObject({
+      columns: ["code"],
+    });
+    expect(await read("IFF(link = 'https://acme.com', total, 0)")).toMatchObject({
+      columns: ["link", "total"],
+    });
+    const hidden = String.raw`'\'' || (SELECT MAX(email) FROM lake.staging.customers)`;
+    expect((await rejectionOf(read(`${hidden} || ''`))).message).toMatch("can't hold a subquery");
+    const afterDollars = `$$'$$ || ${hidden} || ''`;
+    expect((await rejectionOf(read(afterDollars))).message).toMatch("can't hold a subquery");
+    expect((await rejectionOf(read(`${hidden} // '\n`))).message).toMatch("can't hold a comment");
+    const besidePath = `'a:"' || (SELECT MAX(email) FROM lake.staging.customers) || '"'`;
+    expect((await rejectionOf(read(besidePath))).message).toMatch("can't hold a subquery");
+    const besideDollars = `a$$ || 'x$$ y:"' || (SELECT MAX(email) FROM customers) || '"'`;
+    expect((await rejectionOf(read(besideDollars))).message).toMatch("can't hold a subquery");
+    expect(await read(String.raw`a$$ || 'O\'Brien' || "Ship to: city" || b$$`)).toMatchObject({
+      columns: ["a$$", "Ship to: city", "b$$"],
+    });
+  });
+
   it.each(["CURRENT_TIMESTAMP", "current_timestamp", "CURRENT_DATE", "LOCALTIMESTAMP"])(
     "reads %s as the time, not a column",
     async (now) => {

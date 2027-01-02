@@ -1,6 +1,6 @@
 // What the person is looking at on the Metrics page: what they typed, the area they picked, and
-// the metric shown in full. A new address, such as search opening another metric, shows that
-// metric whatever was typed.
+// the metric or draft shown in full. A new address, such as search opening another metric, shows
+// that metric whatever was typed or open.
 import type { Metric } from "@dipper/core/browser";
 import { useCallback, useState } from "react";
 import { addressMetric, useAddressedMetric } from "./address.ts";
@@ -11,35 +11,47 @@ export interface Browse {
   readonly query: string;
   /** The cube whose metrics are shown, or undefined for all of them. */
   readonly area: string | undefined;
-  /** Whether unlisted supporting metrics are shown in the list. */
-  readonly showUnlisted: boolean;
+  /** Whether the person asked to see unlisted metrics, or undefined until they choose. */
+  readonly unlisted: boolean | undefined;
   /** The metric picked from the list or named by the address. */
   readonly picked: string | undefined;
-  /** The metric the address named last, which the list scrolls to. */
+  /** The metric a link or search named last, whatever was picked since. */
   readonly addressed: string | undefined;
+  /** The same metric until another is picked, which the list scrolls to. */
+  readonly scrollTo: string | undefined;
+  /** The draft open in place of a metric, by name. */
+  readonly draft: string | undefined;
   readonly search: (query: string) => void;
   readonly showArea: (area: string | undefined) => void;
-  readonly toggleUnlisted: () => void;
+  readonly showUnlisted: (show: boolean) => void;
   readonly pick: (name: string) => void;
+  /** Opens a draft, or closes the one open. */
+  readonly openDraft: (name: string | undefined) => void;
   /** Clears the search and the area. */
   readonly clear: () => void;
 }
 
 /** The page's browsing state. The address after "#" names the metric. */
 export function useBrowse(): Browse {
-  const addressed = useAddressedMetric();
-  const [seen, setSeen] = useState(addressed);
-  const [scrollTo, setScrollTo] = useState(addressed);
-  const [picked, setPicked] = useState(addressed);
+  const address = useAddressedMetric();
+  const [seen, setSeen] = useState(address);
+  const [addressed, setAddressed] = useState(address);
+  const [scrollTo, setScrollTo] = useState(address);
+  const [picked, setPicked] = useState(address);
+  const [draft, openDraft] = useState<string>();
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string>();
-  const [showUnlisted, setShowUnlisted] = useState(false);
-  if (addressed !== seen) {
-    setSeen(addressed);
-    setScrollTo(addressed);
-    setPicked(addressed);
+  const [unlisted, showUnlisted] = useState<boolean>();
+  if (address !== seen) {
+    setSeen(address);
+    setAddressed(address);
+    setScrollTo(address);
+    setPicked(address);
+    openDraft(undefined);
     setQuery("");
     setArea(undefined);
+    // Hiding them earlier doesn't hide one the address names now.
+    showUnlisted((before) => (before === true ? true : undefined));
   }
   const pick = useCallback((name: string) => {
     setPicked(name);
@@ -48,9 +60,6 @@ export function useBrowse(): Browse {
     setSeen(name);
     addressMetric(name);
   }, []);
-  const toggleUnlisted = useCallback(() => {
-    setShowUnlisted((before) => !before);
-  }, []);
   const clear = useCallback(() => {
     setQuery("");
     setArea(undefined);
@@ -58,13 +67,16 @@ export function useBrowse(): Browse {
   return {
     query,
     area,
-    showUnlisted,
+    unlisted,
     picked,
-    addressed: scrollTo,
+    addressed,
+    scrollTo,
+    draft,
     search: setQuery,
     showArea: setArea,
-    toggleUnlisted,
+    showUnlisted,
     pick,
+    openDraft,
     clear,
   };
 }
@@ -80,9 +92,12 @@ interface MetricsView {
   readonly scrollTo: string | undefined;
 }
 
+/** Whether unlisted metrics show: as the person chose, or else when the address named one. */
+export const showsUnlisted = (metrics: readonly Metric[], browse: Browse): boolean =>
+  browse.unlisted ?? isUnlistedMetric(metrics, browse.addressed);
+
 export function viewOf(metrics: readonly Metric[], browse: Browse): MetricsView {
-  const showingUnlisted = browse.showUnlisted || isUnlistedMetric(metrics, browse.addressed);
-  const listed = listedMetrics(metrics, showingUnlisted);
+  const listed = listedMetrics(metrics, showsUnlisted(metrics, browse));
   const { area, query } = browse;
   const inArea = area === undefined ? listed : listed.filter((metric) => areaOf(metric) === area);
   const shown = matching(inArea, query);
@@ -91,6 +106,6 @@ export function viewOf(metrics: readonly Metric[], browse: Browse): MetricsView 
     listed: listed.length,
     shown,
     current: shown.find((metric) => metric.name === picked) ?? shown[0],
-    scrollTo: metricNamed(metrics, browse.addressed),
+    scrollTo: metricNamed(metrics, browse.scrollTo),
   };
 }

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from analytics_ingestion.shopify import columns
 from analytics_ingestion.shopify import order_field as field
 from analytics_ingestion.shopify.errors import ContractError
@@ -18,6 +16,7 @@ from analytics_ingestion.shopify.jsonvalue import (
     selected_value,
 )
 from analytics_ingestion.shopify.order_field import POSITION_DESCRIPTION, Field
+from analytics_ingestion.shopify.parse import number_value
 from analytics_ingestion.shopify.pipeline import Column, Row
 
 POSITION = field.given(
@@ -33,7 +32,7 @@ TAX_FIELDS = [
         columns.decimal(
             "rate", "Tax rate as a fraction, such as 0.06 for 6%.", nullable=True
         ),
-        lambda data: _number(data, "rate"),
+        lambda data: number_value(data, "rate"),
     ),
     field.boolean(
         "channel_liable",
@@ -97,15 +96,6 @@ SHIPPING_FIELDS = [
 ]
 
 
-def _number(data: JsonObject, key: str) -> Decimal | None:
-    value = selected_value(data, key)
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ContractError(f"Expected numeric value: {key}")
-    return parse_decimal(format(Decimal(str(value)), "f"), key)
-
-
 def _discount_value(item: JsonObject) -> Row:
     value = as_object(item.get("value"), "discount value")
     value_type = required_str(value, "__typename")
@@ -118,7 +108,7 @@ def _discount_value(item: JsonObject) -> Row:
         if money
         else None,
         "value_currency": required_str(value, "currencyCode") if money else None,
-        "value_percentage": None if money else _number(value, "percentage"),
+        "value_percentage": None if money else number_value(value, "percentage"),
     }
 
 

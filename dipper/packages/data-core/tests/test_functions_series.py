@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from dipper_data_core.functions.support import InputProblemError
+from dipper_data_core.functions.support import InputProblemError, about
 from function_runs import at, num, stats
 from scipy.stats import kendalltau
 
@@ -148,3 +148,30 @@ def test_ordinary_noise_on_a_weekly_pattern_rarely_looks_unusual() -> None:
         points = stats("anomaly", frame, value="sales", time="day").table("points")
         found += int(points["unusual"].sum())
     assert found < 20 * 140 * 0.01
+
+
+@pytest.mark.parametrize("name", ["trend", "anomaly"])
+def test_a_row_with_no_day_is_not_read_as_the_latest(name: str) -> None:
+    frame = daily(np.arange(20.0))
+    frame.loc[3, "day"] = pd.NaT
+    with pytest.raises(InputProblemError, match="day has rows with no value"):
+        stats(name, frame, value="sales", time="day")
+
+
+def test_a_season_has_to_be_at_least_one_period() -> None:
+    with pytest.raises(InputProblemError, match="season_length has to be 1 or more"):
+        stats("trend", daily(np.arange(20.0)), value="sales", time="day", season_length=-7)
+
+
+def test_a_group_column_may_be_called_group() -> None:
+    frame = pd.DataFrame({"group": ["Home"] * 10 + ["Shoes"] * 10, "rate": np.arange(20.0)})
+    points = stats("anomaly", frame, value="rate", by="group").table("points")
+    assert points["group"].value_counts().to_dict() == {"Home": 10, "Shoes": 10}
+
+
+@pytest.mark.parametrize(
+    ("value", "said"),
+    [(1.2e-10, "1.2e-10"), (1e-20, "1e-20"), (0.05, "0.05"), (99.96, "100"), (1149.2, "1,149")],
+)
+def test_a_size_reads_as_a_person_would_say_it(value: float, said: str) -> None:
+    assert about(-value) == said

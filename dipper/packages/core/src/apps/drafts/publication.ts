@@ -62,18 +62,22 @@ interface DroppedDraft {
   readonly draft: DraftBody | undefined;
   /** The store's version once the draft was dropped. */
   readonly version: number;
+  /** Whether all the app stored goes, as for one never published, and not only its previews'. */
+  readonly everything?: boolean;
 }
 
 /**
- * Deletes what a discarded draft's previews saved. When that fails the draft comes back, so none of
- * it waits for whoever next uses the ID.
+ * Deletes what a discarded draft's previews saved, or everything its app did. When that fails the
+ * draft comes back, so none of it waits for whoever next uses the ID.
  */
 export async function clearDiscarded(
   context: Context,
-  { app, draft, version }: DroppedDraft,
+  { app, draft, version, everything = false }: DroppedDraft,
 ): Promise<void> {
   try {
-    await context.customState?.clearDraftScope(app);
+    await (everything
+      ? context.customState?.clearApp(app)
+      : context.customState?.clearDraftScope(app));
   } catch (error) {
     await storeOf(context.drafts).update(app, version, draft ?? null);
     throw error;

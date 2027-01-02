@@ -390,7 +390,6 @@ interface AppDetails extends Look {
 const setApp = async (app: string, settings: object): Promise<AppSummary> =>
   run("app.set", { app, ...settings }, AppSettingsResult);
 
-/** One value a custom app keeps for the person. */
 /** The reply of a publish of several drafts: what is said of an app among them. */
 const PublishedTogether = Type.Object({
   published: Type.Array(
@@ -398,19 +397,20 @@ const PublishedTogether = Type.Object({
   ),
 });
 
+/** One value a custom app keeps for the person. */
 const CustomPref = Type.Object({ key: Type.String(), value: Type.Unknown() });
 
 const PINS = Type.Array(PinnedApp);
 
-/**
- * Every command the page runs. Tests pass their own. The calls that draw an app take `draft`: true
- * reads the app as its draft would publish it, which only its editors may.
- */
 const slideComments = async (verb: string, input: object): Promise<SlideCommentThread[]> => {
   const saved = Type.Object({ threads: Type.Array(SlideCommentThread) });
   return (await run(`app.slides.comments.${verb}`, input, saved)).threads;
 };
 
+/**
+ * Every command the page runs. Tests pass their own. The calls that draw an app take `draft`: true
+ * reads the app as its draft would publish it, which only its editors may.
+ */
 export const api = {
   session: async (): Promise<Session> => parsed(Session, await getJson("/api/session")),
   /**

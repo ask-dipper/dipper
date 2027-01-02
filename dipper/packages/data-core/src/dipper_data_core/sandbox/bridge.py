@@ -92,12 +92,13 @@ def run(reader: IO[str], writer: IO[str], scratch: Path) -> None:
             runpy.run_path(str(script), run_name="__main__")
     except SystemExit as stop:
         exit_code = stop.code
-    except Exception:
+    except BaseException:
+        # Nothing that stops a script may pass for one that finished.
         logger.exception("The script stopped with an error.")
     finally:
         text, table = client.answered()
         error = errors.getvalue()
-        if exit_code not in {None, 0}:
+        if exit_code is not None and exit_code != 0:
             error += f"The script exited with {exit_code}.\n"
         done = Done(
             printed=_clipped(printed.getvalue()),

@@ -80,15 +80,19 @@ def test_an_order_with_unverified_transactions_fails_the_load(
         _ = run(tmp_path, shop)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("totalPriceSet", money("not-a-number")), ("transactionsCount", None)],
+)
 def test_an_order_that_breaks_the_field_contract_fails_the_load(
-    tmp_path: Path,
+    field: str, value: object, tmp_path: Path
 ) -> None:
     shop = FakeShop()
     bad = order(1, updated=minute(1))
-    bad["totalPriceSet"] = money("not-a-number")
+    bad[field] = value
     shop.add(bad)
 
-    with pytest.raises(PipelineStepFailed, match="contract"):
+    with pytest.raises(PipelineStepFailed, match=f"Order/1: .*{field}"):
         _ = run(tmp_path, shop)
 
 

@@ -167,3 +167,12 @@ def test_a_trial_runs_as_the_script_dipper_sends_a_code_run(tmp_path: Path) -> N
     assert done.error is None
     assert done.answer is not None
     assert json.loads(done.answer)["rows"] == len(PAGES) - 1
+
+
+def test_a_saved_page_may_name_a_parameter_that_is_not_sent() -> None:
+    pages = [{"path": "tickets", "params": {"after": None}, "json": [{"id": 1}]}]
+    code = (
+        "def tickets(http, since, until):\n"
+        "    yield http.get('tickets', params={'after': None}).json()\n"
+    )
+    assert _try(code, pages=pages)["rows"] == 1

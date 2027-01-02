@@ -118,10 +118,17 @@ function FieldWrap({ table, field, edit }: TableDetailProps): ReactNode {
   );
 }
 
-/** The width typed, as `cells` takes it: none for an empty box, else whole pixels in range. */
-function widthOf(typed: string): number | undefined {
-  const value = Number(typed.trim());
-  return typed.trim() === "" || !Number.isFinite(value) ? undefined : clampWidth(value);
+/**
+ * The width typed, as `cells` takes it: none for an empty box, else whole pixels in range. Text
+ * that isn't a number leaves the width as it was.
+ */
+function widthOf(typed: string, width: number | undefined): number | undefined {
+  const text = typed.trim();
+  const value = Number(text);
+  if (text === "") {
+    return undefined;
+  }
+  return Number.isFinite(value) ? clampWidth(value) : width;
 }
 
 /** The column's own width in pixels. Empty, it fits its values. */
@@ -131,7 +138,7 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
   const box = useKeptBox({
     text: width === undefined ? "" : String(width),
     keep: (text): Promise<void> | undefined => {
-      const next = widthOf(text);
+      const next = widthOf(text, width);
       return next === width
         ? undefined
         : edit(update(table.id, { cells: withCellPart(table.cells, name, "width", next) }));

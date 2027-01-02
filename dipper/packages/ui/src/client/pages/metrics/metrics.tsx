@@ -12,7 +12,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad, type Load } from "../../data/load.ts";
 import { TileError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { useBrowse, viewOf, type Browse } from "./browse.ts";
+import { showsUnlisted, useBrowse, viewOf, type Browse } from "./browse.ts";
 import { EditWordingDialog, type WordingApi } from "./edit-wording-dialog.tsx";
 import { MetricHistoryDialog, type HistoryApi } from "./history-dialog.tsx";
 import { MetricDetail } from "./metric-detail.tsx";
@@ -21,7 +21,7 @@ import type { DraftDetailApi } from "./draft-detail.tsx";
 import { useDrafting, type Drafting } from "./drafts.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { areasOf } from "../../data/metric-area.ts";
-import { isUnlistedMetric, listedMetrics, unlistedCount } from "./shown.ts";
+import { listedMetrics, unlistedCount } from "./shown.ts";
 import { useWording } from "../../wording/level.tsx";
 import { METRICS } from "../../wording/metrics.ts";
 
@@ -43,11 +43,14 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   const shown = useLoad(
     useCallback(async () => api.listMetrics({ include_unlisted: true }), [api]),
   );
-  const browse = useBrowse();
+  const browsed = useBrowse();
   const [dialog, setDialog] = useState<OpenMetricDialog>();
   const [toast, showToast] = useToast();
   const all = shown.state === "loaded" ? shown.value.metrics : [];
-  const showingUnlisted = browse.showUnlisted || isUnlistedMetric(all, browse.addressed);
+  const showingUnlisted = showsUnlisted(all, browsed);
+  const areas = areasOf(listedMetrics(all, showingUnlisted));
+  // An area whose metrics are all hidden or gone has no pill to leave it with, so all areas show.
+  const browse = { ...browsed, area: areas.find((area) => area === browsed.area) };
   const drafting = useDrafting({ api, load: shown, browse, notify: showToast });
   if (shown.state === "loading") {
     return <Dipping label="Opening Metrics…" />;
@@ -58,7 +61,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
       <MetricsHeader can={shown.state === "loaded" ? shown.value.can : undefined} />
       <Toolbar
         browse={browse}
-        areas={areasOf(listedMetrics(all, showingUnlisted))}
+        areas={areas}
         unlistedCount={unlistedCount(all)}
         showingUnlisted={showingUnlisted}
       />
@@ -155,27 +158,46 @@ function MetricsHeader({ can }: { can: MetricList["can"] | undefined }): ReactNo
   );
 }
 
-/** The metrics with one's new wording. */
+/** A metric whose title `name` no longer has. */
+function unshared(metric: Metric, name: string): Metric {
+  const { sharesTitleWith, ...rest } = metric;
+  const others = sharesTitleWith?.filter((other) => other !== name) ?? [];
+  return others.length === 0 ? rest : { ...rest, sharesTitleWith: others };
+}
+
+/** One metric with its new wording. */
+function withWording(metric: Metric, wording: MetricWording): Metric {
+  const { unlisted: before, ...rest } = metric;
+  const isUnlisted = wording.unlisted ?? before === true;
+  return {
+    ...rest,
+    title: wording.title,
+    description: wording.description,
+    aliases: wording.aliases,
+    icon: wording.icon ?? metric.icon,
+    ...(isUnlisted ? { unlisted: true } : {}),
+  };
+}
+
+/**
+ * The metrics with one's new wording. A new title is refused where another metric has it, and only
+ * listed metrics share one, so a metric renamed or unlisted shares its title with none.
+ */
 const reworded =
   (wording: MetricWording) =>
-  (list: MetricList): MetricList => ({
-    ...list,
-    metrics: list.metrics.map((metric): Metric => {
-      if (metric.name !== wording.name) {
-        return metric;
+  (list: MetricList): MetricList => {
+    const { name, title, unlisted } = wording;
+    const before = list.metrics.find((metric) => metric.name === name);
+    const settled = unlisted === true || before?.title !== title;
+    const metrics = list.metrics.map((metric) => {
+      if (metric.name !== name) {
+        return settled ? unshared(metric, name) : metric;
       }
-      const { unlisted: _before, ...rest } = metric;
-      const isUnlisted = wording.unlisted ?? metric.unlisted === true;
-      return {
-        ...rest,
-        title: wording.title,
-        description: wording.description,
-        aliases: wording.aliases,
-        icon: wording.icon ?? metric.icon,
-        ...(isUnlisted ? { unlisted: true } : {}),
-      };
-    }),
-  });
+      const { sharesTitleWith: _shared, ...alone } = metric;
+      return withWording(settled ? alone : metric, wording);
+    });
+    return { ...list, metrics };
+  };
 
 interface Parts {
   readonly list: ReactNode;

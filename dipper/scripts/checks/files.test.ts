@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -281,6 +282,27 @@ test("only the jobs that publish can write", () => {
   expect(permissions).toEqual({ contents: "read", actions: "read" });
   const own = Object.keys(jobs).filter((name) => jobs[name]?.permissions !== undefined);
   expect(own).toEqual(["nightly", "release"]);
+});
+
+test("a job that can write runs only actions pinned to a commit", () => {
+  const Publishing = Type.Object({
+    jobs: Type.Record(
+      Type.String(),
+      Type.Object({
+        permissions: Type.Optional(Type.Unknown()),
+        steps: Type.Optional(Type.Array(Type.Object({ uses: Type.Optional(Type.String()) }))),
+      }),
+    ),
+  });
+  const folder = resolve(REPO, ".github/workflows");
+  const uses = readdirSync(folder).flatMap((file) => {
+    const { jobs } = Value.Parse(Publishing, parse(readFileSync(join(folder, file), "utf8")));
+    return Object.values(jobs)
+      .filter(({ permissions }) => permissions !== undefined)
+      .flatMap(({ steps = [] }) => steps.flatMap((step) => step.uses ?? []));
+  });
+  expect(uses.length).toBeGreaterThan(4);
+  expect(uses.filter((name) => !/@[0-9a-f]{40}$/u.test(name))).toEqual([]);
 });
 
 const MAIN = { branch: "main" } as const;

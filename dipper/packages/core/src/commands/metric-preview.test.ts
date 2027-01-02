@@ -100,8 +100,32 @@ it("omits the published number when the person can query only the draft", async 
   expect(fake.queries).toHaveLength(1);
 });
 
-it("compares a segment with all rows without asking for monthly numbers", async () => {
+it.each<[string, string, string[]]>([
+  ["its first metric", ORDERS, ["orders.count"]],
+  [
+    "after a count with a filter",
+    ORDERS.replace(
+      "    measures:\n",
+      `    measures:\n      - { name: cancelled, title: Cancelled, type: count, filters: [{ sql: "{CUBE}.is_cancelled" }] }\n`,
+    ),
+    ["orders.count", "orders.cancelled"],
+  ],
+  [
+    "after a count of one column's values",
+    ORDERS.replace(
+      "    measures:\n",
+      "    measures:\n      - { name: refunded, title: Refunded, type: count, sql: refunded_at }\n",
+    ),
+    ["orders.count", "orders.refunded"],
+  ],
+  [
+    "the only one, with a filter",
+    ORDERS.replace(/( *)type: count\n/, '$&$1filters: [{ sql: "NOT {CUBE}.is_cancelled" }]\n'),
+    ["orders.count"],
+  ],
+])("compares a segment with all rows by the cube's count, %s", async (_where, model, metrics) => {
   const repo = await repoWithModel();
+  await writeFile(join(repo, "model/cubes/orders.yml"), model);
   await reviewed(repo, "orders", [{ name: "order_value", pii: false }]);
   const context = authorIn(fake, "omar@acme.com", repo);
   const segment = {
@@ -113,6 +137,8 @@ it("compares a segment with all rows without asking for monthly numbers", async 
   resultOf(await runCommand("segment.draft", segment, context));
   fake.draftMembers.set("everyone", [
     { name: "orders.count", kind: "measure" },
+    { name: "orders.cancelled", kind: "measure" },
+    { name: "orders.refunded", kind: "measure" },
     { name: "orders.large", kind: "segment" },
   ]);
   const answer = (query: unknown) =>
@@ -120,7 +146,7 @@ it("compares a segment with all rows without asking for monthly numbers", async 
   fake.replies.push(answer, answer);
   const request = { kind: "segment", name: "orders.large" };
   const result = resultOf(await runCommand("draft.preview", request, context));
-  expect(result).toMatchObject({ share: 0.3, metrics: ["orders.count"] });
+  expect(result).toMatchObject({ share: 0.3, metrics });
   expect(result).not.toHaveProperty("days");
   expect(fake.queries).toHaveLength(2);
 });

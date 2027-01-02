@@ -38,6 +38,21 @@ describe("a check's preset", () => {
     fake.replies.push(counted, counted);
   });
 
+  it.each([
+    ["0 9 30 2 *", "30 2"],
+    ["0 9 31 4,6,9,11 *", "31 4,6,9,11"],
+  ])("refuses %s, a day that never comes", async (schedule, named) => {
+    const check = { query, preset };
+    const made = await runCommand("routine.create", { check, schedule }, context);
+    expect(made).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(JSON.stringify(made)).toContain(named);
+    const leapDay = { check, schedule: "0 9 29 2 *" };
+    const { id } = answer(RoutineView, await runCommand("routine.create", leapDay, context));
+    expect(await runCommand("routine.update", { id, schedule }, context)).toMatchObject({
+      ...{ ok: false, error: { code: "invalid_input" } },
+    });
+  });
+
   it("keeps showing today's quiet-period end while the 5 AM check is held", async () => {
     const alertSettings = { quiet: { start: "22:00", end: "06:00" } };
     const daily = { check: { query, preset }, schedule: { every: "day", hour: 5 } };

@@ -2,8 +2,9 @@
 // the grid. Confirming an undo only checks whether the saved edit is still current.
 import type { DraftView, OutputInfo, Workbook, WorkbookOp } from "@dipper/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { accessLost } from "../data/load.ts";
 import { openWithDraft } from "../drafts/open.ts";
-import { accessLost, hasWorkbookUpdate, NO_ACCESS, type SourceAccess } from "./access.ts";
+import { hasWorkbookUpdate, NO_ACCESS, type SourceAccess } from "./access.ts";
 import type { Editor } from "./editor.ts";
 import type { Writer } from "./save.ts";
 import type { Focus } from "./structure.ts";

@@ -47,6 +47,22 @@ def test_a_look_lists_each_table_with_its_columns_and_no_rows(tmp_path: Path) ->
     assert all(table.sample == [] for table in report.tables)
 
 
+def test_a_sample_is_valid_json_when_a_number_is_not_finite(tmp_path: Path) -> None:
+    """A tool reads the sample as JSON, which has no NaN or Infinity."""
+    destination = dlt.destinations.duckdb(str(tmp_path / "warehouse.duckdb"))
+    with dlt.dataset(destination, DATASET).sql_client as client:
+        client.create_dataset()
+        made = client.make_qualified_table_name("rates")
+        _ = client.execute_sql(
+            f"create table {made} as "
+            "select 'nan'::double as a, '-inf'::double as b, 1.5::double as c"
+        )
+
+    [table] = look(destination, DATASET, "rates").tables
+
+    assert table.sample == [{"a": "nan", "b": "-inf", "c": 1.5}]
+
+
 def test_a_look_names_the_tables_when_asked_for_one_there_isnt(tmp_path: Path) -> None:
     with pytest.raises(LookFailed, match="no table named orders. It has tickets"):
         _ = look(_warehouse(tmp_path), DATASET, "orders")

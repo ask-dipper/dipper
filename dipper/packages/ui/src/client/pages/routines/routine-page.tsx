@@ -24,7 +24,7 @@ import { Problem } from "../../states/problem.tsx";
 import { Dipping } from "../../states/dipping.tsx";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { errorMessage, useLoad, type Load } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { usePageTitle } from "../../states/title.ts";
@@ -43,7 +43,12 @@ interface RoutinePageProps {
   readonly me?: string | null;
 }
 
-export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): ReactNode {
+/** Each routine draws anew, so a change still saving on one never shows on the next. */
+export const RoutinePage = (props: RoutinePageProps): ReactNode => (
+  <OneRoutine key={props.id} {...props} />
+);
+
+function OneRoutine({ api = dipperApi, id, me }: RoutinePageProps): ReactNode {
   const held = useLoad(useCallback(async () => api.getRoutine(id), [api, id]));
   const { load: routine, send } = useLoadSaves(held);
   const runs = useLoad(useCallback(async () => api.routineRuns(id), [api, id]));
@@ -82,9 +87,7 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
           <h2 className="text-title font-semibold text-foreground">Runs</h2>
           <p className="text-label text-fg-3">Each time it ran, newest first.</p>
         </header>
-        <Loaded load={runs}>
-          {(found) => (clock === undefined ? null : <Runs runs={found} clock={clock} />)}
-        </Loaded>
+        <RunsSeen load={runs} clock={clock} />
       </section>
     </main>
   );
@@ -196,9 +199,11 @@ function Check({
     <SwitchableWording>
       {(button) => (
         <div className="flex flex-col items-start gap-1.5">
-          <Fact label="Check">
-            <CheckWords words={words} />
-          </Fact>
+          <dl>
+            <Fact label="Check">
+              <CheckWords words={words} />
+            </Fact>
+          </dl>
           <TechnicalOnly>
             <pre className="w-full overflow-x-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption text-foreground">
               {sql}
@@ -304,6 +309,24 @@ function ToldYou({ run: { check, outcome } }: { readonly run: RoutineRun }): Rea
     return <span className="text-fg-3">–</span>;
   }
   return check?.sent === false ? "No" : "Yes";
+}
+
+/** Its runs, which only its owner may read: an admin who opens it is told so. */
+function RunsSeen({
+  load,
+  clock,
+}: {
+  readonly load: Load<readonly RoutineRun[]>;
+  readonly clock: Clock | undefined;
+}): ReactNode {
+  if (load.state === "failed" && load.code === "forbidden") {
+    return <p className="py-2 text-body text-fg-3">Only its owner can see its runs.</p>;
+  }
+  return (
+    <Loaded load={load}>
+      {(runs) => (clock === undefined ? null : <Runs runs={runs} clock={clock} />)}
+    </Loaded>
+  );
 }
 
 function Runs({ runs, clock }: { readonly runs: readonly RoutineRun[]; readonly clock: Clock }) {

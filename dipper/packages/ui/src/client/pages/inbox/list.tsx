@@ -79,22 +79,23 @@ function openAlong(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
-/** Open on primary mouse press so a live reorder before mouseup can't drop the click. */
+/**
+ * Open on primary mouse press so a live reorder before mouseup can't drop the click. Then no click
+ * comes, so a later one from the keyboard, which has no press and a detail of 0, still opens.
+ */
 function useRowOpen(id: string, onOpen: OpenThread) {
   const openedOnPress = useRef(false);
   return {
     onPointerDown: (event: { readonly pointerType: string; readonly button: number }) => {
-      if (event.pointerType === "mouse" && event.button === 0) {
-        openedOnPress.current = true;
+      openedOnPress.current = event.pointerType === "mouse" && event.button === 0;
+      if (openedOnPress.current) {
         onOpen(id);
       }
     },
-    onClick: () => {
-      if (openedOnPress.current) {
-        openedOnPress.current = false;
-        return;
+    onClick: ({ detail }: { readonly detail: number }) => {
+      if (detail === 0 || !openedOnPress.current) {
+        onOpen(id);
       }
-      onOpen(id);
     },
   };
 }

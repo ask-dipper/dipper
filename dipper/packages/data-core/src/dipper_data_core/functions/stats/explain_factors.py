@@ -77,6 +77,7 @@ def run(
     size = table["strength"].abs().sort_values(ascending=False).index
     table = table.reindex(size).reset_index(drop=True)
     total = float(((found.outcome - found.outcome.mean()) ** 2).sum())
+    varies = bool(np.ptp(found.outcome) > 0)
     return {
         "summary": _summary(table, words(outcome)),
         "warnings": [
@@ -84,7 +85,7 @@ def run(
             *many(count, "factors"),
             "A link doesn't show that one causes the other.",
         ],
-        "explained": 1 - float((fit.left**2).sum()) / total if total > 0 else 0.0,
+        "explained": 1 - float((fit.left**2).sum()) / total if varies else 0.0,
         "observations": len(found.outcome),
         "compared_with": found.usual,
         "factors": table,

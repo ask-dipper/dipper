@@ -210,3 +210,33 @@ def test_products_bought_together_stand_out_from_chance() -> None:
 def test_a_missing_column_names_the_ones_there_are() -> None:
     with pytest.raises(InputProblemError, match=r"no column basket\. The table has order"):
         stats("affinity", pd.DataFrame({"order": [1]}), basket="basket", item="order")
+
+
+def test_tables_stacked_with_their_old_row_numbers_still_compare() -> None:
+    rng = np.random.default_rng(7)
+    last, this = (
+        pd.DataFrame({"month": name, "sales": rng.normal(mean, 1, 20)})
+        for name, mean in (("May", 10), ("June", 14))
+    )
+    last.loc[0, "sales"] = None
+    stacked = pd.concat([last, this])
+    known = stacked[stacked["sales"].notna()]
+    result = stats("test_difference", known, value="sales", group="month")
+    assert num(result.table("differences"), "difference", group="June") == pytest.approx(4, abs=1)
+    rows = stats("cluster", stacked, columns=["sales"], k=2).table("rows")
+    assert rows["cluster"].isna().tolist() == [True] + [False] * 39
+
+
+def test_a_total_that_did_not_change_says_only_that() -> None:
+    asked = {"value": "sales", "part": "product", "period": "month"}
+    frame = pd.DataFrame(
+        {
+            "product": ["A", "B", "C"] * 2,
+            "month": ["May"] * 3 + ["June"] * 3,
+            "sales": [0.1, 0.2, 0.3, 0.3, 0.2, 0.1],
+        }
+    )
+    moved = stats("explain_change", frame, **asked)
+    assert moved.summary.startswith("Sales didn't change. ")
+    same = stats("explain_change", frame.assign(sales=1), **asked)
+    assert same.summary == "Sales didn't change."

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import override
 
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
@@ -12,6 +13,7 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 from analytics_ingestion.kit.windowed import Metadata, load
 from analytics_ingestion.shopify.customer_model import FIELD_GROUPS
 from analytics_ingestion.shopify.customer_source import windowed
+from analytics_ingestion.shopify.jsonvalue import JsonObject
 from tests.customer_fakes import (
     FakeCustomerShop,
     address,
@@ -136,6 +138,28 @@ def test_a_customer_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:
     _ = run(tmp_path, shop, ["customers"])
 
     assert ids(tmp_path) == [("gid://shopify/Customer/2",)]
+
+
+def test_a_contact_deleted_during_the_read_does_not_take_its_customer(
+    tmp_path: Path,
+) -> None:
+    class Shop(FakeCustomerShop):
+        @override
+        def _roles(self, query: str, variables: JsonObject) -> JsonObject:
+            del query, variables
+            return {"data": {"node": None}}
+
+    shop = Shop()
+    locations = list(range(1, 12))
+    shop.add(customer(1, contacts=[contact(1, locations), contact(2, [1])]))
+
+    _ = run(tmp_path, shop, ["customers"])
+
+    assert query(
+        tmp_path,
+        "select customer_id, company_contact_id"
+        " from raw_shopify_customers.customers__company_contacts",
+    ) == [(FIRST, "gid://shopify/CompanyContact/2")]
 
 
 def test_a_denied_group_is_null_and_recorded(tmp_path: Path) -> None:

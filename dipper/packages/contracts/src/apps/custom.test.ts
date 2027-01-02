@@ -204,6 +204,42 @@ describe("mergePreservedTables", () => {
     expect(merged.preservedColumns).toEqual(["notes.stage"]);
   });
 
+  it("keeps what later versions let a column hold, so the restored tables still fit the records", () => {
+    const older: TableSchema = {
+      name: "notes",
+      columns: [
+        { name: "body", type: "text", required: true },
+        { name: "stage", type: "text", enum: ["new"] },
+        { name: "owner", type: "text", description: "Who follows up" },
+      ],
+    };
+    const live: TableSchema = {
+      name: "notes",
+      columns: [
+        { name: "body", type: "text" },
+        { name: "stage", type: "text", enum: ["new", "won"] },
+        { name: "owner", type: "text" },
+      ],
+    };
+    const merged = mergePreservedTables({ notes: live }, { notes: older });
+    expect(merged).toMatchObject({ ok: true, preservedColumns: ["notes.body", "notes.stage"] });
+    expect(merged.tables["notes"]?.columns).toEqual([
+      { name: "body", type: "text" },
+      { name: "stage", type: "text", enum: ["new", "won"] },
+      { name: "owner", type: "text", description: "Who follows up" },
+    ]);
+    expect(checkTableMigrations({ notes: live }, merged.tables).problems).toEqual([]);
+  });
+
+  it("reads a table named after a part of every object", () => {
+    const table: TableSchema = { ...v1Notes, name: "constructor" };
+    const merged = mergePreservedTables({}, { constructor: table });
+    expect(merged).toMatchObject({ ok: true, preservedColumns: [] });
+    expect(checkTableMigrations({ constructor: table }, {}).problems).toEqual([
+      "Table constructor cannot be removed because stored records would be lost.",
+    ]);
+  });
+
   it("refuses rollback when an older table has an incompatible column type conflict", () => {
     const incompatibleV1: TableSchema = {
       name: "notes",

@@ -39,6 +39,15 @@ it("leaves out both partly selected edge months, and needs explicit dates to tel
   );
 });
 
+it("keeps the edge months of dates written with a time, unless the time cuts into one", () => {
+  const axis = { column: "orders.ordered_at.month", unit: "month" } as const;
+  const rows = rowsOf(axis.column, ["2026-08-01", "2026-09-01", "2026-10-01"]);
+  const kept = (...range: [string, string]) => finishedRows(rows, { axis, range, context }).rows;
+  expect(kept("2026-08-01T00:00:00.000", "2026-10-31T23:59:59.999")).toEqual(rows);
+  expect(kept("2026-08-01 00:00:00", "2026-10-31 23:59:59")).toEqual(rows);
+  expect(kept("2026-08-01T06:00:00", "2026-10-31T18:00:00")).toEqual(rows.slice(1, 2));
+});
+
 it("names only the first few of many missing periods", () => {
   const axis = { column: "orders.ordered_at.week", unit: "week" } as const;
   expect(() => {

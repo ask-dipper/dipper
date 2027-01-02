@@ -41,6 +41,10 @@ def missing_scopes(wanted: frozenset[str], granted: frozenset[str]) -> Check:
     )
 
 
+def _no_answer(error: Exception) -> ValueError:
+    return ValueError(f"Shopify didn’t answer. Try again soon. ({error})")
+
+
 def check(
     env: Mapping[str, str],
     settings: Mapping[str, str],
@@ -51,6 +55,7 @@ def check(
     from analytics_ingestion.shopify.client import ExecutionLimits
     from analytics_ingestion.shopify.errors import (
         AccessDenied,
+        BudgetExhausted,
         ConfigurationError,
         RetryableSourceError,
         ShopifyIngestionError,
@@ -63,12 +68,14 @@ def check(
     unknown = wanted - {choice.id for choice in GUIDE.choices}
     if unknown or not wanted:
         raise ValueError("choices must name what to check, such as orders,products")
+    # Waiting for Shopify can outlast the check as well as its retries.
+    unanswered = (RetryableSourceError, BudgetExhausted)
     try:
         limits = ExecutionLimits(max_active_seconds=90)
         shop = Shop(saved_credentials(env), frozenset(), limits, None, sleeper)
         granted = shop.identity.granted
-    except RetryableSourceError as error:
-        raise ValueError(f"Shopify didn’t answer. Try again soon. ({error})") from None
+    except unanswered as error:
+        raise _no_answer(error) from None
     except ConfigurationError as error:
         raise ValueError(str(error)) from None
     except ShopifyIngestionError as error:
@@ -89,6 +96,8 @@ def check(
             step="customer",
         )
         return report([signed_in, scopes, denied])
+    except unanswered as error:
+        raise _no_answer(error) from None
     except ShopifyIngestionError as error:
         raise ValueError(f"Shopify refused the test read. {error}") from None
     personal = [Check("Can read customer data", passed=True)] if probes else []

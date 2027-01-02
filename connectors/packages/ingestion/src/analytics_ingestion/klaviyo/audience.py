@@ -15,10 +15,10 @@ from analytics_ingestion.kit.redaction import redacted_http_error
 from analytics_ingestion.klaviyo.api import (
     Settings,
     Table,
+    account_zone,
     documents,
     records,
     resource_object,
-    rest_client,
     text_key,
 )
 from analytics_ingestion.klaviyo.audience_series import (
@@ -165,15 +165,8 @@ def audience(client: RESTClient, days: Days) -> Iterator[DltResource]:
 
 
 def read(env: Mapping[str, str], start: datetime, end: datetime) -> windowed.WindowRead:
-    client = rest_client(Settings.read(env).api_key)
-    accounts = [
-        resource_object(item)
-        for doc in documents(client, "accounts", {"fields[account]": "timezone"})
-        for item in records(doc)
-    ]
-    if len(accounts) != 1:
-        raise ValueError("Expected one Klaviyo account for audience reports")
-    zone = _text(resource_object(accounts[0].get("attributes")).get("timezone"))
+    client = Settings.read(env).client()
+    zone = account_zone(client)
     return windowed.read_days(lambda days: audience(client, days), start, end, zone)
 
 

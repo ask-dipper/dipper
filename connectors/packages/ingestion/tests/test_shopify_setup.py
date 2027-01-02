@@ -32,8 +32,14 @@ class Shopify:
     """A store whose app has ``scopes``, and may read personal data or not."""
 
     def __init__(
-        self, scopes: frozenset[str] = ALL, sign_in: int = 200, personal: bool = True
+        self,
+        scopes: frozenset[str] = ALL,
+        sign_in: int = 200,
+        personal: bool = True,
+        down: str = "",
     ) -> None:
+        # A request whose address or query holds ``down`` gets no answer in time.
+        self.down = down
         self.scopes, self.sign_in, self.personal = scopes, sign_in, personal
         self.queries: list[str] = []
 
@@ -41,6 +47,8 @@ class Shopify:
         self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
     ) -> HttpResponse:
         del headers, timeout
+        if self.down and self.down in url + body.decode():
+            return HttpResponse(503, None, "120", b"")
         if url.endswith("/oauth/access_token"):
             token = {"access_token": "token", "expires_in": 86_399}
             return HttpResponse(self.sign_in, None, None, json.dumps(token).encode())
@@ -127,11 +135,20 @@ def test_a_key_that_falls_short_says_which_step_fixes_it(
     assert last["fix"]
 
 
+@pytest.mark.parametrize(
+    "shopify",
+    [
+        Shopify(sign_in=503),
+        Shopify(down="access_token"),
+        Shopify(down="accessScopes"),
+        Shopify(down="orders(first: 1)"),
+    ],
+)
 def test_a_store_that_does_not_answer_is_not_a_wrong_key(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    shopify: Shopify, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     with pytest.raises(ValueError, match="didn’t answer"):
-        _ = found(Shopify(sign_in=503), monkeypatch, tmp_path, "orders")
+        _ = found(shopify, monkeypatch, tmp_path, "orders")
 
 
 def test_only_known_choices_are_checked(

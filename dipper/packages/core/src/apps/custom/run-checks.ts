@@ -65,19 +65,19 @@ function testTarget(context: Context, app: App, test: string): RenderTarget {
   const target = pageTarget(app, new URLSearchParams({ draft: "1", test }), context, MISSING);
   const url = new URL(target.url);
   url.pathname = `/api/custom-apps/${app.id}/frame`;
-  return { ...target, url: url.href, ...stopsWith(context) };
-}
-
-function stopsWith({ signal }: Context): Pick<RenderTarget, "signal"> {
-  return signal === undefined ? {} : { signal };
+  return { ...target, url: url.href };
 }
 
 /** Who is viewing is fixed for the run. Anything else the app reads can change on its own. */
 const readLiveData = ({ initial, steps }: InteractionReport): boolean =>
   [initial, ...steps].some(({ reads }) => reads.some(({ method }) => method !== "user.current"));
 
+/** Gives a page's saves somewhere to go that lasts as long as its run. */
+type OnCopy = (target: RenderTarget, context: Context, app: string) => RenderTarget;
+
 async function replay(
   context: Context,
+  onCopy: OnCopy,
   { app, files }: CustomPackageView,
   path: string,
 ): Promise<CustomSavedCheck> {
@@ -86,7 +86,7 @@ async function replay(
     return { path, status: "failed", live: false, problems: [parsed.problem] };
   }
   const target = pageTarget(app, new URLSearchParams({ customCapture: "draft" }), context, MISSING);
-  const report = await interact({ ...target, ...stopsWith(context) }, parsed.steps);
+  const report = await interact(onCopy(target, context, app.id), parsed.steps);
   const live = readLiveData(report);
   if (report.status !== "failed") {
     return { path, status: "passed", live, problems: [] };
@@ -102,12 +102,13 @@ async function replay(
 
 async function runOne(
   context: Context,
+  onCopy: OnCopy,
   pkg: CustomPackageView,
   path: string,
 ): Promise<CustomSavedCheck> {
   try {
     if (isInteraction(path)) {
-      return await replay(context, pkg, path);
+      return await replay(context, onCopy, pkg, path);
     }
     const problems = await unitTestProblems(testTarget(context, pkg.app, path));
     return { path, status: problems.length === 0 ? "passed" : "failed", live: false, problems };
@@ -122,6 +123,7 @@ async function runOne(
 
 async function runAll(
   context: Context,
+  onCopy: OnCopy,
   pkg: CustomPackageView,
   paths: readonly string[],
 ): Promise<CustomSavedCheck[]> {
@@ -129,7 +131,7 @@ async function runAll(
   const waiting = [...paths];
   const worker = async (): Promise<void> => {
     for (let path = waiting.shift(); path !== undefined; path = waiting.shift()) {
-      done.set(path, await runOne(context, pkg, path));
+      done.set(path, await runOne(context, onCopy, pkg, path));
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
@@ -139,6 +141,7 @@ async function runAll(
 /** Runs the draft's saved checks as the caller and keeps the result, replacing the last run's. */
 export async function runSavedChecks(
   context: Context,
+  onCopy: OnCopy,
   id: string,
   expected?: number,
 ): Promise<CheckRun & { readonly version: number }> {
@@ -154,7 +157,7 @@ export async function runSavedChecks(
   if (paths.length === 0) {
     throw new CommandError("not_found", `${pkg.app.title} has no saved checks under tests/.`);
   }
-  const checks = await runAll(context, pkg, paths);
+  const checks = await runAll(context, onCopy, pkg, paths);
   await verifyVersion(context, id, version, packageHash);
   const run = { ranAt: context.now().toISOString(), by: context.person.email, packageHash, checks };
   await withWriteLock(

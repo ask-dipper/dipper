@@ -198,11 +198,7 @@ def read(env: Mapping[str, str], between: tuple[date, date]) -> DltSource:
     key = text_value(settings, "api_key")
     api = RESTClient(
         base_url=BASE_URL,
-        auth=APIKeyAuth(
-            name="Authorization",
-            api_key=key,
-            location="header",
-        ),
+        auth=APIKeyAuth(name="Authorization", api_key=key, location="header"),
         headers={
             "Data-Client-ID": text_value(settings, "client_id"),
             "Accept": "application/json",
@@ -392,6 +388,18 @@ def _location(link: str, key: str) -> str:
     return redact(f"{url.scheme}://{host}{url.path}", hidden)
 
 
+def _lines(response: requests.Response) -> Iterator[str]:
+    """The file's lines with their ends, which a quoted name can hold. requests'
+    ``iter_lines`` drops them, and breaks a CRLF that two chunks share."""
+    response.encoding = "utf-8"
+    rest = ""
+    for chunk in response.iter_content(65536, decode_unicode=True):
+        *lines, rest = (rest + cast(str, chunk)).split("\n")
+        yield from (f"{line}\n" for line in lines)
+    if rest:
+        yield rest
+
+
 def _rows(
     link: str, between: tuple[date, date], models: Mapping[str, str], key: str
 ) -> Iterator[Row]:
@@ -401,9 +409,7 @@ def _rows(
     first, last = between
     try:
         with retrying_session(Client()).get(link, stream=True) as response:
-            response.encoding = "utf-8"
-            lines = response.iter_lines(decode_unicode=True)
-            reader = csv.reader(cast(Iterator[str], lines))
+            reader = csv.reader(_lines(response))
             header = next(reader, list[str]())
             if len(header) != len(CSV_FIELDS) or set(header) != set(CSV_FIELDS):
                 missing = sorted(set(CSV_FIELDS) - set(header))

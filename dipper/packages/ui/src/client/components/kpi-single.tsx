@@ -63,8 +63,7 @@ function agoText(value: string, now: Date, timezone: string): string | null {
 }
 
 /**
- * The moment a time names. One with no offset is on the client's clock, as Cube writes times, so
- * it is as far before now as it is before the client's clock now.
+ * The moment a time names. One with no offset is on the client's clock, as Cube writes times.
  */
 function instantOf(value: string, now: Date, timezone: string): Date | null {
   const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value);
@@ -72,10 +71,16 @@ function instantOf(value: string, now: Date, timezone: string): Date | null {
   if (Number.isNaN(then)) {
     return null;
   }
-  return zoned ? new Date(then) : new Date(now.getTime() - (clockAt(timezone, now) - then));
+  if (zoned) {
+    return new Date(then);
+  }
+  // Read by the offset at now first, then by the offset at that moment, since the client's clocks
+  // may have changed in between.
+  const near = new Date(now.getTime() - (clockAt(timezone, now) - then));
+  return new Date(near.getTime() - (clockAt(timezone, near) - then));
 }
 
-/** The time zone's clock at `now`, read as if it were UTC, as a time with no offset is. */
-function clockAt(timezone: string, now: Date): number {
-  return Date.parse(`${clockIn(timezone, now)}Z`);
+/** The time zone's clock at a moment, read as if it were UTC, as a time with no offset is. */
+function clockAt(timezone: string, moment: Date): number {
+  return Date.parse(`${clockIn(timezone, moment)}Z`);
 }

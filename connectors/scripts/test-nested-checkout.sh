@@ -102,7 +102,7 @@ nested_git mv "$PREVIOUS_FOLDER" connectors
 nested_commit 'Rename the library'
 
 nested_path=$nested_work/bin:$PATH
-unset CI ANALYTICS_PROJECT ANALYTICS_ENV_FILE CLIENT_DIR
+unset CI ANALYTICS_PROJECT ANALYTICS_ENV_FILE CLIENT_DIR ANALYTICS_DBT_CHECKS
 export HEAVY_CHECKS_QUEUED=1 DOCKER_SOCKET_GID=0
 
 # The stack is named after the checkout, not after this folder.

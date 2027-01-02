@@ -1,8 +1,10 @@
 // Checks an app file's content without Cube or the file system: the schema, the layout rules,
 // and the references between inputs, datasets, and components.
 import { Value } from "typebox/value";
+import type { Document } from "yaml";
 import type { Weekday } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { readDocument } from "../parse.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { bindingProblems } from "./bindings.ts";
 import { summarySources } from "./dynamic-sources.ts";
@@ -55,6 +57,14 @@ export function checkApp(file: unknown, weekStart: Weekday): Checked {
     ...scaleProblems(components.filter(series.is)),
   ];
   return problems.length === 0 ? { ok: true, app: value } : { ok: false, problems };
+}
+
+/** Checks the app a YAML document holds. An alias with no anchor is one of its problems. */
+export function checkAppIn(doc: Document, weekStart: Weekday): Checked {
+  const read = readDocument(doc);
+  return "problems" in read
+    ? { ok: false, problems: read.problems }
+    : checkApp(read.value, weekStart);
 }
 
 function summaryProblems(app: App, summary: DynamicSummary, weekStart: Weekday): string[] {

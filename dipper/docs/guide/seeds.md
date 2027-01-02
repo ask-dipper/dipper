@@ -57,5 +57,5 @@ removes that row. Removing a seed also deletes its table from the warehouse.
   a header row (zero data rows are allowed when column types are declared). Tables pasted in chat are limited to
   20,000 characters. The CLI takes the full 2 MB as `csv`. Check that every row has the same number of values as the
   header.
-- **“More than one row matches.”** The columns you named don’t identify a row
+- **“2 rows match,” or another number.** The columns you named don’t identify a row
   uniquely. Add another, such as the year alongside region and month.

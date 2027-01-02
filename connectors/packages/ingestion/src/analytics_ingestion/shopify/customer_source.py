@@ -206,9 +206,8 @@ class Reader:
                     role_page_query(),
                     "customer:roleAssignments",
                 )
-                if roles is None:
-                    return None
-                contacts.append((contact, roles))
+                if roles is not None:  # Else the contact alone was deleted.
+                    contacts.append((contact, roles))
         return parse_customer(
             self.shop.shop_id,
             node,

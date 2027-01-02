@@ -73,7 +73,7 @@ KEY = ("id",)
 # The window is read in slices of this length, several at once.
 UPDATE_SLICE = timedelta(minutes=5)
 # The id listing reads joins a day at a time, from before Postscript's first
-# shop through tomorrow, so a subscriber who joins during the listing is in it.
+# shop through today. Pruning keeps a subscriber who joins during the listing.
 JOIN_SLICE = timedelta(days=1)
 FIRST_JOIN = datetime(2018, 1, 1, tzinfo=UTC)
 

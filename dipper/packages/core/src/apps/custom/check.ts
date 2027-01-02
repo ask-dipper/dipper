@@ -17,6 +17,7 @@ import {
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
+import { readDocument } from "../../parse.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { listed } from "../../listed.ts";
 import { interactionProblems } from "./interaction.ts";
@@ -61,11 +62,11 @@ function parseTableFile(
   content: string,
 ): { readonly table?: CustomTableSchema; readonly problems: readonly string[] } {
   const expected = tableNameFromPath(path);
-  const doc = parseDocument(content);
-  if (doc.errors.length > 0) {
-    return { problems: doc.errors.map((error) => `${path}: ${error.message}`) };
+  const read = readDocument(parseDocument(content));
+  if ("problems" in read) {
+    return { problems: read.problems.map((problem) => `${path}: ${problem}`) };
   }
-  const value: unknown = doc.toJS();
+  const { value } = read;
   if (!Value.Check(CustomTableSchema, value)) {
     return { problems: [`${path}: ${describeErrors(CustomTableSchema, value)}`] };
   }
@@ -222,12 +223,14 @@ function entryCheckItem(
   files: Readonly<Record<string, string>>,
   limitProblems: readonly string[],
 ): CustomCheckItem {
-  const exists = Object.hasOwn(files, entry);
-  return {
-    name: "Entry & files",
-    status: exists && limitProblems.length === 0 ? "pass" : "fail",
-    detail: exists ? `Entry ${entry} present within size limits.` : `Entry ${entry} is missing.`,
-  };
+  const missing = Object.hasOwn(files, entry) ? [] : [`Entry ${entry} is missing.`];
+  const problems = [...missing, ...limitProblems];
+  return checkItem(
+    "Entry & files",
+    problems.length === 0,
+    `Entry ${entry} present within size limits.`,
+    problems.join(" "),
+  );
 }
 
 function migrationCheckItem(

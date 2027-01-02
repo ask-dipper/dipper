@@ -47,7 +47,14 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
   if (capture === "draft" || capture === "published") {
     return (
       <div data-app="" className="fixed inset-0 z-50 flex flex-col bg-background">
-        <SandboxFrame appId={id} api={api} title={id} isDraft={capture === "draft"} capture />
+        <SandboxFrame
+          appId={id}
+          api={api}
+          title={id}
+          isDraft={capture === "draft"}
+          capture
+          scratch={search.get("customScratch") === "1"}
+        />
       </div>
     );
   }

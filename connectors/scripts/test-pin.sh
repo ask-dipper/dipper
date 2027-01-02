@@ -12,6 +12,7 @@ cat > "$pin_fixture/bin/uv" <<'STUB'
 #!/bin/sh
 echo "$(basename "$PWD") $*" >> "$PIN_LOCKED"
 if [ "$(basename "$PWD")" = "${PIN_FAILS:-}" ]; then exit 1; fi
+if [ "$(basename "$PWD")" = "${PIN_STOPPED:-}" ]; then kill -TERM "$(cat "$PIN_LOCKED.pid")"; fi
 echo locked > uv.lock
 STUB
 chmod +x "$pin_fixture/bin/uv"
@@ -26,7 +27,8 @@ for pin_project in packages/a packages/b deploy/c; do
 done
 pin() {
     (cd "$pin_fixture" && PIN_LOCKED="$pin_fixture/locked" \
-        PATH="$pin_fixture/bin:$PATH" sh "$pin_source" "$@") \
+        PATH="$pin_fixture/bin:$PATH" \
+        sh -c 'echo "$$" > "$PIN_LOCKED.pid" && exec sh "$@"' sh "$pin_source" "$@") \
         > "$pin_fixture/out" 2>&1
 }
 
@@ -42,16 +44,19 @@ pin dlt 1.32.0
 grep -q '"dlt\[duckdb,snowflake\]==1.32.0"' "$pin_fixture/packages/a/pyproject.toml"
 grep -q '"dlt==1.32.0"' "$pin_fixture/packages/b/pyproject.toml"
 
-# A project that does not resolve leaves every project as it was.
+# A project that does not resolve, or a stop while one relocks, leaves every
+# project as it was.
 echo before > "$pin_fixture/packages/a/uv.lock"
-if PIN_FAILS=c pin ruff 9.9.9; then
-    echo 'A pin that does not resolve unexpectedly passed' >&2
-    exit 1
-fi
-grep -q '"ruff==0.16.11"\]' "$pin_fixture/packages/a/pyproject.toml"
-grep -q '"ruff==0.16.11", "pytest==9.1.1"' "$pin_fixture/deploy/c/pyproject.toml"
-grep -q before "$pin_fixture/packages/a/uv.lock"
-[ -z "$(find "$pin_fixture" -name '*.before')" ]
+for pin_ends in PIN_FAILS PIN_STOPPED; do
+    if (export "$pin_ends=c" && pin ruff 9.9.9); then
+        echo "A pin with $pin_ends unexpectedly passed" >&2
+        exit 1
+    fi
+    grep -q '"ruff==0.16.11"\]' "$pin_fixture/packages/a/pyproject.toml"
+    grep -q '"ruff==0.16.11", "pytest==9.1.1"' "$pin_fixture/deploy/c/pyproject.toml"
+    grep -q before "$pin_fixture/packages/a/uv.lock"
+    [ -z "$(find "$pin_fixture" -name '*.before')" ]
+done
 
 # A name no project pins is an error.
 if pin missing 1.0; then

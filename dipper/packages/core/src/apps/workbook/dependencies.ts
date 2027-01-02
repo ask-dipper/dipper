@@ -73,13 +73,15 @@ function edits(first: Workbook, last: Workbook) {
   return [...ids].flatMap((id) => changesIn(find(first, id), find(last, id)));
 }
 
-/** Only a check of a named range needs the formula's identifiers. Ignore quoted data,
- * including escaped double quotes. Names are case-insensitive. */
+/** Only a check of a named range needs the formula's identifiers. Ignore quoted data and tab
+ * names, including escaped quotes. Names are case-insensitive. */
 function namedReferences(formula: string) {
   let names: Set<string> | undefined;
   return (name: string) => {
     if (names === undefined) {
-      const tokens = formula.replaceAll(/"(?:[^"]|"")*"/g, "").match(/[a-z_][a-z_0-9]*/gi);
+      const tokens = formula
+        .replaceAll(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, "")
+        .match(/[a-z_][a-z_0-9]*/gi);
       names = new Set(tokens?.map((token) => token.toLowerCase()));
     }
     return names.has(name.toLowerCase());
@@ -98,21 +100,24 @@ function changedNames(first: Workbook, last: Workbook) {
 }
 
 function formulas({ book, result }: Evaluated) {
-  const sources = new Map(result.dependencies.map((d) => [`${d.sheetId}!${d.address}`, d.sources]));
+  const found = new Map(result.dependencies.map((d) => [`${d.sheetId}!${d.address}`, d]));
   return book.sheets.flatMap((sheet) =>
     Object.entries(sheet.cells).flatMap(([address, cell]) => {
       if (cell.formula === undefined) {
         return [];
       }
-      const key = `${sheet.id}!${address}`;
-      const inputs = sources.get(key);
+      const dependency = found.get(`${sheet.id}!${address}`);
+      const inputs = dependency?.sources ?? [];
+      const spill = dependency?.spill;
       return [
         {
-          location: point(sheet.id, address),
+          location: spill ?? point(sheet.id, address),
           name: `${sheet.name}!${address}`,
           refers: namedReferences(cell.formula),
-          inputs: inputs ?? [],
-          uncertain: inputs === undefined || /\b(?:INDIRECT|OFFSET)\s*\(/i.test(cell.formula),
+          inputs,
+          // Content in a cell the formula fills stops it from filling any.
+          reads: spill ? [...inputs, spill] : inputs,
+          uncertain: dependency === undefined || /\b(?:INDIRECT|OFFSET)\s*\(/i.test(cell.formula),
         },
       ];
     }),
@@ -164,7 +169,7 @@ function affected(cells: Formulas, initial: Reference[], names: NamedRange[]) {
     if (
       item.uncertain ||
       names.some((n) => item.refers(n.name)) ||
-      (first !== undefined && item.inputs.some((input) => overlaps(first, input)))
+      (first !== undefined && item.reads.some((input) => overlaps(first, input)))
     ) {
       touched.add(item.location);
     } else {

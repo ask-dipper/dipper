@@ -188,7 +188,8 @@ Another orchestrator can call the same `load` with its own windows.
 ## Settings
 
 Meta errors keep the status, code and throttling advice. Ingestion masks
-the access token if Meta repeats it in the message.
+the access token if Meta repeats it in the message, and removes it from the
+next-page links Meta sends, so no requested URL holds it.
 
 In `client.yaml`, list any combination of `sources.meta_ads_objects`,
 `sources.meta_ads_insights`, `sources.meta_ads_breakdowns`, and

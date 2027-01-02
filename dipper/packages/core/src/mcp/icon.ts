@@ -84,7 +84,8 @@ function iconLinks(html: string, at: string): string[] {
 
 /** The website behind a server. Without a named one, its own host, then the one above it. */
 function sitesOf({ url }: McpServer, named: string | undefined): string[] {
-  if (named !== undefined && URL.canParse(named)) {
+  // What the server names may be no website at all, such as a data: address.
+  if (named !== undefined && URL.parse(named)?.protocol === "https:") {
     return [named];
   }
   const { host } = new URL(url);
@@ -156,7 +157,7 @@ async function firstOf(urls: readonly string[], fetch: FetchLike): Promise<McpIc
 /** A website's icon: the file at the usual address, or else one its front page names. */
 async function siteIcon(site: string, fetch: FetchLike): Promise<McpIcon | undefined> {
   const usual = await firstOf([new URL("/favicon.ico", site).href], fetch);
-  if (usual !== undefined || !site.startsWith("https:")) {
+  if (usual !== undefined) {
     return usual;
   }
   const page = await readAt(site, MAX_PAGE, fetch);

@@ -23,85 +23,6 @@
   --shadow-pop: var(--theme-shadow-pop);
   --shadow-panel: var(--theme-shadow-panel);
 
-  /* A loading line shows only once a load takes a moment, so a quick one doesn't flash
-     (states/skeleton.tsx, LoadingLine). */
-  --animate-late: late 150ms ease-out 400ms both;
-  @keyframes late {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  /* Grow bars from their initial SVG geometry. Each chart supplies its timing and final sizes. */
-  --animate-bar-in: bar-in both;
-  @keyframes bar-in {
-    to {
-      height: var(--bar-height);
-      width: var(--bar-width);
-      y: var(--bar-y);
-    }
-  }
-
-  /* The plot staggers one fade by x position, without a Motion component per point. */
-  --animate-scatter-in: scatter-in 350ms ease-out both;
-  @keyframes scatter-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  /* A toast rises in, stays, and settles back out the same way (components/toast.tsx). */
-  --animate-toast: toast 4s cubic-bezier(0.32, 0.72, 0, 1) both;
-  @keyframes toast {
-    0% {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    4.5%,
-    95.5% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  /* The search palette unfolds downward from the top-bar pill and folds back up the same way
-     (shell/search/palette.tsx). */
-  --animate-palette-in: palette 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
-  --animate-palette-out: palette-close 150ms cubic-bezier(0.32, 0.72, 0, 1) both;
-  @keyframes palette {
-    from {
-      opacity: 0;
-      transform: translateY(-6px) scale(0.98, 0.94);
-    }
-  }
-  @keyframes palette-close {
-    to {
-      opacity: 0;
-      transform: translateY(-6px) scale(0.98, 0.94);
-    }
-  }
-
-  /* Uncover the line and its water together, without clipping the stroke at rest. */
-  --animate-sparkline: sparkline 600ms cubic-bezier(0.32, 0.72, 0, 1);
-  @keyframes sparkline {
-    from {
-      clip-path: inset(-4px 100% -4px -4px);
-    }
-    to {
-      clip-path: inset(-4px);
-    }
-  }
-
   /* A single quiet blink when hovering or focusing the top-bar bird (brand/bird.tsx). */
   --animate-bird-hover-blink: bird-hover-blink 220ms ease-in-out 1;
   @keyframes bird-hover-blink {
@@ -127,50 +48,6 @@
     }
   }
 
-  /* The G hint (shell/go-hint.tsx) rises in, its empty key's caret blinks, and the bar under it
-     runs out over the moment the next letter still counts (shell/keys.ts, GO_MS). The key just
-     pressed springs back up. */
-  --animate-go-in: go-in 140ms ease-out both;
-  --animate-go-caret: go-caret 1s ease-in-out infinite;
-  --animate-go-drain: go-drain 1800ms linear both;
-  --animate-go-press: go-press 220ms ease-out both;
-  @keyframes go-press {
-    from {
-      transform: translateY(5px);
-      border-bottom-width: 2px;
-    }
-    to {
-      transform: none;
-    }
-  }
-  @keyframes go-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes go-caret {
-    0%,
-    100% {
-      opacity: 0.35;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-  @keyframes go-drain {
-    from {
-      transform: scaleX(1);
-    }
-    to {
-      transform: scaleX(0);
-    }
-  }
-
   /* The working bird (brand/bird.tsx). Three loops of different lengths, so they drift against
      each other and the whole takes minutes to repeat:
      - The dips, 12 seconds: it tilts back to think, dips, waits, dips twice close together, and
@@ -181,8 +58,6 @@
        two close together. */
   --animate-bird-work: bird-work 12s ease-in-out infinite;
   --animate-bird-ripple: bird-ripple 12s ease-out infinite;
-  /* Water rising through a loading block, then clearing (states/skeleton.tsx). */
-  --animate-water-rise: water-rise 2.6s ease-in-out infinite;
   /* A ring spreading across the empty app's pond (brand/pond.tsx). */
   --animate-pond-ring: pond-ring 3s ease-out infinite;
   @keyframes pond-ring {
@@ -193,17 +68,6 @@
     to {
       opacity: 0;
       transform: scale(2.4);
-    }
-  }
-  @keyframes water-rise {
-    0% {
-      opacity: 1;
-      transform: scaleY(0.05);
-    }
-    60%,
-    100% {
-      opacity: 0;
-      transform: scaleY(1);
     }
   }
   --animate-bird-glance: bird-glance 17s ease-in-out infinite;

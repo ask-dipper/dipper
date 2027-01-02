@@ -1,4 +1,4 @@
-// Minimal pure-TypeScript ZIP archive builder (store mode, CRC32) for browser and Node .pptx export.
+// Minimal pure-TypeScript ZIP archive builder (store mode, CRC32) for .pptx export.
 
 export interface ZipEntry {
   readonly path: string;

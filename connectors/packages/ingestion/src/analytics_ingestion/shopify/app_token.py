@@ -61,10 +61,9 @@ class AppToken:
             timeout=min(SIGN_IN_TIMEOUT_SECONDS, self._budget.remaining_seconds()),
         )
         if response.status in RETRYABLE_HTTP:
-            after = response.retry_after or ""
             raise RetryableSourceError(
                 f"Shopify app sign-in failed: HTTP {response.status}",
-                float(after) if after.isdigit() else 1.0,
+                response.wait,
                 throttled=response.status == 429,
             )
         if response.status != 200:

@@ -72,6 +72,42 @@ describe("cube.access.draft", () => {
     );
   });
 
+  it("keeps a hidden column from a new group through the members that read it", async () => {
+    const { repoDir, who } = await omar();
+    const derived = `      - name: rate
+        sql: "1.0 * {doubled} / NULLIF({count}, 0)"
+        type: number
+      - name: doubled
+        sql: "{spent} * 2"
+        type: sum
+    dimensions:
+      - name: spent
+        sql: cost
+        type: number
+    access_policy:`;
+    await writeFile(
+      join(repoDir, "model", "cubes", "costs.yml"),
+      COSTS.replace("    access_policy:", derived),
+    );
+    const drafted = await runCommand(
+      "cube.access.draft",
+      { cube: "costs", groups: ["finance", "marketing"] },
+      who,
+    );
+    expect(drafted).toMatchObject({
+      ok: true,
+      result: {
+        members: [
+          { name: "costs.count", after: ["finance", "marketing"] },
+          { name: "costs.total", after: ["finance"] },
+          { name: "costs.rate", after: ["finance"] },
+          { name: "costs.doubled", after: ["finance"] },
+          { name: "costs.spent", after: ["finance"] },
+        ],
+      },
+    });
+  });
+
   it("refuses a group everyone already covers, the groups the cube has, and a group nobody has", async () => {
     const { who } = await omar();
     const draft = async (groups: string[]): Promise<string> =>

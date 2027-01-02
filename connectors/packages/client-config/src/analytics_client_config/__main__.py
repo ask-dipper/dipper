@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     path = Path(args[1])
     try:
         config = parse(path.read_text(), str(path))
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         print(f"{path}: client configuration is unreadable", file=sys.stderr)
         return 1
     except ConfigError as error:

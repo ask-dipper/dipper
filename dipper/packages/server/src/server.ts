@@ -55,7 +55,7 @@ export interface ServerOptions {
   readonly agent?: Agent | undefined;
   /** What this server does for commands, which main.ts shares with the agent. */
   readonly services?: Services | undefined;
-  /** Closes chat event streams when the process stops. */
+  /** Closes chat event streams, and a developer's page reloads, when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
   readonly capture?: (capture: Capture) => Promise<Buffer>;
@@ -165,7 +165,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   );
   app.use(cliDownloadRoutes(config));
   const server = createServer(app);
-  await mountClient(app, options.dev ? server : undefined);
+  await mountClient(app, options.dev ? { server, shutdown: options.shutdown } : undefined);
   app.use(answerError);
   return listen(server, webPort(new URL(webUrl)));
 }

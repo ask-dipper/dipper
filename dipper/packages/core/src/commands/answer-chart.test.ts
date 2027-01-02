@@ -109,3 +109,25 @@ it("refuses a skill's table with a column missing or a value of the wrong kind",
     error: { code: "not_found" },
   });
 });
+
+it("charts every hour, and sees two rows of one day, whatever the server's time zone", async () => {
+  const over = async (...times: string[]) =>
+    show(
+      { chart: { type: "line", x: "at", y: ["revenue"] } },
+      {
+        columns: [
+          { name: "at", title: "At", type: "time" },
+          { name: "revenue", title: "Revenue", type: "number" },
+        ],
+        rows: times.map((at) => ({ at, revenue: 1 })),
+      },
+    );
+  // New York, where tests run, has no 2 AM on this day.
+  expect(await over("2026-03-08T02:00:00.000", "2026-03-08T03:00:00.000")).toMatchObject({
+    ok: true,
+  });
+  expect(await over("2026-03-08", "2026-03-08 00:00:00")).toMatchObject({
+    ok: false,
+    error: { message: matching(/share the same chart position/) },
+  });
+});

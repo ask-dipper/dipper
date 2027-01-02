@@ -38,6 +38,7 @@ from dlt.load.configuration import LoaderConfiguration
 from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
+from analytics_ingestion.kit.causes import cause_of
 from analytics_ingestion.kit.parse import json_object
 
 
@@ -88,7 +89,7 @@ def open_writes(pipeline: Pipeline) -> Writes:
         try:
             pipeline.normalize()
         except PipelineStepFailed as error:
-            if not _refused_rows(error):
+            if cause_of(error, DataValidationError) is None:
                 raise
             _drop_extracts(pipeline)
     if pipeline.has_pending_data:
@@ -96,14 +97,6 @@ def open_writes(pipeline: Pipeline) -> Writes:
         info.raise_on_failed_jobs()
     _remove_payload(pipeline, pipeline.list_completed_load_packages())
     return Writes(pipeline)
-
-
-def _refused_rows(error: BaseException) -> bool:
-    """Whether a column's declared type refused the rows, at any depth."""
-    cause: BaseException | None = error
-    while cause is not None and not isinstance(cause, DataValidationError):
-        cause = cause.__cause__ or cause.__context__
-    return cause is not None
 
 
 def _drop_extracts(pipeline: Pipeline) -> None:

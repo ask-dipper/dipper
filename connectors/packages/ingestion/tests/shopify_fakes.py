@@ -245,7 +245,7 @@ class FakeShop:
             }
         if f"orders(first: {ID_PAGE_SIZE}, after: $after, query: $search," in query:
             self.calls.append("ids_page")
-            return {"orders": self._ids_page(variables, "processedAt" in query)}
+            return {"orders": self._ids_page(variables)}
         if f"orders(first: {PAGE_SIZE}, after: $after, query: $search," in query:
             self.calls.append("orders_page")
             return {"orders": self._orders_page(variables)}
@@ -296,13 +296,9 @@ class FakeShop:
             hook(self)
         return {"nodes": nodes, "pageInfo": _info(page, more)}
 
-    def _ids_page(self, variables: JsonObject, processed: bool) -> JsonObject:
+    def _ids_page(self, variables: JsonObject) -> JsonObject:
         page, more = self._listed(variables, ID_PAGE_SIZE)
-        nodes = [
-            {"id": i, "createdAt": d["createdAt"]}
-            | ({"processedAt": d["processedAt"]} if processed else {})
-            for i, d in page
-        ]
+        nodes = [{"id": i, "createdAt": d["createdAt"]} for i, d in page]
         return {"nodes": nodes, "pageInfo": _info(page, more)}
 
     def _listed(

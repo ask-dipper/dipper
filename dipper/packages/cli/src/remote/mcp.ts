@@ -73,6 +73,9 @@ async function* messagesIn(url: URL, reply: HttpReply): AsyncGenerator<string> {
   yield data.join("\n");
 }
 
+/** The ID of a message that waits for an answer, or undefined for a notification or an answer. */
+const requestId = ({ id, method }: Fields): unknown => (method === undefined ? undefined : id);
+
 interface Bridge {
   readonly server: Server;
   readonly input: Readable;
@@ -92,21 +95,22 @@ class Connection {
 
   /** Sends one message on, and writes back whatever the server answers. */
   async carry(message: Fields): Promise<void> {
-    const { id, method } = message;
+    const { method } = message;
+    const id = requestId(message);
     if (method === "notifications/cancelled") {
       // The server keeps no session, so ending the request is what cancels it.
       this.underWay.get(fieldsAt(message, "params")["requestId"])?.abort();
       return;
     }
     const stop = new AbortController();
-    if (id !== undefined && method !== undefined) {
+    if (id !== undefined) {
       this.underWay.set(id, stop);
     }
     try {
       await this.exchange(message, stop.signal);
     } catch (error) {
       if (!stop.signal.aborted) {
-        this.fail(message, messageOf(error));
+        this.fail(id, messageOf(error));
       }
     } finally {
       this.underWay.delete(id);
@@ -138,30 +142,34 @@ class Connection {
       reply.body.resume();
       throw new Error(server.signInHint);
     }
+    const id = requestId(message);
     let answered = false;
     for await (const text of messagesIn(url, reply)) {
-      answered = this.write(text) || answered;
+      answered = this.write(text, id) || answered;
     }
-    if (!answered && reply.status >= 400) {
-      throw new Error(`${url.origin} answered ${String(reply.status)}.`);
+    if (!answered && (id !== undefined || reply.status >= 400)) {
+      throw new Error(`${url.origin} answered ${String(reply.status)} without an MCP reply.`);
     }
   }
 
-  /** Writes a message on its own line, and says whether it was one. */
-  private write(text: string): boolean {
+  /** Writes a message on its own line, and says whether it answers the request with this ID, if any. */
+  private write(text: string, id: unknown): boolean {
     const message = messageIn(text);
     if (message === undefined) {
       return false;
     }
     this.negotiated ??= textAt(fieldsAt(message, "result"), "protocolVersion");
-    this.bridge.output.write(`${JSON.stringify(message)}\n`);
-    return true;
+    // A server that fails before it reads a request answers with a null ID, which the agent can't
+    // match to what it sent.
+    const sent = id !== undefined && message["id"] === null ? { ...message, id } : message;
+    this.bridge.output.write(`${JSON.stringify(sent)}\n`);
+    return id === undefined || sent["id"] === id;
   }
 
   /** Answers a request that got no reply, so the agent doesn't wait for one. */
-  private fail({ id, method }: Fields, reason: string): void {
+  private fail(id: unknown, reason: string): void {
     this.bridge.say(reason);
-    if (id !== undefined && method !== undefined) {
+    if (id !== undefined) {
       const error = { code: -32000, message: reason };
       this.bridge.output.write(`${JSON.stringify({ jsonrpc: "2.0", id, error })}\n`);
     }

@@ -3,9 +3,6 @@
 // does with reduced motion on.
 import { useSyncExternalStore } from "react";
 
-/** A change of color or opacity, in milliseconds. */
-export const QUICK_MS = 150;
-
 /** Something changing place or size, in milliseconds. */
 export const MOVE_MS = 240;
 

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "bun:test";
+import { Value } from "typebox/value";
+import { createSlideFromLayout, SLIDE_LAYOUTS } from "./slides-layouts.ts";
+import {
+  captureSlideAsLayout,
+  createSlideFromWorkspaceLayout,
+  EMPTY_SLIDE_LIBRARY,
+  resolveWorkspaceLayouts,
+} from "./slides-brand.ts";
+import { Slide } from "./slides.ts";
+
+const LONGEST_ID = "a".repeat(48);
+
+const captured = (id: string, title: string) =>
+  captureSlideAsLayout(createSlideFromLayout("s1", "title", title), {
+    id,
+    label: title,
+    description: "",
+    overrides: "title",
+  });
+
+describe("createSlideFromWorkspaceLayout", () => {
+  it("names elements within an element id's length on a slide with the longest id", () => {
+    for (const { name } of SLIDE_LAYOUTS) {
+      expect(Value.Check(Slide, createSlideFromLayout(LONGEST_ID, name))).toBe(true);
+    }
+    const library = { ...EMPTY_SLIDE_LIBRARY, layouts: [captured("cover", "Cover")] };
+    const slide = createSlideFromWorkspaceLayout(LONGEST_ID, "title", library);
+    expect(Value.Check(Slide, slide)).toBe(true);
+    expect(new Set(slide.elements.map(({ id }) => id)).size).toBe(slide.elements.length);
+  });
+
+  it("uses the same override the list names when a layout has two", () => {
+    const layouts = [captured("cover", "Old cover"), captured("cover_2", "New cover")];
+    const library = { ...EMPTY_SLIDE_LIBRARY, layouts };
+    const shown = resolveWorkspaceLayouts(library).find(({ id }) => id === "title");
+    expect(shown?.label).toBe("New cover");
+    expect(createSlideFromWorkspaceLayout("s2", "title", library).title).toBe("New cover");
+  });
+});

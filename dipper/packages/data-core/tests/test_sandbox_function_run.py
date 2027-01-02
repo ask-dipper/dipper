@@ -446,3 +446,29 @@ def test_a_change_with_a_tool_answers_like_one_through_a_connection(tmp_path: Pa
     ]
     returned, _ = _ran(tmp_path, HANDOFF, [said("Late"), _answer("Order 7", 201), HELD])
     assert returned == Returned(waits=True)
+
+
+def test_a_table_with_no_rows_keeps_its_columns_types(tmp_path: Path) -> None:
+    source = """
+import pandas as pd
+
+def run():
+    frame = pd.DataFrame({"id": ["a"], "score": [1.5], "at": [pd.Timestamp("2026-01-01")]})
+    return frame.iloc[:0]
+"""
+    columns = _run(tmp_path, "workspace.f", {"workspace.f": source}).tables["result"].columns
+    assert [column.type for column in columns] == ["string", "number", "time"]
+
+
+def test_a_length_of_time_and_a_list_are_text(tmp_path: Path) -> None:
+    source = """
+import numpy as np
+import pandas as pd
+
+def run():
+    days = pd.Series(pd.to_datetime(["2026-01-01", "2026-01-04"]))
+    return pd.DataFrame({"gap": [days[1] - days[0]], "sizes": [np.array(["S", "M"])]})
+"""
+    table = _run(tmp_path, "workspace.f", {"workspace.f": source}).tables["result"]
+    assert [column.type for column in table.columns] == ["string", "string"]
+    assert table.rows == [{"gap": "3 days 00:00:00", "sizes": "['S' 'M']"}]

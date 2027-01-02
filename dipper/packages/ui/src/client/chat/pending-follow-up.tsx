@@ -1,10 +1,9 @@
 // Slim strip above the composer showing active one-off follow-up runs scheduled in this chat.
 import type { RoutineView } from "@dipper/core/browser";
 import { CircleAlertIcon, ClockIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
-import { formatNextRun } from "./routine-time.ts";
+import { formatNextRun, useRunClock } from "./routine-time.ts";
 import type { RoutineBusy } from "./chat-controller.ts";
 
 interface PendingFollowUpProps {
@@ -76,13 +75,10 @@ export function PendingFollowUpList({
   now,
   onCancel,
 }: PendingFollowUpProps): ReactNode {
-  const [opened] = useState(() => new Date());
-  const { look } = useAnswerTools();
+  const clock = useRunClock(now);
   if (followUps.length === 0 && error === undefined) {
     return null;
   }
-  const clockNow = now ?? opened;
-  const timezone = look.state === "loaded" ? look.value.timezone : PLAIN_LOOK.timezone;
   return (
     <div className="mb-2 flex flex-col gap-1.5">
       {followUps.map((routine) => (
@@ -90,8 +86,7 @@ export function PendingFollowUpList({
           key={routine.id}
           routine={routine}
           busy={busy}
-          now={clockNow}
-          timezone={timezone}
+          {...clock}
           onCancel={() => {
             onCancel(routine.id);
           }}

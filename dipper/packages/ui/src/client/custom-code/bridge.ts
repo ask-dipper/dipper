@@ -119,6 +119,8 @@ const NAVIGATE_REFUSAL = "dipper.navigate only accepts internal Dipper paths sta
 
 export interface BridgeDispatch {
   readonly capture?: boolean;
+  /** In a capture, whether saves go to a copy that is thrown away (app-custom-scratch.ts). */
+  readonly scratch?: boolean;
   readonly request: SandboxRequest;
   readonly appId: string;
   readonly isDraft: boolean;
@@ -366,10 +368,22 @@ const CAPTURE_READS = new Set([
   "download",
 ]);
 
+/** What a test of a draft may also do, since its browser sends these to a throwaway copy. */
+const SCRATCH_WRITES = new Set([
+  "preferences.set",
+  "tables.insert",
+  "tables.update",
+  "tables.delete",
+]);
+
+const captureAllows = ({ request, isDraft, scratch }: BridgeDispatch): boolean =>
+  CAPTURE_READS.has(request.method) ||
+  (scratch === true && isDraft && SCRATCH_WRITES.has(request.method));
+
 /** Executes one validated postMessage SDK request from a sandboxed custom app iframe. */
 export async function dispatchBridgeCall(call: BridgeDispatch): Promise<BridgeResponse> {
   try {
-    if (call.capture === true && !CAPTURE_READS.has(call.request.method)) {
+    if (call.capture === true && !captureAllows(call)) {
       throw new Error("This SDK method is unavailable in a read-only screenshot.");
     }
     const handler = Object.hasOwn(HANDLERS, call.request.method)

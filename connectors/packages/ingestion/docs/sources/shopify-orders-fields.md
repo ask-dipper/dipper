@@ -23,7 +23,7 @@ field existed keep null until their days are reloaded.
 Revision 5 reads, for every order a page holds, its fulfillment orders,
 fulfillments, metafields and attribution. These do not fit on the order page
 within the 1,000-point query limit, so `order_extras` reads them in batched
-`nodes(ids:)` reads of ten orders (`order_extras_query`), with small first
+`nodes(ids:)` reads of fifty orders (`order_extras_query`), with small first
 pages that are followed to their end:
 
 | Source | Raw table or columns | Followed by |
@@ -132,6 +132,7 @@ The [query selections](../../src/analytics_ingestion/shopify/order_queries.py) a
 
 Every child carries `shop_id`, `order_id` and its intermediate ancestor IDs.
 Money bags retain shop/presentment amounts and currencies at decimal `(38, 9)`.
+Tax rates and discount percentages are floats at Shopify and round to nine decimals.
 The following names are physical tables under the configured raw schema:
 
 | Table / additional grain | Revision-2 evidence |

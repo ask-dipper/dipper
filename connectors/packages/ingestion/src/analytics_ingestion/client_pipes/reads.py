@@ -15,7 +15,7 @@ refused too. ``hosts`` applies this to every request the pipe sends.
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import cast
 from urllib.parse import parse_qsl, urlsplit
 
@@ -57,41 +57,65 @@ def read_addresses(
 
 def _names_a_change(fields: Iterable[tuple[str, object]]) -> bool:
     return any(
-        OVERRIDE.fullmatch(name) and str(value).upper() in CHANGES
+        OVERRIDE.fullmatch(name) and str(value).strip().upper() in CHANGES
         for name, value in fields
     )
 
 
-def _bodies(body: str) -> list[Mapping[str, object]]:
-    """The body's fields: a JSON object's, each of a JSON list's, or a form's."""
+type _Fields = list[tuple[str, object]]
+
+
+def _pairs(text: str) -> _Fields:
+    """A query's or a form's fields, with each value of a repeated name."""
+    return [(name, value) for name, value in parse_qsl(text)]
+
+
+def _body_fields(body: str) -> _Fields:
+    """The body's fields: a JSON object's, those of each in a JSON list, or a
+    form's. GraphQL may also come as the whole body, so text that isn't JSON
+    counts as a query too. A server may skip a byte order mark at the start."""
+    body = body.removeprefix("\ufeff")
     try:
         found = cast(object, json.loads(body))
     except ValueError:
-        return [dict[str, object](parse_qsl(body))]
+        return [*_pairs(body), ("query", body)]
     items = cast(list[object], found) if isinstance(found, list) else [found]
     return [
-        cast(Mapping[str, object], item) for item in items if isinstance(item, dict)
+        field
+        for item in items
+        if isinstance(item, dict)
+        for field in cast(dict[str, object], item).items()
     ]
+
+
+def _mutates(query: str) -> bool:
+    """Whether GraphQL would run ``query`` as a mutation, which always selects
+    fields in braces: a search for the word is not one."""
+    found = MUTATION.search(query)
+    return found is not None and "{" in query[found.end() :]
 
 
 def _hidden_change(request: PreparedRequest) -> str | None:
     """How a request that looks like a read asks for a change, if it does."""
     if any(
-        "method" in name.lower() and value.upper() in CHANGES
+        "method" in name.lower() and value.strip().upper() in CHANGES
         for name, value in request.headers.items()
     ):
         return "names another method in a header"
-    if _names_a_change(parse_qsl(urlsplit(request.url or "").query)):
+    asked = _pairs(urlsplit(request.url or "").query)
+    if _names_a_change(asked):
         return "names another method in its parameters"
     body = request.body or ""
-    if not isinstance(body, str | bytes):
+    kind = str(request.headers.get("Content-Type", "")).lower()
+    if not isinstance(body, str | bytes) or "multipart/" in kind:
         return "has a body that can't be checked"
-    text = body if isinstance(body, str) else body.decode(errors="replace")
-    for fields in _bodies(text):
-        if _names_a_change(fields.items()):
-            return "names another method in its body"
-        if MUTATION.search(str(fields.get("query", ""))):
-            return "is a GraphQL mutation"
+    sent = _body_fields(
+        body if isinstance(body, str) else body.decode(errors="replace")
+    )
+    if _names_a_change(sent):
+        return "names another method in its body"
+    if any(name == "query" and _mutates(str(value)) for name, value in asked + sent):
+        return "is a GraphQL mutation"
     return None
 
 

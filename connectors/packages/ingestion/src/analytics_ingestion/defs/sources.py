@@ -120,6 +120,20 @@ def configured_source(
     return source
 
 
+def enabled_source(
+    config: ClientConfig, env: Mapping[str, str], listed: str
+) -> tuple[WindowedSource, date | None]:
+    """The source client.yaml lists as ``listed``, such as ``klaviyo`` or
+    ``veracore.<connection>``, and the first day of its history, if any."""
+    name, _, named = listed.partition(".")
+    connection = named or None
+    declaration = default_registry().declarations.get(name)
+    options = source_options(config, name, connection) if declaration else None
+    if declaration is None or options is None:
+        raise ValueError(f"client.yaml turns on no source named {listed!r}")
+    return configured_source(config, env, declaration, connection), first_day(options)
+
+
 def build_source_definitions(
     config: ClientConfig,
     env: Mapping[str, str],

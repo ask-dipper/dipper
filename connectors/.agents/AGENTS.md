@@ -53,8 +53,8 @@ code that reads it land together, and Dipper must still read released contracts.
   tooling. Use the ADR skill in `.agents/skills/` for architectural decisions.
 - For nontrivial behavior changes, start with a meaningful failing test. Run relevant checks in the
   owning component's container and update its docs. `scripts/check-python.sh` holds the Python gates.
-- Pull requests have no CI, so a PR shows no checks; never wait for them. CI (`connectors.yml`) runs on
-  main after the merge. While fixing, rerun only the failing test; run `scripts/platform local check` once at most.
+- A PR shows no checks. To merge it, follow the repository's root guide: its ship command runs CI (`connectors.yml`)
+  on the branch first. CI runs again on main after the merge. While fixing, rerun only the failing test; run `scripts/platform local check` once at most.
 - For documentation-only changes, verify paths, links, and instruction symlinks.
   Report checks actually run and distinguish local validation from deployment.
 - Keep secrets out of source and output. Live integration and deployment commands

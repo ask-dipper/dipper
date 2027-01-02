@@ -15,7 +15,6 @@ from dipper_data_core.functions.support import (
     InputProblemError,
     Records,
     Vector,
-    about,
     signed,
     words,
 )
@@ -46,7 +45,7 @@ def missed(found: Design, *, in_time: bool) -> tuple[float, float]:
 
 
 def placed(
-    found: Design, factors: list[str], scenario: dict[str, float | str], *, in_time: bool
+    found: Design, factors: list[str], scenario: dict[str, float | str | bool], *, in_time: bool
 ) -> tuple[Vector, list[str]]:
     """A scenario as a row of the design, and the factors it takes past the data."""
     missing = [name for name in factors if name not in scenario]
@@ -59,7 +58,7 @@ def placed(
     for factor in factors:
         value = scenario[factor]
         if factor in found.usual:
-            if value != found.usual[factor]:
+            if str(value) != found.usual[factor]:
                 if f"{factor} = {value}" not in found.names:
                     msg = f"{factor} is never {value} in the data, so there is nothing to go on."
                     raise InputProblemError(msg)
@@ -73,7 +72,7 @@ def placed(
         seen = found.factors[:, index]
         if not float(seen.min()) <= value <= float(seen.max()):
             beyond.append(
-                f"{words(factor)} ({about(float(seen.min()))}-{about(float(seen.max()))})"
+                f"{words(factor)} ({signed(float(seen.min()))} to {signed(float(seen.max()))})"
             )
     # An average day of the week or month, and with time, one step on along the trend.
     allowed = found.allowed.mean(axis=0)
@@ -86,7 +85,7 @@ def run(
     data: pd.DataFrame,
     outcome: str,
     factors: list[str],
-    scenarios: list[dict[str, float | str]],
+    scenarios: list[dict[str, float | str | bool]],
     time: str | None = None,
 ) -> dict[str, object]:
     """Predict each scenario.

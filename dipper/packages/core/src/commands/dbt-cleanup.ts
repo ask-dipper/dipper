@@ -4,11 +4,13 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import { ModelCleanup, ModelName } from "../dbt/draft.ts";
+import { seedNames } from "../dbt/seed-files.ts";
+import { snapshotNames } from "../dbt/snapshot-files.ts";
 import { isRead, namedReaders, readersOf } from "../dbt/uses.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { CommandError } from "../errors.ts";
 import { startDrop } from "../loads/drops.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { projectFiles, SQL } from "../marts/dbt.ts";
 import { git, headCommit, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { existingDbtModels } from "../warehouse/tables.ts";
@@ -43,14 +45,20 @@ async function removedModels(
   return [...new Set(names.filter((name) => Value.Check(ModelName, name)))].sort();
 }
 
+/** The names dbt builds a table by now. A removed model's can since be a seed's or a snapshot's. */
+async function liveNames(repoDir: string, files: readonly string[]): Promise<ReadonlySet<string>> {
+  const models = files.filter((file) => SQL.test(file)).map((file) => basename(file, ".sql"));
+  const others = await Promise.all([seedNames(repoDir), snapshotNames(repoDir)]);
+  return new Set([...models, ...others.flat()]);
+}
+
 async function checkRemoved(context: Context, model: string, gitRoot: boolean): Promise<void> {
   const { repoDir } = context;
   const { folders, files } = await projectFiles(repoDir);
-  const sql = `${model}.sql`;
-  if (files.some((file) => basename(file) === sql)) {
+  if ((await liveNames(repoDir, files)).has(model)) {
     throw new CommandError(
       "conflict",
-      `The dbt project still has ${model}. Remove the model before cleaning up its table.`,
+      `The dbt project still has ${model}. Remove it before cleaning up its table.`,
     );
   }
   const readers = await readersOf(repoDir, model);
@@ -60,7 +68,7 @@ async function checkRemoved(context: Context, model: string, gitRoot: boolean): 
       `${model} is read by ${namedReaders(readers)}, so its table stays. Change those first.`,
     );
   }
-  if (!gitRoot || !(await removedModels(repoDir, folders, sql)).includes(model)) {
+  if (!gitRoot || !(await removedModels(repoDir, folders, `${model}.sql`)).includes(model)) {
     throw new CommandError(
       "not_found",
       `The client repo has no committed removal of the dbt model ${model}. Nothing was started.`,
@@ -82,9 +90,7 @@ export const dbtCleanupList = defineCommand({
       return { result: [] };
     }
     const { folders, files } = await projectFiles(repoDir);
-    const live = new Set(
-      files.filter((file) => file.endsWith(".sql")).map((file) => basename(file, ".sql")),
-    );
+    const live = await liveNames(repoDir, files);
     const removed = await removedModels(repoDir, folders, "*.sql");
     const existing = await existingDbtModels(
       context,

@@ -7,7 +7,7 @@ import type { Weekday } from "../dates/calendar.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { parsedFiles } from "../repo/parsed-files.ts";
-import { checkApp, type Checked } from "./check.ts";
+import { checkAppIn, type Checked } from "./check.ts";
 import { canSee } from "./permissions.ts";
 import type { App, FoundApp } from "@dipper/contracts";
 
@@ -53,11 +53,7 @@ async function readSource(repoDir: string, id: string, weekStart: Weekday) {
 
 /** Check the YAML, the app it defines, and its place in the repo together. */
 export function checkedFile(id: string, text: string, weekStart: Weekday): Checked {
-  const document = workbookDocument(text);
-  if (document.errors.length > 0) {
-    return { ok: false, problems: document.errors.map((error) => error.message) };
-  }
-  const checked = checkApp(document.toJS(), weekStart);
+  const checked = checkAppIn(workbookDocument(text), weekStart);
   if (!checked.ok) {
     return checked;
   }

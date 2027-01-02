@@ -15,7 +15,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config.connections import connections
 from analytics_client_config.environments import ENVIRONMENTS, RUNTIME_ENVIRONMENTS
@@ -113,10 +112,7 @@ class Sources:
         """Names of the enabled sources, sorted."""
         names = [f"{source}.{name}" for source, name in self.connections]
         for name, value in self.options.items():
-            if name not in self.registry.connection_sources and value not in (
-                None,
-                False,
-            ):
+            if name not in self.registry.connection_sources and value is not None:
                 names.append(name)
         return tuple(sorted(names))
 
@@ -180,13 +176,7 @@ def parse(
     version = root.raw("version")
     if type(version) is not int or version != VERSION:
         raise root.error(f"must be {VERSION}", "version")
-    zone = root.text("reporting_time_zone")
-    try:
-        if zone != "UTC" and ("/" not in zone or zone.startswith(("posix/", "right/"))):
-            raise ValueError
-        _ = ZoneInfo(zone)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise root.error("must be an IANA time zone", "reporting_time_zone") from None
+    zone = root.time_zone("reporting_time_zone")
     warehouse = root.text("warehouse")
     if warehouse not in WAREHOUSES:
         raise root.error(f"must be one of {', '.join(WAREHOUSES)}", "warehouse")
@@ -217,7 +207,7 @@ def load(
     path = config_path(env)
     try:
         text = path.read_text()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         raise ConfigError(
             f"{path}: client configuration is unreadable; mount client.yaml "
             f"there or set {CONFIG_VARIABLE}"

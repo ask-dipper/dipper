@@ -30,8 +30,34 @@ it("finds adjacent and repeated addresses without reusing a previous match", () 
   expect(maskContacts("a@b.co@c.de and @host.test@other.test")).toBe("[email]@c.de and @[email]");
   expect(maskContacts("a@b.co+12345678 c@example.org")).toBe("[email][phone] [email]");
   expect(maskContacts("a@@b.co, x@y.z, éa@b.co, <a@c.co.uk>")).toBe(
-    "a@@b.co, x@y.z, é[email], <[email]>",
+    "a@@b.co, x@y.z, [email], <[email]>",
   );
+});
+
+it.each(["rené@acme.com", "zoë.müller@müller.de", "иван@почта.рф", "rene\u0301@acme.com"])(
+  "masks all of %s",
+  (email) => {
+    expect(maskContacts(`Ask ${email}, or 联系sam@acme.com谢谢`)).toBe(
+      "Ask [email], or 联系[email]谢谢",
+    );
+  },
+);
+
+it("masks the names an object gives its values, and keeps every value", () => {
+  const spent = { "ana@shop.test": 1, "bo@shop.test": 2, "+15551234567": 3, "sam@acme.com": 4 };
+  expect(maskContacts({ spent }, new Set(["sam@acme.com"]))).toEqual({
+    spent: { "[email]": 1, "[email] 2": 2, "[phone]": 3, "sam@acme.com": 4 },
+  });
+});
+
+it("keeps every value when a name already reads like a masked one", () => {
+  const spent = { "ana@shop.test": 1, "bo@shop.test": 2, "cy@shop.test 2": 3, "[email]": 4 };
+  expect(maskContacts(spent)).toEqual({
+    "[email] 2": 1,
+    "[email] 3": 2,
+    "[email] 2 2": 3,
+    "[email]": 4,
+  });
 });
 
 it("handles long identifiers with and without a trailing address and the shortest phone", () => {

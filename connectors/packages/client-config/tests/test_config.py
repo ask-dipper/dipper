@@ -342,7 +342,10 @@ def test_invalid_settings_name_the_field(extra: str, message: str) -> None:
         (MINIMAL.replace("snowflake", "ducklake"), r"warehouse must be one of"),
         (MINIMAL.replace("sample-brand", "Sample Brand"), r"client must match"),
         ("- a\n- list\n", r"client\.yaml: file must be a mapping"),
-        ("key: [unclosed\n", r"not valid YAML"),
+        ("key: [unclosed\n", r"client\.yaml: file is not valid YAML"),
+        ("version: !!int one\n", r"client\.yaml: file is not valid YAML"),
+        ("version: !!bool one\n", r"client\.yaml: file is not valid YAML"),
+        ("version: !!int ''\n", r"client\.yaml: file is not valid YAML"),
     ],
 )
 def test_invalid_top_level_settings(text: str, message: str) -> None:
@@ -360,6 +363,17 @@ def test_load_names_a_missing_file(tmp_path: Path) -> None:
     missing = tmp_path / "absent.yaml"
     with pytest.raises(ConfigError, match=r"absent\.yaml: client configuration"):
         _ = load({"ANALYTICS_CLIENT_CONFIG": str(missing)})
+
+
+def test_a_file_that_is_not_utf_8_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "client.yaml"
+    _ = path.write_bytes(MINIMAL.encode("utf-16"))
+    with pytest.raises(ConfigError, match=r"client\.yaml: client configuration"):
+        _ = load({"ANALYTICS_CLIENT_CONFIG": str(path)})
+    assert main(["check", str(path)]) == 1
+    assert "configuration is unreadable" in capsys.readouterr().err
 
 
 def test_load_rejects_a_relative_path() -> None:
@@ -396,6 +410,21 @@ def test_duplicate_keys(extra: str, path: str) -> None:
     with pytest.raises(ConfigError) as error:
         _ = parse(MINIMAL + extra, "sample.yaml")
     assert str(error.value) == f"sample.yaml: {path} is set twice"
+
+
+def test_a_merged_block_takes_its_own_settings_first() -> None:
+    config = parse(
+        MINIMAL + "sources:\n"
+        "  ga4: &daily\n"
+        "    history_start: 2024-01-01\n"
+        "    schedule: {refresh: daily}\n"
+        "  google_search_console:\n"
+        "    <<: *daily\n"
+        "    history_start: 2025-01-01\n"
+    )
+    assert config.sources.get(google_search_console.SOURCE) == Windowed(
+        date(2025, 1, 1), Refresh("daily")
+    )
 
 
 def test_yaml_syntax_location() -> None:

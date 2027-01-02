@@ -134,8 +134,17 @@ function projectSizes(
     projectAxis(map, key, working?.[key] ?? {}, op.sizes?.[key] ?? {}, sizes[key]);
   return apply("rows") && apply("columns") ? { ...op, sizes } : undefined;
 }
-function copiesOrDeletes(op: PreparedOp) {
-  return op.op === "duplicateSheet" || op.op === "deleteSheet";
+/** The cells an operation copies or deletes, which undoing it would write back as they are in the draft. */
+function taken(op: PreparedOp, sheet: WorkbookSheet | undefined) {
+  if (op.op === "duplicateSheet" || op.op === "deleteSheet") {
+    return sheet;
+  }
+  if (op.op !== "deleteLines") {
+    return undefined;
+  }
+  const change = new LineChange(op);
+  const cells = Object.entries(sheet?.cells ?? {});
+  return Object.fromEntries(cells.filter(([at]) => change.address(at) === undefined));
 }
 function projectSheet(
   op: PreparedOp,
@@ -149,7 +158,7 @@ function projectSheet(
   if (map && op.op === "setSizes") {
     return projectSizes(map, op, before?.sizes, working?.sizes);
   }
-  if (copiesOrDeletes(op) && !Value.Equal(before, working)) {
+  if (!Value.Equal(taken(op, before), taken(op, working))) {
     return undefined;
   }
   return op;

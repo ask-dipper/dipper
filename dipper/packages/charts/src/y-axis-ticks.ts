@@ -20,14 +20,13 @@ function resolveYAxisTickCount(numTicks?: number): number {
 
 /**
  * Tick values for a y axis. Requests fewer ticks until neighbours sit at
- * least `minSpacing` pixels apart and, when `label` is given, until every tick has its own
- * label.
+ * least `minSpacing` pixels apart and every tick has its own label.
  */
 export function resolveYAxisTicks(
   scale: { (value: number): number | undefined; ticks(count: number): number[] },
   numTicks: number | undefined,
   minSpacing: number,
-  label?: (value: number) => string,
+  label: (value: number) => string,
 ): number[] {
   const start = resolveYAxisTickCount(numTicks);
   let ticks = scale.ticks(start);
@@ -37,7 +36,7 @@ export function resolveYAxisTicks(
       first !== undefined &&
       second !== undefined &&
       Math.abs((scale(second) ?? 0) - (scale(first) ?? 0)) < minSpacing;
-    const repeated = label !== undefined && new Set(ticks.map(label)).size < ticks.length;
+    const repeated = new Set(ticks.map(label)).size < ticks.length;
     if (!crowded && !repeated) {
       break;
     }

@@ -194,8 +194,8 @@ describe("a routine with a check and a prompt", () => {
   const SAM = "sam@acme.com";
   const at = (hours: number): string => new Date(START + hours * HOUR).toISOString();
 
-  async function watching() {
-    const kit = await setup();
+  async function watching(over?: Partial<RoutineRunner>) {
+    const kit = await setup(over);
     const { stores } = kit;
     await stores.routines.create(alertRoutine("low", SAM, at(-1), { prompt: "Why?" }));
     const found = async (hours: number, outcome: "true" | "false", sent: boolean) =>
@@ -223,6 +223,20 @@ describe("a routine with a check and a prompt", () => {
     await found(5, "true", true);
     expect(await after(2)).toBe(1);
     expect(await worked()).toEqual(["ran", "ran"]);
+  });
+
+  it("starts nothing beside work that still goes, however often it checked since", async () => {
+    const { after, found, started } = await watching({
+      look: async () => Promise.resolve(undefined),
+    });
+    await found(1, "true", true);
+    expect(await after(1.5)).toBe(1);
+    for (const hour of [2, 3, 4, 5, 6]) {
+      await found(hour, "false", false);
+    }
+    await found(7, "true", true);
+    expect(await after(6)).toBe(0);
+    expect(started).toHaveLength(1);
   });
 });
 

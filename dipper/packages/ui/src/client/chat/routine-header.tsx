@@ -2,11 +2,10 @@
 // next run plus Run now and Pause/Resume controls on row 2.
 import type { RoutineView } from "@dipper/core/browser";
 import { CircleAlertIcon, PauseIcon, PlayIcon, RepeatIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
-import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
-import { formatNextRun } from "./routine-time.ts";
+import { formatNextRun, useRunClock } from "./routine-time.ts";
 import type { RoutineController } from "./chat-controller.ts";
 
 interface RoutineProps {
@@ -132,10 +131,7 @@ function RoutineHeader({
   readonly running: boolean;
   readonly now?: Date | undefined;
 }): ReactNode {
-  const [opened] = useState(() => new Date());
-  const clockNow = now ?? opened;
-  const { look } = useAnswerTools();
-  const timezone = look.state === "loaded" ? look.value.timezone : PLAIN_LOOK.timezone;
+  const clock = useRunClock(now);
   const paused = routine.state === "paused";
   const pausedReason =
     paused && routine.pausedReason !== null && routine.pausedReason !== ""
@@ -156,7 +152,7 @@ function RoutineHeader({
         {paused ? <StatusChip tone="bg-warning-bg text-warning">Paused</StatusChip> : null}
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2">
-        <RoutineSubtitle routine={routine} now={clockNow} timezone={timezone} />
+        <RoutineSubtitle routine={routine} {...clock} />
         <RoutineControls routine={routine} controller={controller} running={running} />
       </div>
       <RoutineNotices pausedReason={pausedReason} error={controller.error} />

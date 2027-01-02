@@ -6,7 +6,7 @@ exactly the fields they select.
 
 from __future__ import annotations
 
-from analytics_ingestion.shopify.graphql import node_query
+from analytics_ingestion.shopify.graphql import METAFIELD_FIELDS, node_query
 from analytics_ingestion.shopify.queries import PAGE_INFO
 
 # Order.transactions and Order.refunds are truncating arrays, not connections.
@@ -214,7 +214,7 @@ def orders_page_query() -> str:
 
 def ids_page_query() -> str:
     """One page of order IDs, sorted by creation time."""
-    return _listing(ID_PAGE_SIZE, "id createdAt processedAt")
+    return _listing(ID_PAGE_SIZE, "id createdAt")
 
 
 def ids_newest_query() -> str:
@@ -256,7 +256,7 @@ EXTRA_LINE_PAGE = 5
 EXTRA_METAFIELD_PAGE = 10
 EXTRA_FOLLOW_PAGE = 50
 # Order.fulfillments is a truncating array, not a connection: an inline list
-# at EXTRA_FIRST_PAGE is reread up to FULFILLMENT_LIMIT with fulfillmentsCount;
+# at EXTRA_FULFILLMENT_PAGE is reread up to FULFILLMENT_LIMIT with fulfillmentsCount;
 # orders beyond that paginate FulfillmentOrder.fulfillments instead.
 FULFILLMENT_LIMIT = 40
 FULFILLMENT_ORDER_FULFILLMENT_PAGE = 25
@@ -289,7 +289,6 @@ FULFILLMENT_ORDER_FIELDS = (
     f"lineItems(first: {EXTRA_LINE_PAGE}) "
     f"{{ nodes {{ {FULFILLMENT_ORDER_LINE_FIELDS} }} {PAGE_INFO} }}"
 )
-METAFIELD_FIELDS = "id namespace key type value createdAt updatedAt"
 # Order connection -> its node fields; each follows with order_extra_page_query.
 EXTRA_CONNECTIONS = {
     "fulfillmentOrders": FULFILLMENT_ORDER_FIELDS,

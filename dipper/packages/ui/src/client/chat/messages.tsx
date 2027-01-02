@@ -468,8 +468,9 @@ export function ActivityLine({
             {activityLines(steps, level).map((text) => (
               <li key={text}>{text}</li>
             ))}
-            {unasked.map((text) => (
-              <li key={text} className="flex items-baseline gap-1">
+            {unasked.map((text, index) => (
+              // The same change may run twice, so its place tells them apart.
+              <li key={`${String(index)} ${text}`} className="flex items-baseline gap-1">
                 <ZapIcon aria-hidden className="size-3 shrink-0 self-center text-brand" />
                 {text}
               </li>

@@ -108,8 +108,8 @@ const BarCategoryAxisInner = memo(function BarCategoryAxisInnerImpl({
 export interface BarValueAxisProps {
   /** Approximate tick count hint for `scale.ticks()`. Default: 5. */
   readonly numTicks?: number | undefined;
-  /** Formatter for tick labels (e.g. USD). */
-  readonly formatValue?: ((value: number) => string) | undefined;
+  /** Writes a tick's label, such as in dollars. */
+  readonly formatValue: (value: number) => string;
 }
 
 /** Value labels under a horizontal bar chart, as YAxis writes them beside a vertical one. */
@@ -130,15 +130,15 @@ const BarValueAxisInner = memo(function BarValueAxisInnerImpl({
   const { margin, innerHeight } = useChartStable();
   const scale = useYScale();
 
-  const ticks = useMemo(() => {
-    const label = (value: number): string =>
-      formatValue !== undefined ? formatValue(value) : String(value);
-    return resolveYAxisTicks(scale, numTicks, MIN_TICK_SPACING, label).map((value) => ({
-      value,
-      x: scale(value) + margin.left,
-      label: label(value),
-    }));
-  }, [scale, numTicks, formatValue, margin.left]);
+  const ticks = useMemo(
+    () =>
+      resolveYAxisTicks(scale, numTicks, MIN_TICK_SPACING, formatValue).map((value) => ({
+        value,
+        x: scale(value) + margin.left,
+        label: formatValue(value),
+      })),
+    [scale, numTicks, formatValue, margin.left],
+  );
 
   return ticks.map((tick) => (
     <span

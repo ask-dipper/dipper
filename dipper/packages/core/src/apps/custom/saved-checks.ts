@@ -9,6 +9,7 @@ import {
   type CustomSavedChecks,
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
+import { personKey, personOf } from "../../access/person.ts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { listed } from "../../listed.ts";
@@ -23,8 +24,10 @@ export function savedPaths(files: Readonly<Record<string, string>>): string[] {
 }
 
 /** What an interaction saw can hold data only the person it ran as may read. */
-function shownTo(email: string, by: string, check: CustomSavedCheck): CustomSavedCheck {
-  return email === by || !isInteraction(check.path) || check.problems.length === 0
+function shownTo(context: Context, by: string, check: CustomSavedCheck): CustomSavedCheck {
+  return personKey(by) === personOf(context) ||
+    !isInteraction(check.path) ||
+    check.problems.length === 0
     ? check
     : { ...check, problems: [`Run the checks yourself to see what ${by} saw.`] };
 }
@@ -46,7 +49,7 @@ export async function savedChecks(
     };
   }
   const { ranAt, by, checks } = run;
-  return { ranAt, by, checks: checks.map((check) => shownTo(context.person.email, by, check)) };
+  return { ranAt, by, checks: checks.map((check) => shownTo(context, by, check)) };
 }
 
 /** Why the saved checks keep the draft from publishing, whatever the person accepts. */

@@ -44,6 +44,7 @@ import {
   NS_REL,
   paletteOf,
   XML_DECL,
+  xfrmXml,
   xmlEscape,
   type PptxPalette,
 } from "./scaffold.ts";
@@ -98,10 +99,6 @@ function paragraphsXml(text: string, style: ParaStyle): string {
     .join("");
 }
 
-function xfrmXml(x: number, y: number, w: number, h: number): string {
-  return `<a:xfrm><a:off x="${String(Math.round(x * EMU_PER_PX))}" y="${String(Math.round(y * EMU_PER_PX))}"/><a:ext cx="${String(Math.round(w * EMU_PER_PX))}" cy="${String(Math.round(h * EMU_PER_PX))}"/></a:xfrm>`;
-}
-
 const HEADING_ROLES = new Set(["title", "heading", "callout"]);
 const MUTED_ROLES = new Set(["subtitle", "footnote"]);
 
@@ -134,7 +131,7 @@ function textShapeXml(
     align: alignAttr(el.align),
     spcAft: role === "body" ? 400 : undefined,
   });
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="24000" tIns="12000" rIns="24000" bIns="12000" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", el.at)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="24000" tIns="12000" rIns="24000" bIns="12000" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
 
 function shapeGeom(shape: ShapeElement["shape"]): { readonly geom: string; readonly av: string } {
@@ -152,14 +149,43 @@ function shapeGeom(shape: ShapeElement["shape"]): { readonly geom: string; reado
   }
 }
 
+/** A color, as clear as the page draws it. */
+function fillXml(hex: string, opacity = 1): string {
+  const color =
+    opacity === 1
+      ? `<a:srgbClr val="${hex}"/>`
+      : `<a:srgbClr val="${hex}"><a:alpha val="${String(Math.round(opacity * 100_000))}"/></a:srgbClr>`;
+  return `<a:solidFill>${color}</a:solidFill>`;
+}
+
+/** What a shape is filled and edged with, and where it is. A line lies halfway down its box. */
+function shapeLook(el: ShapeElement, pal: PptxPalette) {
+  const { shape, at, fill, stroke, strokeWidth, opacity } = el;
+  if (shape === "line" || shape === "divider" || shape === "arrow") {
+    const h = strokeWidth ?? LINE_PX;
+    const color = hexOf(stroke ?? fill, pal.accent);
+    return {
+      at: shape === "arrow" ? at : { ...at, y: at.y + (at.h - h) / 2, h },
+      fill: fillXml(color, opacity),
+      edge: `<a:ln><a:noFill/></a:ln>`,
+    };
+  }
+  return {
+    at,
+    fill: fillXml(hexOf(fill, shape === "pill" ? pal.accent : pal.surface), opacity),
+    edge:
+      stroke === undefined
+        ? `<a:ln><a:noFill/></a:ln>`
+        : `<a:ln w="${String(Math.round((strokeWidth ?? 1) * EMU_PER_PX))}">${fillXml(hexOf(stroke, pal.border), opacity)}</a:ln>`,
+  };
+}
+
+/** How thick a line is when the deck doesn't say, as on the page. */
+const LINE_PX = 3;
+
 function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
   const { geom, av } = shapeGeom(el.shape);
-  const defaultFill = el.shape === "pill" || el.shape === "divider" ? pal.accent : pal.surface;
-  const fillHex = hexOf(el.fill, defaultFill);
-  const strokeXml =
-    el.stroke === undefined
-      ? `<a:ln><a:noFill/></a:ln>`
-      : `<a:ln w="${String(Math.round((el.strokeWidth ?? 1) * 12700))}"><a:solidFill><a:srgbClr val="${hexOf(el.stroke, pal.border)}"/></a:solidFill></a:ln>`;
+  const { at, fill, edge } = shapeLook(el, pal);
   const label =
     el.label === undefined
       ? '<a:p><a:endParaRPr lang="en-US"/></a:p>'
@@ -171,7 +197,7 @@ function shapeXml(shapeId: number, el: ShapeElement, pal: PptxPalette): string {
           font: pal.bodyFont,
           align: "ctr",
         });
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="${geom}">${av}</a:prstGeom><a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>${strokeXml}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${label}</p:txBody></p:sp>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", at)}<a:prstGeom prst="${geom}">${av}</a:prstGeom>${fill}${edge}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${label}</p:txBody></p:sp>`;
 }
 
 const TONES = {
@@ -270,7 +296,7 @@ function kpiCardXml(
 }
 
 function cardXml(shapeId: number, el: PlacedElement, body: string, pal: PptxPalette): string {
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(el.at.x, el.at.y, el.at.w, el.at.h)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="${pal.surface}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="${pal.border}"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr lIns="160000" tIns="130000" rIns="160000" bIns="120000" anchor="ctr" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="${xmlEscape(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", el.at)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="${pal.surface}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="${pal.border}"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr lIns="160000" tIns="130000" rIns="160000" bIns="120000" anchor="ctr" wrap="square"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
 
 /** Stands where a component would, and says why it has nothing to show. */
@@ -319,7 +345,7 @@ function footerShapesXml(
       align: "l",
     });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(72, footerY, 700, 28)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId)}" name="deck_footer"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: 72, y: footerY, w: 700, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   if (deck.theme?.showSlideNumbers === true) {
@@ -332,7 +358,7 @@ function footerShapesXml(
       align: "r",
     });
     out.push(
-      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml(SLIDE_WIDTH - 192, footerY, 120, 28)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
+      `<p:sp><p:nvSpPr><p:cNvPr id="${String(shapeId + 1)}" name="deck_page_num"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrmXml("a", { x: SLIDE_WIDTH - 192, y: footerY, w: 120, h: 28 })}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${body}</p:txBody></p:sp>`,
     );
   }
   return out;

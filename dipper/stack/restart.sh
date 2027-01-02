@@ -4,9 +4,10 @@
 # with chat (`pnpm web:chat`) in the background, which logs to the client's data folder. When the
 # client's dipper.env names its live web app's systemd service in DIPPER_WEB_SERVICE, it restarts
 # that service from the release instead (stack/web-service.sh).
-# <client> is the client's folder, or its name in the clients/ folder beside this checkout. Its
-# connector settings match the pinned app (docs/new-client.md). The library runs the version
-# the client's toolkit.env pins, from this repo's history (stack/toolkit.sh).
+# <client> is the client's folder, or its name in the clients/ folder beside this checkout (or in
+# DIPPER_CLIENTS_DIR). Its connector settings match the pinned app (docs/new-client.md). The
+# library runs the version the client's toolkit.env pins, from this repo's history
+# (stack/toolkit.sh).
 # Dipper runs the release the client's dipper.env pins, from a checkout of its tag in
 # ~/.dipper/releases/<version>, never this checkout (docs/release-policy.md).
 set -euo pipefail
@@ -20,18 +21,11 @@ if [[ $# -ne 1 && ( $# -ne 3 || ${2:-} != --nightly-commit || ! $reviewed =~ ^[0
   echo "Usage: pnpm client:restart <client folder, or its name in clients/ beside this checkout> [--nightly-commit <full SHA>]" >&2
   exit 2
 fi
-dir=$1
-if [[ $dir != */* && ! -d $dir ]]; then
-  dir=$repo/../clients/$dir
-fi
-if ! dir=$(cd "$dir" 2>/dev/null && pwd); then
-  echo "$1 is not a client folder, and there is no $repo/../clients/$1." >&2
-  exit 2
-fi
-name=$(basename "$dir")
-# Only the machine the client's dipper.env names runs it, checked before anything else.
 # shellcheck source=stack/host.sh
 source "$root/stack/host.sh"
+dir=$(client_folder "$1") || exit 2
+name=$(basename "$dir")
+# Only the machine the client's dipper.env names runs it, checked before anything else.
 check_host "$dir" || exit 2
 
 # Resolve the tag once, before stopping anything. A new nightly gets its own checkout, build

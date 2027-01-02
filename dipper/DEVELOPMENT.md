@@ -200,6 +200,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
 | `pnpm check-fast` | After any change. Formatting, docs, new commands' words, and other quick checks. The push hook runs it too |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
+| `pnpm ship`       | To merge the branch's open pull request. Tests it on GitHub with `main` added, and merges only what passes |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |

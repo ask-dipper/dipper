@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import { SearchIcon } from "lucide-react";
 import { formatCount } from "../data/format.ts";
-import { useLoad } from "../data/load.ts";
+import { useLoad, type Load } from "../data/load.ts";
 import { usePage } from "../page.ts";
 import { Problem } from "../states/problem.tsx";
 import { DateRule } from "./date-range-control.tsx";
@@ -32,7 +32,7 @@ interface Props {
   label: string;
   current: Form;
   multiple: boolean;
-  options: OptionsResult;
+  options: Load<OptionsResult>;
   change: (next: Form) => void;
 }
 export function Values(props: Props): ReactNode {
@@ -102,6 +102,8 @@ interface Found {
   readonly problem?: string;
 }
 
+const NO_OPTIONS: OptionsResult = { options: [] };
+
 /** The values to pick from. A list with values left out is searched where all of them are. */
 function useFound(name: string, options: OptionsResult, text: string): Found {
   const { app, api } = usePage();
@@ -168,7 +170,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
 function Options({ name, current, change, input, multiple, options }: Props) {
   const [typed, find] = useState("");
   const search = typed.trim();
-  const found = useFound(name, options, search);
+  const found = useFound(name, options.state === "loaded" ? options.value : NO_OPTIONS, search);
   const segments = Boolean(segmentOptions(input));
   const title = (value: string) => (segments ? segmentTitle(value) : choiceText(value));
   const rows = [...new Set([...current.values, ...found.list.options])].filter((v) =>
@@ -206,7 +208,11 @@ function Options({ name, current, change, input, multiple, options }: Props) {
             {title(v)}
           </label>
         ))}
-        {!rows.length && !found.searching && found.problem === undefined ? (
+        {options.state === "loading" ? <p className="text-fg-3">Loading…</p> : null}
+        {options.state === "loaded" &&
+        !rows.length &&
+        !found.searching &&
+        found.problem === undefined ? (
           <p className="text-fg-3">No matching values</p>
         ) : null}
       </div>

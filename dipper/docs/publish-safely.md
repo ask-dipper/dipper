@@ -42,8 +42,8 @@ runs `pnpm check-fast`, and stops if it fails. That includes two quick tests, `p
 every command and tool in chat has a plain-words label, and the consent page describes every write
 command an outside app can use. A push that changes `connectors/` runs [its checks that need no
 container](../../connectors/scripts/check-host.sh) and its link check, and has Dipper read `contract.json`, which
-fails for a connector with no logo. A pull request has no CI, so
-nothing else runs these checks before a merge.
+fails for a connector with no logo. `pnpm ship` runs the
+full checks on GitHub before it merges a pull request.
 
 ## Set up GitHub before relying on it
 

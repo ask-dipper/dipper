@@ -54,8 +54,24 @@ function exact(_key: string, value: unknown, context?: unknown): unknown {
     : value;
 }
 
-/** DuckDB writes a number that isn't one as a bare NaN or Infinity, which JSON doesn't allow. */
-const NOT_A_NUMBER = /(?<=[:,[]\s*)-?(?:NaN|Infinity)(?=\s*[,}\]])/gu;
+/** An escape or a quote, which say where a JSON text starts and ends, or a bare NaN or Infinity. */
+const QUOTE_OR_NOT_A_NUMBER = /\\.|"|-?(?:NaN|Infinity)/gu;
+
+/**
+ * DuckDB writes a number that isn't one as a bare NaN or Infinity, which JSON doesn't allow. This
+ * makes each null, and leaves the same word inside text. It reads the row once from start to end:
+ * one pattern for a whole text runs out of stack on a long one.
+ */
+function withoutNotANumber(json: string): string {
+  let inText = false;
+  return json.replace(QUOTE_OR_NOT_A_NUMBER, (found) => {
+    if (found === '"') {
+      inText = !inText;
+      return found;
+    }
+    return inText ? found : "null";
+  });
+}
 
 const Row = Type.Record(Type.String(), Type.Unknown());
 
@@ -66,7 +82,7 @@ export function unpack(json: unknown): Record<string, unknown> {
   try {
     row = JSON.parse(text, exact);
   } catch {
-    row = JSON.parse(text.replace(NOT_A_NUMBER, "null"), exact);
+    row = JSON.parse(withoutNotANumber(text), exact);
   }
   if (!Value.Check(Row, row)) {
     throw new CommandError("upstream", "Cube sent a row Dipper couldn't read.");

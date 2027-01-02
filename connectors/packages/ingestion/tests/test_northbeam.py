@@ -74,6 +74,7 @@ class FakeNorthbeam:
     signature: str = "secret"
     export_id: str = "export-1"
     pending: int = 1
+    line_end: str = "\n"
     # An answer Northbeam refuses an export with, such as a 422.
     refused: tuple[int, str] | None = None
     header: list[str] = field(default_factory=lambda: list(CSV_FIELDS))
@@ -135,7 +136,7 @@ class FakeNorthbeam:
 
     def csv(self, n: int) -> str:
         out = io.StringIO()
-        writer = csv.writer(out, lineterminator="\n")
+        writer = csv.writer(out, lineterminator=self.line_end)
         writer.writerow(self.header)
         for row in self.files[n]:
             writer.writerow([row[name] for name in self.header])
@@ -256,3 +257,29 @@ def test_a_failed_export_fails_the_load(tmp_path: Path, fake: Fake) -> None:
 
     with pytest.raises(Exception, match="export-1 ended ERROR"):
         _ = load(SOURCE, write_settings(tmp_path), (START, END), ["sales"])
+
+
+def test_a_name_keeps_its_line_breaks(tmp_path: Path, fake: Fake) -> None:
+    names = ["Two\nlines", "Carriage\r\nreturn", "Separator\u2028in\x85text"]
+    _ = fake([[sale("2026-11-01", f"a{n}", ad_name=v) for n, v in enumerate(names)]])
+
+    _ = load(SOURCE, write_settings(tmp_path), (START, END))
+
+    found = rows(tmp_path, "select ad_name from raw_northbeam.sales order by ad_id")
+    assert found == [(name,) for name in names]
+
+
+def test_a_file_with_windows_line_ends_reads_every_row(
+    tmp_path: Path, fake: Fake
+) -> None:
+    # Enough rows that iter_lines, reading 512 bytes at a time, parts some line ends.
+    expected = 1500
+    sales = [
+        sale("2026-11-01", f"a{n}", ad_name="x" * (n % 7)) for n in range(expected)
+    ]
+    northbeam_api = fake([sales])
+    northbeam_api.line_end = "\r\n"
+
+    report = load(SOURCE, write_settings(tmp_path), (START, END))
+
+    assert report["sales_rows"] == expected

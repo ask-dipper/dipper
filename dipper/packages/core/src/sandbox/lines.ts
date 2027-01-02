@@ -10,16 +10,30 @@ export async function* linesOf(stream: Readable, longest: number): AsyncGenerato
   // No encoding is set on the stream, so each chunk is a Buffer. A newline byte never falls
   // inside another character in UTF-8, so splitting on it never cuts one.
   const chunks: AsyncIterable<Buffer> = stream;
+  // The start of a line whose end hasn't come, in the first `size` bytes of `held`. Its room doubles,
+  // so a long line isn't copied again with each piece that arrives.
   let held = Buffer.alloc(0);
-  for await (const chunk of chunks) {
-    held = Buffer.concat([held, chunk]);
-    let end = held.indexOf(NEWLINE);
-    while (end !== -1) {
-      yield held.subarray(0, end).toString("utf8");
-      held = held.subarray(end + 1);
-      end = held.indexOf(NEWLINE);
+  let size = 0;
+  const hold = (piece: Buffer): void => {
+    if (size + piece.length > held.length) {
+      const wider = Buffer.allocUnsafe(Math.max(size + piece.length, held.length * 2));
+      held.copy(wider, 0, 0, size);
+      held = wider;
     }
-    if (held.byteLength > longest) {
+    piece.copy(held, size);
+    size += piece.length;
+  };
+  for await (const chunk of chunks) {
+    let start = 0;
+    for (let end = chunk.indexOf(NEWLINE); end !== -1; end = chunk.indexOf(NEWLINE, start)) {
+      hold(chunk.subarray(start, end));
+      const line = held.toString("utf8", 0, size);
+      size = 0;
+      start = end + 1;
+      yield line;
+    }
+    hold(chunk.subarray(start));
+    if (size > longest) {
       throw tooLong(longest);
     }
   }

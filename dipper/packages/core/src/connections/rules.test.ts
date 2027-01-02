@@ -32,6 +32,7 @@ describe("the address", () => {
       "https://api.mail.example/v1/campaigns?page=2",
       "https://api.mail.example/v1/campaigns?page=2",
     ],
+    ["/groups/a%2Fb..c", "https://api.mail.example/v1/groups/a%2Fb..c"],
     ["accounts/12:report", "https://api.mail.example/v1/accounts/12:report"],
   ])("takes %s", (path, href) => {
     expect(asked({ path })).toBe(href);
@@ -41,6 +42,9 @@ describe("the address", () => {
     "/../v2/campaigns",
     "/%2e%2e/admin",
     "\\..\\..\\admin",
+    // Some servers decode a slash before they work out where a path leads.
+    "/..%2Fv2/campaigns",
+    "/campaigns%2f%2E%2e%2F..%5cadmin",
     "https://api.mail.example/v10/campaigns",
     "https://api.mail.example.evil.example/v1/campaigns",
     "http://api.mail.example/v1/campaigns",
