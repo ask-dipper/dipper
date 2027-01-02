@@ -56,9 +56,15 @@ export function argumentError(io: Output, message: string): number {
   return reportFailure(io, "invalid_input", io.json ? message : `${message}\n\n${USAGE}`);
 }
 
+/**
+ * Text without control characters but line breaks and tabs. A reply can quote a web page or a
+ * customer's words, and a server's error is whatever it sent, which must not drive the terminal.
+ */
+export const printable = (text: string): string => text.replaceAll(/(?![\n\t])\p{Cc}/gu, "");
+
 /** Prints an error, or a message already in words, on stderr beside the result. */
 export function complain(io: Pick<Io, "err">, error: unknown): void {
-  io.err(`dipper: ${messageOf(error)}`);
+  io.err(`dipper: ${printable(messageOf(error))}`);
 }
 
 /** A failure to report as the envelope the command would have given. */

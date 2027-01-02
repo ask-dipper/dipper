@@ -35,6 +35,13 @@ function tokenFor(url: string, saved: SavedHosts, { host, token }: ClientSetting
 
 function hostAt(url: string, saved: SavedHosts, token: string | undefined): RemoteHost {
   if (token !== undefined) {
+    // A header can't hold it. Node's own error for one names no setting.
+    if (!/^[\x21-\x7e]+$/.test(token)) {
+      throw new CallError(
+        "invalid_input",
+        "DIPPER_TOKEN holds a space or a line break, or a character no token has. Set it to the token alone.",
+      );
+    }
     return { url, credential: token, via: "token" };
   }
   const found = saved.hosts.find((host) => host.url === url);

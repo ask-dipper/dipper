@@ -64,12 +64,14 @@ async function emailAt(caller: Caller, io: Output): Promise<string | undefined> 
 
 /** Ends a sign-in the CLI doesn't keep, so it doesn't live on at the server with nobody to end it. */
 async function endUnkept(url: string, token: string, io: Output): Promise<void> {
-  try {
-    await endSession(url, token);
-  } catch (error) {
+  const why = await endSession(url, token).then(
+    (ended) => (ended ? undefined : "the server didn't confirm that it ended"),
+    messageOf,
+  );
+  if (why !== undefined) {
     complain(
       io,
-      `couldn't end a sign-in at ${url} that this computer doesn't keep: ${messageOf(error)}`,
+      `couldn't end a sign-in at ${url} that this computer doesn't keep: ${why}. End it from your sign-ins in Dipper.`,
     );
   }
 }
@@ -154,6 +156,9 @@ function savedAt(saved: SavedHosts, typed: string | undefined): SavedHost {
 }
 
 async function logout({ values, positionals }: Arguments, io: Output): Promise<number> {
+  if (positionals.length + (values.host === undefined ? 0 : 1) > 2) {
+    return argumentError(io, "dipper logout takes one address or name.");
+  }
   const { configDir, host } = settingsOf(io);
   const { url, token } = savedAt(await readHosts(configDir), positionals[1] ?? values.host ?? host);
   let ended = false;

@@ -129,6 +129,21 @@ async function toPath(pieces: Readable, through: Transform, path: string): Promi
   }
 }
 
+/** Sends the pieces to stdout, whose reader, such as head, can stop before the end. */
+async function toStdout(pieces: Readable, through: Transform, stdout: Writable): Promise<void> {
+  try {
+    await pipeline(pieces, through, stdout, { end: false });
+  } catch (error) {
+    if (error instanceof Error && "syscall" in error) {
+      throw new CallError(
+        "invalid_input",
+        `Couldn't write the file to stdout: ${messageOf(error)}`,
+      );
+    }
+    throw error;
+  }
+}
+
 /** Writes a file as its pieces arrive, so its size has no limit. */
 export async function writePieces(
   pieces: AsyncIterable<Uint8Array | string>,
@@ -141,7 +156,7 @@ export async function writePieces(
   } else if (stdout === undefined) {
     throw new CallError("invalid_input", "There is no stdout to write the file to.");
   } else {
-    await pipeline(source, through, stdout, { end: false });
+    await toStdout(source, through, stdout);
   }
   return { path, type, size: size() };
 }
