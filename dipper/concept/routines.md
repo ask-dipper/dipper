@@ -77,7 +77,7 @@ A turn Dipper starts by itself only reads: a recurring run, or a one-off in a ne
 ## Access
 
 - Runs execute as the owner with their current role, groups, and masking.
-- Leaving `access.yaml` pauses all of a person's routines automatically; nothing reassigns or deletes them.
+- Removing a person with `person.remove` deletes their routines. Taking them off `access.yaml` by hand in Git only pauses each routine when it's next due, and listing them again through Dipper deletes what is left. Nothing reassigns a routine.
 - If a bound skill is removed, switched off, or no longer accessible to the owner, the run fails clearly and pauses the routine with the reason.
 - **Admins** can list, pause, and remove any routine in the workspace, seeing its owner, name, schedule, state, last run, and AI spend—never its prompt, check results, summaries, or private conversation. Admins cannot edit, resume, or run another person's routine.
 - To anyone else, another person's routine doesn't exist.
