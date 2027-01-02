@@ -2,9 +2,20 @@
 // pending one-off follow-up bars.
 import { daysBetween, formatterIn, todayIn } from "@dipper/core/browser";
 import { clockTime } from "../data/as-of.ts";
+import type { Clock } from "../data/clock.ts";
+import { useRefreshedAt } from "../data/refresh.ts";
 import { dayOf } from "../data/when.ts";
+import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 
 const weekdayIn = formatterIn({ weekday: "short" });
+
+/** What an upcoming run is written against, kept to the minute so "Tomorrow" turns to "Today". */
+export function useRunClock(pinned: Date | undefined): Clock {
+  const at = useRefreshedAt(pinned === undefined ? 60_000 : undefined);
+  const { look } = useAnswerTools();
+  const { timezone } = look.state === "loaded" ? look.value : PLAIN_LOOK;
+  return { now: pinned ?? new Date(at), timezone };
+}
 
 /**
  * Formats an upcoming scheduled run relative to `now` in `timezone`, such as "Today, 9:00 AM",

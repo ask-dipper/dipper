@@ -51,10 +51,17 @@ async function redrawn(bitmap: ImageBitmap, scale: number): Promise<Attachment> 
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d");
+  context?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const png = await drawn(canvas, "image/png");
   if (png.size <= PNG_BYTES) {
     return { mimeType: "image/png", base64: await base64Of(png) };
+  }
+  if (context !== null) {
+    // A JPEG has no transparency, and the browser would make it black.
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
   }
   for (const quality of [0.85, 0.6]) {
     const jpeg = await drawn(canvas, "image/jpeg", quality);

@@ -51,7 +51,7 @@ export type ChatAction =
       readonly type: "failed";
       readonly conversation: string | undefined;
       readonly message: string;
-      readonly operation?: "send" | "stop" | "withdraw" | "setting";
+      readonly operation?: "send" | "stop" | "withdraw" | "setting" | "read";
       /** The ID of the message whose send failed, when it was sent while the agent worked. */
       readonly requestId?: string;
     }
@@ -291,6 +291,7 @@ function withDetail(view: ChatView, detail: Detail) {
   return {
     ...view,
     opening: undefined,
+    unreadable: undefined,
     // A history read again is most often the same, and then nothing draws again.
     history: Value.Equal(view.history, history) ? view.history : history,
     questions,
@@ -365,6 +366,10 @@ const KEEP_RUNNING = new Set<string>(["stop", "withdraw", "setting"]);
 
 /** The view once something failed. A failed send of a message that waited leaves the run going. */
 function failedState(view: ChatView, action: Extract<ChatAction, { type: "failed" }>): ChatView {
+  if (action.operation === "read") {
+    // It sits beside `problem`, so it never hides a failed send or the way to send it again.
+    return { ...view, opening: undefined, running: false, unreadable: action.message };
+  }
   const unsent = view.waiting.find(({ requestId }) => requestId === action.requestId);
   const goesOn = action.operation !== undefined && KEEP_RUNNING.has(action.operation);
   return {

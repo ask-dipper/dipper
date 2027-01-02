@@ -295,6 +295,7 @@ function OpenQuestionsList({ chat }: Pick<TranscriptProps, "chat">): ReactNode {
 
 export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
   const { view, current } = chat;
+  const problem = view.problem ?? view.unreadable;
   const { rated, latest, places } = useMemo(() => {
     const answers = ratedRows(rows, view.running);
     return { rated: answers, latest: [...answers.keys()].at(-1), places: replyPlaces(rows) };
@@ -323,9 +324,9 @@ export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
     <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={drawn} renderEntry={renderEntry} />
       <OpenQuestionsList chat={chat} />
-      {view.problem === undefined || view.problem === "" ? null : (
+      {problem === undefined || problem === "" ? null : (
         <ProblemLine
-          message={view.problem}
+          message={problem}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)
