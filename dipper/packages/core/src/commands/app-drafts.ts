@@ -12,6 +12,8 @@ import { appDraftKind } from "./app-draft-kind.ts";
 import { changedByCaller } from "../drafts/versioned.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
+import { copyDeck } from "../apps/drafts/live-deck.ts";
+import { openApp } from "../apps/files.ts";
 import { entriesOf, partway, withEntries, withoutEntry } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
@@ -20,17 +22,22 @@ import {
   DiscardedApp,
   DraftView,
   EditedApp,
+  SavedDeck,
   type DraftBody,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { freezeDraft } from "./app-freeze.ts";
+import { freezeNumbers } from "./app-freeze.ts";
+import { readBrandLibrary } from "../apps/slides-brand.ts";
+import { isLayoutOp, layoutOp } from "../apps/slides-layouts.ts";
 import { copyOps, copySources, isCopy } from "../apps/recipes/copy-ops.ts";
 import {
   AppEditOp,
   type AppOp,
+  type ApplySlideLayout,
   type CopyComponent,
+  EMPTY_SLIDE_LIBRARY,
   MAX_APP_EDIT_OPS,
   AppId,
   segmentOptions,
@@ -38,7 +45,12 @@ import {
 } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { editAndPreview, overCubeDrafts, readPreviewedDraft } from "./app-cube-drafts.ts";
+import {
+  editAndPreview,
+  overCubeDrafts,
+  readPreviewedDraft,
+  saveChange,
+} from "./app-cube-drafts.ts";
 import { pathOf } from "../web/view.ts";
 
 /** The version of the draft a change was made against. */
@@ -51,7 +63,7 @@ const Version = Type.Optional(
 );
 
 const WHO =
-  "Any editor who can see the app can, unless it is locked. Viewers keep seeing the published app until someone publishes.";
+  "Any editor who can see the app can, unless it is locked. Viewers keep seeing the published app, unless it is a slide deck, until someone publishes.";
 
 /**
  * A change needs Cube's catalog to be checked, and the repo's write lock is held. Cube can take
@@ -66,16 +78,16 @@ class CatalogNeeded extends Error {
   }
 }
 
-/** Applies the ops to the app's draft, all or none, and returns the draft. */
-async function editDraft(
+/** Applies the ops all or none: to a deck as it is saved, or to any other app's draft. */
+async function editApp(
   context: Context,
   id: string,
   ops: readonly AppEditOp[],
   version?: number,
-): Promise<DraftView> {
+): Promise<DraftView | SavedDeck> {
   const planned = await plannedOps(context, id, ops);
-  const change = async (catalog?: Catalog): Promise<DraftView> =>
-    editAndPreview(
+  const change = async (catalog?: Catalog): Promise<DraftView | SavedDeck> =>
+    saveChange(
       context,
       id,
       (draft, { code }) => {
@@ -113,10 +125,10 @@ async function frozenOps(
   context: Context,
   id: string,
   ops: readonly AppEditOp[],
-): Promise<(AppOp | CopyComponent)[]> {
+): Promise<(AppOp | CopyComponent | ApplySlideLayout)[]> {
   const [first] = ops;
   if (first?.op === "slide.freeze" && ops.length === 1) {
-    return [{ op: "slide.frozen.set", frozen: await freezeDraft(context, id, first) }];
+    return [{ op: "slide.frozen.set", frozen: await freezeNumbers(context, id, first) }];
   }
   return ops.map((op) => {
     if (op.op === "slide.freeze") {
@@ -130,8 +142,8 @@ async function frozenOps(
 }
 
 /**
- * Works each copy out into the ops a draft keeps. The apps copied from are read once, before the
- * draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
+ * Works each copy and layout out into the ops a draft keeps. The apps copied from and the company's
+ * layouts are read once, before the draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
  * call never take the same name.
  */
 async function plannedOps(
@@ -140,20 +152,31 @@ async function plannedOps(
   sent: readonly AppEditOp[],
 ): Promise<(draft: DraftBody) => AppOp[]> {
   const ops = await frozenOps(context, id, sent);
-  if (!ops.some(isCopy)) {
-    const plain = ops.filter((op) => !isCopy(op));
+  const plain = ops.flatMap((op) => (isCopy(op) || isLayoutOp(op) ? [] : [op]));
+  if (plain.length === ops.length) {
     return () => plain;
   }
   const sources = await copySources(context, ops);
+  const library = ops.some(isLayoutOp)
+    ? await readBrandLibrary(context.repoDir)
+    : EMPTY_SLIDE_LIBRARY;
+  const planned = (now: DraftBody, op: (typeof ops)[number]): AppOp[] => {
+    if (isCopy(op)) {
+      return copyOps(appOf(context, now), op, sources);
+    }
+    return isLayoutOp(op)
+      ? [layoutOp(replay(now.base.text, now.entries, context.weekStart), op, library)]
+      : [op];
+  };
   return (draft) => {
-    const plain: AppOp[] = [];
+    const all: AppOp[] = [];
     let current = draft;
     for (const op of ops) {
-      const next = isCopy(op) ? copyOps(appOf(context, current), op, sources) : [op];
+      const next = planned(current, op);
       current = partway(context, current, entriesOf(context, next));
-      plain.push(...next);
+      all.push(...next);
     }
-    return plain;
+    return all;
   };
 }
 
@@ -196,16 +219,20 @@ function needsPicker(op: AppOp): boolean {
 export const appCopy = defineCommand({
   name: "app.copy",
   description:
-    "Copies a published app's components, layout, inputs, datasets, description, look, and folder into a new private draft owned by the caller. The original app stays as it is. Choose a new id and title, then review or edit the draft before publishing it.",
+    "Copies a published app's components, layout, inputs, datasets, description, look, and folder into a new private draft owned by the caller. The original app stays as it is. Choose a new id and title, then review or edit the draft before publishing it. A copy of a slide deck is saved at once, for its new owner alone, with nothing to publish.",
   guidance:
     "Use when an editor asks for a copy of an existing app. Read the original with app.get. Open the returned draft for review, and publish only when the person asks.",
   input: Type.Object({ from: AppId, app: AppId, title: AppTitle }, strict),
-  output: CreatedApp,
+  output: Type.Union([CreatedApp, SavedDeck]),
   effects: "write",
+  // A copied deck is no draft, but only its new owner sees it, which leaves nothing to review.
   draft: true,
   mcp: "developer",
   role: "editor",
   run: async (given, context) => {
+    if ((await openApp(context, given.from)).slides !== undefined) {
+      return { result: await copyDeck(context, given) };
+    }
     await copyAppDraft(context, given);
     return { result: asCreated(context, await readPreviewedDraft(context, given.app)) };
   },
@@ -227,9 +254,9 @@ export function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
 
 export const appEdit = defineCommand({
   name: "app.edit",
-  summary: "Changes an app's draft with one or more edits, without publishing it.",
+  summary: "Changes a dashboard's draft, or a saved slide deck, with one or more edits.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Applies edits in order to a dashboard's draft, starting one if needed. To reuse a chart from another app, component.copy brings it with its datasets and inputs. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
+  description: `Applies edits in order to a dashboard's draft, starting one if needed, or to a slide deck. A deck has no draft: its edits are saved at once, everyone who can open it sees them, and there is nothing to publish. Only a deck whose draft was open before decks saved live keeps that draft until it is published or discarded, and app.get then returns draft. To reuse a chart from another app, component.copy brings it with its datasets and inputs. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved, and the answer says why. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link, or the saved deck with live: true. ${WHO}`,
   input: Type.Object(
     {
       app: AppId,
@@ -238,15 +265,17 @@ export const appEdit = defineCommand({
     },
     strict,
   ),
-  output: EditedApp,
+  output: Type.Union([EditedApp, SavedDeck]),
   effects: "write",
   mcp: "analyst",
+  // A deck's edit is live, but the deck's history holds the deck before it (asks.ts).
   draft: true,
   role: "editor",
   orAppEdit: true,
-  run: async ({ app, version, ops }, context) => ({
-    result: linked(context, await editDraft(context, app, ops, version)),
-  }),
+  run: async ({ app, version, ops }, context) => {
+    const edited = await editApp(context, app, ops, version);
+    return { result: "live" in edited ? edited : linked(context, edited) };
+  },
 });
 
 /** The id of the person's most recent change, which a plain undo takes out. */

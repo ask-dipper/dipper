@@ -20,6 +20,55 @@ themes:
       numberFont: "Georgia"
       footer: "Acme Co · Confidential"
       showSlideNumbers: true
+    layouts:
+      - id: editorial_cover
+        label: Editorial cover
+        description: Opens a deck, with a terracotta rule
+        overrides: title
+        elements:
+          - {
+              id: rule,
+              kind: shape,
+              shape: rect,
+              at: { x: 120, y: 300, w: 120, h: 8, z: 1 },
+              fill: "#b45309",
+            }
+          - {
+              id: title,
+              kind: text,
+              role: title,
+              at: { x: 120, y: 340, w: 1300, h: 120, z: 2 },
+              content: Deck title,
+              fontSize: 80,
+              bold: false,
+            }
+          - {
+              id: subtitle,
+              kind: text,
+              role: subtitle,
+              at: { x: 124, y: 480, w: 1000, h: 50, z: 2 },
+              content: Team or month,
+            }
+      - id: editorial_quote
+        label: Customer quote
+        description: What a customer said, on a card
+        elements:
+          - { id: card, kind: shape, shape: rect, at: { x: 160, y: 200, w: 1280, h: 460, z: 1 } }
+          - {
+              id: quote,
+              kind: text,
+              role: callout,
+              at: { x: 240, y: 300, w: 1120, h: 180, z: 2 },
+              content: What the customer said.,
+              italic: true,
+            }
+          - {
+              id: who,
+              kind: text,
+              role: subtitle,
+              at: { x: 240, y: 540, w: 1120, h: 50, z: 2 },
+              content: "Name, company",
+            }
   - id: acme_midnight
     name: Acme Midnight Board
     description: Deep navy boardroom canvas with crisp sans typography and sky accent

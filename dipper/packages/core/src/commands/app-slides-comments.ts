@@ -8,6 +8,7 @@ import {
   DeckVisitor,
   ElementId,
   intersectingElementIds,
+  SeenDeck,
   SlideComments,
   SlideId,
   type SlideCommentThread,
@@ -20,7 +21,7 @@ import {
   changeSlideThread,
   readSlideComments,
 } from "../apps/slides-comments.ts";
-import { openDeck, openToComment, type Deck } from "../apps/slides-deck.ts";
+import { openDeck, openToComment, savedDeck, type Deck } from "../apps/slides-deck.ts";
 import { deckPeople, mentionsIn, tellMentioned } from "./app-slides-mentions.ts";
 import { visitDeck } from "../apps/slides-presence.ts";
 import { seeThread, unreadThreads } from "../apps/slides-unread.ts";
@@ -354,14 +355,31 @@ export const appSlidesPeople = defineCommand({
 export const appSlidesHere = defineCommand({
   name: "app.slides.here",
   description:
-    "Says which slide of a deck the caller is on, and answers with everyone else who has it open and its comments. An open deck's page calls it every few seconds.",
-  input: Type.Object({ app: AppId, slide: SlideId, element: Type.Optional(ElementId) }, strict),
-  output: Type.Object({ ...SlideComments.properties, people: Type.Array(DeckVisitor) }, strict),
+    "Says which slide of a deck the caller is on, and answers with everyone else who has it open, its comments, and the saved deck when it isn't the one the caller has seen. An open deck's page calls it every few seconds.",
+  input: Type.Object(
+    {
+      app: AppId,
+      slide: SlideId,
+      element: Type.Optional(ElementId),
+      seen: Type.Optional(
+        Type.String({ maxLength: 64, description: "The revision of the deck the caller shows." }),
+      ),
+    },
+    strict,
+  ),
+  output: Type.Object(
+    {
+      ...SlideComments.properties,
+      people: Type.Array(DeckVisitor),
+      deck: Type.Optional(SeenDeck),
+    },
+    strict,
+  ),
   effects: "read",
   agent: false,
   mcp: false,
   role: "viewer",
-  run: async ({ app, ...where }, context) => {
+  run: async ({ app, seen, ...where }, context) => {
     const deck = await openDeck(context, app);
     const { surface } = context;
     // Only a person's own page is someone looking: a screenshot of the deck isn't.
@@ -369,6 +387,7 @@ export const appSlidesHere = defineCommand({
       surface.name === "web" && (surface.via === "session" || surface.via === "picker");
     const people = looking ? visitDeck(context, app, where) : [];
     const comments = await seenAs(context, deck, await readSlideComments(context, app));
-    return { result: { ...comments, people } };
+    const now = await savedDeck(context, app, seen);
+    return { result: { ...comments, people, ...(now === undefined ? {} : { deck: now }) } };
   },
 });

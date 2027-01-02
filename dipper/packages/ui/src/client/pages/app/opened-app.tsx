@@ -4,12 +4,12 @@
 // archived it, with Restore for editors. An editor sees the app's draft instead, with a Draft mark,
 // Review, Done, and Publish in the heading (concept/edit-lifecycle.md#app-drafts). Edit and Done
 // sit at the end of the heading's row, not with the filters.
-import type { App, DraftView, LiveApp } from "@dipper/core/browser";
+import type { App, DraftView, LiveApp, SavedDeck } from "@dipper/core/browser";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { cubeDraftsKey, draftReads } from "../../drafts/draft-reads.ts";
 import { Notice } from "../../components/notice.tsx";
-import { useWrites } from "../../data/change-signal.ts";
+import { reportDraftChanged, useWrites } from "../../data/change-signal.ts";
 import { menuPins, usePins, type PinsApi } from "../../data/pins.ts";
 import { PageHeading } from "../../drafts/heading.tsx";
 import type { Opened } from "../../drafts/open.ts";
@@ -27,6 +27,7 @@ import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
 import { DraftNote } from "../../custom-app/draft-data-note.tsx";
 import { CustomAppPage } from "../../custom-app/custom-app-page.tsx";
 import type { CommentsApi } from "../../slides/deck-comments.ts";
+import { useLiveDeck, type LiveDeckApi } from "../../slides/live-deck.ts";
 import { LiveSlidesPage } from "../../slides/live-slides-page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
@@ -58,6 +59,7 @@ export type PageApi = AppApi &
     | "refreshWorkbook"
   > &
   CommentsApi &
+  LiveDeckApi &
   Partial<
     Pick<
       Api,
@@ -176,6 +178,15 @@ function useSettingsFollowWrites(
   }, [api, id, set, writes]);
 }
 
+/** Shows what the menu changed. A deck that saves live has no draft: its page reads it again. */
+function showChanged({ show }: DraftOnPage, changed: DraftView | SavedDeck): void {
+  if ("live" in changed) {
+    reportDraftChanged();
+  } else {
+    show(changed);
+  }
+}
+
 function useDefinition(app: LiveApp) {
   // The app's definition alone, as a draft holds it, so the page draws both as the same app.
   return useMemo(() => {
@@ -189,9 +200,47 @@ interface LiveBodyProps extends LivePageProps {
   readonly published: App;
   readonly heading: ReactNode;
   readonly draftState: DraftOnPage;
+  /** Takes the settings in a deck someone else changed. */
+  readonly onSettings: (settings: MenuApp) => void;
 }
 
-/** A deck under its draft's heading, whose Undo, Review, and Publish every app has. */
+/** A deck that saves live: its name and menu alone, since there is no draft to review or publish. */
+function LiveDeckBody({
+  app,
+  title,
+  editable,
+  api,
+  onSettings,
+  ...page
+}: Setting & {
+  readonly app: LiveApp & { readonly slides: NonNullable<App["slides"]> };
+  readonly title: string;
+  readonly heading: ReactNode;
+  readonly editable: boolean;
+  readonly api: PageApi;
+  readonly onSettings: (settings: MenuApp) => void;
+}): ReactNode {
+  const onApp = useCallback(
+    (next: LiveApp) => {
+      onSettings(menuOf(next));
+    },
+    [onSettings],
+  );
+  const live = useLiveDeck(api, app, onApp);
+  return (
+    <LiveSlidesPage
+      {...page}
+      title={title}
+      app={live.app}
+      draft={{ view: undefined, actions: live }}
+      live={live}
+      editable={editable}
+      api={api}
+    />
+  );
+}
+
+/** A deck whose draft was open before decks saved live, until someone publishes or discards it. */
 function SlidesBody({
   shown,
   title,
@@ -237,9 +286,25 @@ function LiveSlidesBody({
   weekStart,
   timezone,
   api,
+  onSettings,
 }: LiveBodyProps): ReactNode {
   const active = draftState.view?.app ?? published;
   const slides = active.slides ?? app.slides;
+  if (draftState.view === undefined && app.slides !== undefined) {
+    return (
+      <LiveDeckBody
+        app={{ ...app, slides: app.slides }}
+        title={settings.title}
+        heading={heading}
+        theme={theme}
+        weekStart={weekStart}
+        timezone={timezone}
+        editable={settings.can.edit}
+        api={api}
+        onSettings={onSettings}
+      />
+    );
+  }
   return slides === undefined ? null : (
     <SlidesBody
       shown={{ ...active, slides }}
@@ -346,7 +411,8 @@ function LivePage(props: LivePageProps): ReactNode {
     api,
     app: app.id,
     start,
-    editor: app.can.edit && !app.workbook,
+    // Only a draft from before decks saved live is a deck's.
+    editor: app.can.edit && !app.workbook && (app.slides === undefined || start !== undefined),
     onEnd,
   });
   const pinned = menuPins(pins)?.apps.has(app.id);
@@ -370,7 +436,9 @@ function LivePage(props: LivePageProps): ReactNode {
       onChanged={setSettings}
       onPinned={pins.setPinned}
       onArchived={setSettings}
-      onDraft={draftState.show}
+      onDraft={(changed) => {
+        showChanged(draftState, changed);
+      }}
     />
   );
   const heading = <AppHeading title={settings.title} look={settings} menu={menu} />;
@@ -383,6 +451,7 @@ function LivePage(props: LivePageProps): ReactNode {
         published={published}
         heading={heading}
         draftState={draftState}
+        onSettings={setSettings}
       />
     </AppMenuProvider>
   );

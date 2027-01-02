@@ -35,3 +35,28 @@ it("adds a replacement slide before it removes the last one", () => {
   const next: Slides = { version: 1, slides: [{ id: "s2", elements: [] }] };
   expect(diffSlidesToOps(deck(), next).map(({ op }) => op)).toEqual(["slide.add", "slide.remove"]);
 });
+
+it("places an added slide itself, so someone else's added slide can't refuse it", () => {
+  const three = (...ids: string[]): Slides => ({
+    version: 1,
+    slides: ids.map((id) => ({ id, elements: [] })),
+  });
+  const ops = diffSlidesToOps(three("a", "b", "c"), three("a", "new", "b", "c"));
+  expect(ops).toEqual([{ op: "slide.add", slide: { id: "new", elements: [] }, at: 1 }]);
+  expect(diffSlidesToOps(three("a", "b"), three("a", "b", "new", "more"))).toEqual([
+    { op: "slide.add", slide: { id: "new", elements: [] } },
+    { op: "slide.add", slide: { id: "more", elements: [] } },
+  ]);
+  const moved = diffSlidesToOps(three("a", "b", "c"), three("c", "new", "a"));
+  expect(moved.at(-1)).toEqual({ op: "slide.reorder", order: ["c", "new", "a"] });
+});
+
+it("records the theme a deck was given, and leaves it alone when only the look changed", () => {
+  const themed = { ...deck(), theme: { ink: "#111111" }, themeId: "night" };
+  const set = { op: "slide.theme.set", theme: { ink: "#111111" } } as const;
+  expect(diffSlidesToOps(deck(), themed)).toEqual([{ ...set, themeId: "night" }]);
+  expect(diffSlidesToOps({ ...themed, theme: {} }, themed)).toEqual([set]);
+  expect(diffSlidesToOps(themed, { ...deck(), theme: themed.theme })).toEqual([
+    { ...set, themeId: null },
+  ]);
+});

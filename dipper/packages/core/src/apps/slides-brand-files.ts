@@ -59,22 +59,35 @@ export async function readBrandFile(
   return Value.Check(SlideBrandFile, file) ? file : undefined;
 }
 
-/** The layout with each picture of its deck copied to the brand, so every deck can show it. */
-export async function withBrandPictures(
+/**
+ * Copies each picture of a layout's deck to the brand, so every deck can show it. A picture that
+ * several layouts of the deck have is copied once.
+ */
+export function brandPictures(
   context: Pick<Context, "customState" | "now">,
-  layout: WorkspaceSlideLayout,
-  read: (id: string) => Promise<Omit<SlideBrandFile, "id"> | undefined>,
-): Promise<WorkspaceSlideLayout> {
-  const elements = await Promise.all(
-    layout.elements.map(async (each) => {
-      if (each.kind !== "image" || each.asset === undefined || isBrandFile(each.asset)) {
-        return each;
-      }
-      const picture = await read(each.asset);
-      return picture === undefined
-        ? each
-        : { ...each, asset: (await addBrandFile(context, picture)).id };
-    }),
-  );
-  return { ...layout, elements };
+  read: (app: string, id: string) => Promise<Omit<SlideBrandFile, "id"> | undefined>,
+): (app: string, layout: WorkspaceSlideLayout) => Promise<WorkspaceSlideLayout> {
+  const kept = new Map<string, string>();
+  const keep = async (app: string, asset: string): Promise<string> => {
+    const key = `${app} ${asset}`;
+    const before = kept.get(key);
+    if (before !== undefined) {
+      return before;
+    }
+    const picture = await read(app, asset);
+    const id = picture === undefined ? asset : (await addBrandFile(context, picture)).id;
+    kept.set(key, id);
+    return id;
+  };
+  return async (app, layout) => {
+    const elements = [];
+    for (const each of layout.elements) {
+      elements.push(
+        each.kind !== "image" || each.asset === undefined || isBrandFile(each.asset)
+          ? each
+          : { ...each, asset: await keep(app, each.asset) },
+      );
+    }
+    return { ...layout, elements };
+  };
 }

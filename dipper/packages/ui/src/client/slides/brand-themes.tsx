@@ -13,8 +13,7 @@ import { DropdownMenuItem } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM, MoreMenu } from "../components/more-menu.tsx";
 import { errorMessage } from "../data/load.ts";
 import { Problem } from "../states/problem.tsx";
-import { sameJson } from "./deck-diff.ts";
-import type { BrandChange } from "./brand-change.ts";
+import type { BrandChange, ChangeBrand } from "./brand-change.ts";
 import {
   brandFileOf,
   FONT_FILES,
@@ -50,6 +49,24 @@ const withDefault = (now: WorkspaceSlideLibrary, id: string | undefined): Worksp
   return id === undefined ? rest : { ...rest, defaultTheme: id };
 };
 
+/** The library with the theme, in place of one with its id, whose layouts stay. */
+function withTheme(
+  now: WorkspaceSlideLibrary,
+  theme: Pick<WorkspaceSlideTheme, "id" | "name" | "theme">,
+): WorkspaceSlideLibrary {
+  const before = now.themes.find(({ id }) => id === theme.id);
+  const saved = { description: "Company theme", ...before, ...theme };
+  return { ...now, themes: [...now.themes.filter((each) => each !== before), saved] };
+}
+
+/** How many layouts the theme holds, in words, or nothing when it has none. */
+function layoutCount({ layouts = [] }: WorkspaceSlideTheme): string | undefined {
+  if (layouts.length === 0) {
+    return undefined;
+  }
+  return layouts.length === 1 ? "1 layout" : `${String(layouts.length)} layouts`;
+}
+
 function ThemeMenu({
   item,
   isDefault,
@@ -59,8 +76,9 @@ function ThemeMenu({
   readonly item: WorkspaceSlideTheme;
   readonly isDefault: boolean;
   readonly current: SlideTheme;
-  readonly onChangeLibrary: (change: BrandChange) => void;
+  readonly onChangeLibrary: ChangeBrand;
 }): ReactNode {
+  const held = layoutCount(item);
   const choices: readonly (readonly [string, BrandChange])[] = [
     [
       isDefault ? "Stop using for new decks" : "Use for new decks",
@@ -76,7 +94,7 @@ function ThemeMenu({
       }),
     ],
     [
-      "Delete theme",
+      held === undefined ? "Delete theme" : `Delete theme and its ${held}`,
       (now) => ({
         ...withDefault(now, now.defaultTheme === item.id ? undefined : now.defaultTheme),
         themes: now.themes.filter((each) => each.id !== item.id),
@@ -90,7 +108,7 @@ function ThemeMenu({
           key={label}
           className={MENU_ITEM}
           onSelect={() => {
-            onChangeLibrary(change);
+            void onChangeLibrary(change);
           }}
         >
           {label}
@@ -98,6 +116,13 @@ function ThemeMenu({
       ))}
     </MoreMenu>
   );
+}
+
+/** What the card says under the theme's name: what it is for, and how many layouts it holds. */
+function aboutTheme(item: WorkspaceSlideTheme, isDefault: boolean): string {
+  return [isDefault ? "New decks start with this" : item.description, layoutCount(item)]
+    .filter((each) => each !== undefined && each !== "")
+    .join(" · ");
 }
 
 /** What a theme's card shows of it, with the workspace's own colors where it sets none. */
@@ -144,9 +169,7 @@ function ThemeCard({
             />
           ))}
         </span>
-        <span className="text-caption text-muted-foreground">
-          {isDefault ? "New decks start with this" : item.description}
-        </span>
+        <span className="text-caption text-muted-foreground">{aboutTheme(item, isDefault)}</span>
       </button>
       {menu}
     </div>
@@ -365,6 +388,67 @@ function LogoSettings({
   );
 }
 
+const FOOTER_SIZES = { least: 10, most: 32, usual: 12.5 } as const;
+
+/** The size and color of the footer and the slide numbers, which follow Dipper's until set. */
+function FooterLook({ theme, onChange }: EditorProps): ReactNode {
+  const { footerSize, footerColor } = theme;
+  const [typed, setTyped] = useState<string>();
+  const finish = (): void => {
+    if (typed !== undefined) {
+      const size = Number(typed);
+      if (typed.trim() === "") {
+        onChange(withSetting(theme, "footerSize", undefined));
+      } else if (size >= FOOTER_SIZES.least && size <= FOOTER_SIZES.most) {
+        onChange({ ...theme, footerSize: size });
+      }
+      setTyped(undefined);
+    }
+  };
+  return (
+    <>
+      <label className="flex items-center justify-between gap-2 text-caption text-fg-2">
+        Footer size
+        <input
+          type="number"
+          min={FOOTER_SIZES.least}
+          max={FOOTER_SIZES.most}
+          placeholder={String(FOOTER_SIZES.usual)}
+          value={typed ?? (footerSize === undefined ? "" : String(footerSize))}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+          onBlur={finish}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              finish();
+            }
+          }}
+          className="w-20 rounded-md border border-border bg-background px-1.5 py-0.5 text-caption text-foreground"
+        />
+      </label>
+      <ColorField
+        label="Footer color"
+        value={footerColor ?? themeColorOrDefault(theme, "muted")}
+        onChange={(color) => {
+          onChange({ ...theme, footerColor: color });
+        }}
+      />
+      {footerColor === undefined ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            onChange(withSetting(theme, "footerColor", undefined));
+          }}
+          className={`${SMALL_BUTTON} self-start`}
+        >
+          Use the quiet text color
+        </button>
+      )}
+    </>
+  );
+}
+
 function FooterSettings({ theme, onChange }: EditorProps): ReactNode {
   const [typed, setTyped] = useState<string>();
   const finish = (): void => {
@@ -401,6 +485,7 @@ function FooterSettings({ theme, onChange }: EditorProps): ReactNode {
         />
         Show slide numbers
       </label>
+      <FooterLook theme={theme} onChange={onChange} />
     </>
   );
 }
@@ -525,8 +610,11 @@ function useUploads() {
 interface ThemesTabProps {
   readonly library: WorkspaceSlideLibrary;
   readonly currentTheme: SlideTheme;
-  readonly onApplyTheme: (theme: SlideTheme) => void;
-  readonly onChangeLibrary: (change: BrandChange) => void;
+  /** The company theme the deck records. */
+  readonly themeId: string | undefined;
+  readonly onApplyTheme: (theme: SlideTheme, themeId?: string) => void;
+  readonly onUseTheme: (themeId: string) => void;
+  readonly onChangeLibrary: ChangeBrand;
   readonly onAddFile: AddBrandFile | undefined;
   readonly onAddFont: AddBrandFont | undefined;
 }
@@ -587,17 +675,16 @@ function DeckLook({
 }
 
 export function ThemesTab(props: ThemesTabProps): ReactNode {
-  const { library, currentTheme, onApplyTheme, onChangeLibrary } = props;
+  const { library, currentTheme, themeId, onApplyTheme, onUseTheme, onChangeLibrary } = props;
   return (
     <>
       {library.themes.map((item) => {
-        const applied = appliedTo(currentTheme, item.theme);
         const isDefault = library.defaultTheme === item.id;
         return (
           <ThemeCard
             key={item.id}
             item={item}
-            active={sameJson(applied, currentTheme)}
+            active={item.id === themeId}
             isDefault={isDefault}
             menu={
               <ThemeMenu
@@ -608,7 +695,7 @@ export function ThemesTab(props: ThemesTabProps): ReactNode {
               />
             }
             onSelect={() => {
-              onApplyTheme(applied);
+              onApplyTheme(appliedTo(currentTheme, item.theme), item.id);
             }}
           />
         );
@@ -617,11 +704,14 @@ export function ThemesTab(props: ThemesTabProps): ReactNode {
       <SaveThemeRow
         disabled={validateWorkspaceTheme(currentTheme).length > 0}
         onSave={(name) => {
-          onChangeLibrary((now) => {
-            const id = idFromName(name, "theme_", now.themes);
-            const saved = { id, name, description: "Company theme", theme: currentTheme };
-            return { ...now, themes: [...now.themes.filter((each) => each.id !== id), saved] };
-          });
+          const id = idFromName(name, "theme_");
+          void onChangeLibrary((now) => withTheme(now, { id, name, theme: currentTheme })).then(
+            (saved) => {
+              if (saved !== undefined) {
+                onUseTheme(id);
+              }
+            },
+          );
         }}
       />
     </>

@@ -7,17 +7,18 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, Undo2Icon } from "lucide-react";
 import {
   checkSlideDeck,
-  resolveWorkspaceLayouts,
   EMPTY_SLIDE_LIBRARY,
   inputsToSearch,
   type App,
   type CommentAnchor,
   type DeckVisitor,
+  type ResolvedSlideLayout,
   type Slide,
   type SlideCheckIssue,
   type SlideCommentThread,
@@ -26,6 +27,7 @@ import {
   type Slides,
   type WorkspaceSlideLibrary,
 } from "@dipper/core/browser";
+import { Button } from "../../vendor/shadcn/button.tsx";
 import type { AppApi, Inputs } from "../api.ts";
 import { FilterBar } from "../app-view/filter-bar.tsx";
 import { useAppPage } from "../app-view/app-view.tsx";
@@ -36,10 +38,13 @@ import { dayOf } from "../data/when.ts";
 import type { ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { PageProvider, type Page } from "../page.ts";
+import { useUndoKey } from "../drafts/use-draft.ts";
+import { undoKeys } from "../navigation/keys.ts";
 import type { Setting } from "../states/opening.tsx";
 import { useDark } from "../theme/mode.ts";
 import { Problem } from "../states/problem.tsx";
 import { TextArea } from "../components/text-area.tsx";
+import type { PreviewSetting } from "./layout-previews.tsx";
 import type { SlideImages } from "./slide-images.ts";
 import type { SlideRenderContext } from "./slide-elements.tsx";
 import { SlideCanvas } from "./slide-canvas.tsx";
@@ -49,11 +54,13 @@ import { ElementFormatBar, FloatingInsertDock, SlidesToolbar } from "./slides-to
 import { CommentsPanel } from "./comments-panel.tsx";
 import type { AddBrandFile, NewBrandFile } from "./brand-files.ts";
 import { BrandFontNames, NO_FONTS, useDeckFonts, type ReadBrandFile } from "./brand-fonts.ts";
-import type { BrandChange } from "./brand-change.ts";
+import type { BrandChange, ChangeBrand } from "./brand-change.ts";
 import { BrandStudioPanel } from "./brand-studio.tsx";
 import type { DeckComments } from "./deck-comments.ts";
 import { useDeckEdits, type SaveDeckEdits } from "./use-deck-edits.ts";
 import { errorMessage } from "../data/load.ts";
+import { useHeldIndex } from "./held-index.ts";
+import type { Saving } from "./live-deck.ts";
 import { useElementKeys, useSlideNavigationKeys } from "./deck-keys.ts";
 import {
   duplicateElementOnSlide,
@@ -92,6 +99,10 @@ export interface SlidesPageProps extends Setting {
   readonly initialBrandOpen?: boolean | undefined;
   /** Saves hand edits. Without it they stay on the page. */
   readonly onSaveEdits?: SaveDeckEdits | undefined;
+  /** How saves stand, for a deck that saves live. */
+  readonly saving?: Saving | undefined;
+  /** Reads the newest saved deck, which Undo takes the person's change out of. */
+  readonly readNewest?: (() => Promise<Slides>) | undefined;
   /** Keeps a picture for the deck, or rejects with why it can't. */
   readonly onAddImage?: ((file: File) => Promise<SlideImage>) | undefined;
   /** Keeps a logo or font with the company's brand. */
@@ -206,31 +217,61 @@ interface SlideStageProps {
   readonly onAskDipper: () => void;
 }
 
+/**
+ * Lets go of the selection on a press on the page around the slide: not one on a bar, nor in a
+ * menu, whose presses reach here though it is drawn elsewhere on the page.
+ */
+const letGo =
+  (onSelect: SlideStageProps["onSelect"]) =>
+  ({ target, currentTarget }: MouseEvent<HTMLDivElement>): void => {
+    if (
+      target instanceof Element &&
+      currentTarget.contains(target) &&
+      target.closest("[data-stage-bar]") === null
+    ) {
+      onSelect(null);
+    }
+  };
+
+function StageFormatBar({
+  selectedElement,
+  onUpdateElement,
+  onDuplicateElement,
+  onRemoveElement,
+}: SlideStageProps): ReactNode {
+  return (
+    // Its room is kept while nothing is selected, so the press that selects an element doesn't
+    // move the slide from under the mouse.
+    <div className="mb-3 flex h-8 items-center">
+      {selectedElement === undefined ? null : (
+        <div data-stage-bar="">
+          <ElementFormatBar
+            element={selectedElement}
+            onUpdate={(patch) => {
+              onUpdateElement(selectedElement.id, patch);
+            }}
+            onDuplicate={onDuplicateElement}
+            onRemove={() => {
+              onRemoveElement(selectedElement.id);
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SlideStage(props: SlideStageProps): ReactNode {
-  const { activeSlide, selectedElement, editable } = props;
+  const { activeSlide, editable } = props;
   return (
     // The rows above and below the slide share the spare height, so the slide sits in the middle of a
     // tall window. In a short one each keeps the room its bar needs.
-    <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] justify-items-center px-6">
+    <div
+      className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] justify-items-center px-6"
+      onMouseDown={editable && !props.commentMode ? letGo(props.onSelect) : undefined}
+    >
       <div className={`flex flex-col justify-end ${editable ? "pt-2" : "pt-6"}`}>
-        {editable && !props.commentMode ? (
-          // Its room is kept while nothing is selected, so the press that selects an element doesn't
-          // move the slide from under the mouse.
-          <div className="mb-3 flex h-8 items-center">
-            {selectedElement === undefined ? null : (
-              <ElementFormatBar
-                element={selectedElement}
-                onUpdate={(patch) => {
-                  props.onUpdateElement(selectedElement.id, patch);
-                }}
-                onDuplicate={props.onDuplicateElement}
-                onRemove={() => {
-                  props.onRemoveElement(selectedElement.id);
-                }}
-              />
-            )}
-          </div>
-        ) : null}
+        {editable && !props.commentMode ? <StageFormatBar {...props} /> : null}
       </div>
       {/* As large as leaves the bars above and the dock below on the screen. */}
       <div className="w-full max-w-[clamp(24rem,(100dvh-22rem)*16/9,64rem)]">
@@ -255,12 +296,14 @@ function SlideStage(props: SlideStageProps): ReactNode {
       </div>
       <div className="pb-6">
         {editable ? (
-          <FloatingInsertDock
-            commentMode={props.commentMode}
-            onAddElement={props.onAddElement}
-            onAddImage={props.onAddImage}
-            onAskDipper={props.onAskDipper}
-          />
+          <div data-stage-bar="">
+            <FloatingInsertDock
+              commentMode={props.commentMode}
+              onAddElement={props.onAddElement}
+              onAddImage={props.onAddImage}
+              onAskDipper={props.onAskDipper}
+            />
+          </div>
         ) : null}
       </div>
     </div>
@@ -272,18 +315,55 @@ function SlidesHeader({
   count,
   heading,
   problem,
+  saves,
 }: {
   readonly title: string;
   readonly count: number;
   readonly heading?: ReactNode;
   readonly problem?: string | undefined;
+  readonly saves?: ReactNode;
 }): ReactNode {
   const bar = heading === undefined ? <DeckTitle title={title} count={count} /> : heading;
   return (
     <>
-      <div className="border-b border-border px-4 py-2.5">{bar}</div>
+      <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2.5">
+        <div className="min-w-0 flex-1">{bar}</div>
+        {saves}
+      </div>
       <Problem text={problem} className="px-4 py-2" />
     </>
+  );
+}
+
+/** Undo, and a quiet line that says whether the person's changes are saved. */
+function DeckSaves({
+  saving,
+  state: { unsaved, undo },
+}: {
+  readonly saving: Saving | undefined;
+  readonly state: Pick<ReturnType<typeof useDeckEdits>, "unsaved" | "undo">;
+}): ReactNode {
+  if (saving === undefined) {
+    return null;
+  }
+  const { busy, problem } = saving;
+  const said = busy || unsaved ? "Saving…" : problem === undefined ? "Saved" : "Couldn’t save";
+  return (
+    <div data-export-hidden className="flex shrink-0 items-center gap-1 text-label text-fg-3">
+      <span role="status">{said}</span>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="text-fg-2 hover:text-foreground"
+        aria-label="Undo"
+        title={`Undo your last change (${undoKeys()})`}
+        disabled={undo === undefined}
+        onClick={undo}
+      >
+        <Undo2Icon />
+      </Button>
+    </div>
   );
 }
 
@@ -304,6 +384,13 @@ function DeckTitle({
   );
 }
 
+/** The library as it will be once the changes still being saved are in it. */
+const useChanged = (
+  library: WorkspaceSlideLibrary,
+  waiting: readonly BrandChange[],
+): WorkspaceSlideLibrary =>
+  useMemo(() => waiting.reduce((now, change) => change(now), library), [library, waiting]);
+
 function useBrandLibrary({
   initialBrandLibrary,
   onChangeBrandLibrary,
@@ -312,25 +399,31 @@ function useBrandLibrary({
   const [saved, setSaved] = useState<WorkspaceSlideLibrary>();
   const [waiting, setWaiting] = useState<readonly BrandChange[]>([]);
   const [brandProblem, setBrandProblem] = useState<string>();
-  const last = useRef<Promise<void>>(Promise.resolve());
-  const changeBrandLibrary = useCallback(
-    (change: BrandChange) => {
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  const shown = useRef<WorkspaceSlideLibrary>(EMPTY_SLIDE_LIBRARY);
+  const changeBrandLibrary = useCallback<ChangeBrand>(
+    async (change: BrandChange) => {
       setWaiting((now) => [...now, change]);
       setBrandProblem(undefined);
       if (onChangeBrandLibrary === undefined) {
-        return;
+        return change(shown.current);
       }
       // One at a time, so each change starts from what the one before it saved.
-      last.current = last.current
-        .then(async () => onChangeBrandLibrary(change))
-        .then(setSaved)
-        // A change the server refuses, as from someone who isn't an admin, goes back.
-        .catch((error: unknown) => {
+      const work = last.current.then(async () => {
+        try {
+          const now = await onChangeBrandLibrary(change);
+          setSaved(now);
+          return now;
+        } catch (error) {
+          // A change the server refuses, as from someone who isn't an admin, goes back.
           setBrandProblem(errorMessage(error));
-        })
-        .finally(() => {
+          return undefined;
+        } finally {
           setWaiting((now) => now.filter((each) => each !== change));
-        });
+        }
+      });
+      last.current = work;
+      return work;
     },
     [onChangeBrandLibrary],
   );
@@ -345,9 +438,12 @@ function useBrandLibrary({
           },
     [onAddBrandFont],
   );
-  const read = saved ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY;
+  const brandLibrary = useChanged(saved ?? initialBrandLibrary ?? EMPTY_SLIDE_LIBRARY, waiting);
+  useEffect(() => {
+    shown.current = brandLibrary;
+  }, [brandLibrary]);
   return {
-    brandLibrary: waiting.reduce((library, change) => change(library), read),
+    brandLibrary,
     brandProblem,
     changeBrandLibrary,
     addBrandFont,
@@ -425,28 +521,44 @@ function useElementMutations(
   return { updateElement, removeElement };
 }
 
+/** Undoes with the keys too. A leftover draft's heading hears them itself. */
+function useDeckUndoKey(undo: (() => void) | undefined, on: boolean): void {
+  useUndoKey(
+    () => undo?.(),
+    on && undo !== undefined,
+    () => true,
+  );
+}
+
+function useSayWhere(
+  onWhere: SlidesPageProps["onWhere"],
+  slide: string | undefined,
+  selectedId: string | null,
+): void {
+  useEffect(() => {
+    if (slide !== undefined) {
+      onWhere?.(slide, selectedId);
+    }
+  }, [onWhere, slide, selectedId]);
+}
+
+const datasetNames = ({ datasets = {} }: SlidesPageProps["app"]): string[] => Object.keys(datasets);
+
 function useSlideEditor(props: SlidesPageProps) {
-  const { deck, commit, send } = useDeckEdits(props.app.slides, props.onSaveEdits);
+  const edits = useDeckEdits(props.app.slides, props.onSaveEdits, props.readNewest);
+  const { deck, commit } = edits;
   const [activeId, setActiveId] = useState<string>(
     () => props.initialSlideId ?? props.app.slides.slides[0]?.id ?? "s1",
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const brand = useBrandLibrary(props);
   const panels = useSlidePanelState(props);
-  const activeIndex = Math.max(
-    0,
-    deck.slides.findIndex((slide) => slide.id === activeId),
-  );
+  const activeIndex = useHeldIndex(deck.slides, activeId);
+  useDeckUndoKey(edits.undo, !panels.presenting);
   const activeSlide = deck.slides[activeIndex] ?? deck.slides[0];
   const selectedElement = activeSlide?.elements.find((item) => item.id === selectedId);
   const { updateElement, removeElement } = useElementMutations(activeSlide, commit, setSelectedId);
-  const { onWhere } = props;
-  const slideShown = activeSlide?.id;
-  useEffect(() => {
-    if (slideShown !== undefined) {
-      onWhere?.(slideShown, selectedId);
-    }
-  }, [onWhere, slideShown, selectedId]);
+  useSayWhere(props.onWhere, activeSlide?.id, selectedId);
   const selectSlide = useCallback((id: string) => {
     setActiveId(id);
     setSelectedId(null);
@@ -468,19 +580,18 @@ function useSlideEditor(props: SlidesPageProps) {
     },
   );
   return {
-    deck,
+    ...edits,
     activeIndex,
     activeSlide,
     selectedId,
     selectedElement,
     comments: props.comments.threads,
     visitors: props.visitors ?? [],
+    datasets: datasetNames(props.app),
     ...brand,
     ...panels,
     selectSlide,
     setSelectedId,
-    commit,
-    send,
     updateElement,
     removeElement,
   };
@@ -696,19 +807,21 @@ function SlidesCommentsHost(props: SlidesCommentsHostProps): ReactNode {
   );
 }
 
-function addSlideWithLayout(state: ReturnType<typeof useSlideEditor>, layoutId: string): void {
-  const { next, id } = insertSlideAfter(
-    state.deck,
-    state.activeIndex,
-    layoutId,
-    state.brandLibrary,
-  );
+function addSlideWithLayout(
+  state: ReturnType<typeof useSlideEditor>,
+  layout: ResolvedSlideLayout,
+): void {
+  const { next, id } = insertSlideAfter(state.deck, state.activeIndex, layout, {
+    library: state.brandLibrary,
+    datasets: state.datasets,
+  });
   state.commit(() => next);
   state.selectSlide(id);
   state.setOverview(false);
 }
 
 interface SlidesWorkspaceProps {
+  readonly previews: PreviewSetting;
   readonly comments: DeckComments;
   readonly linkedCommentId?: string | undefined;
   readonly state: ReturnType<typeof useSlideEditor>;
@@ -778,19 +891,24 @@ function SlidesWorkspace(props: SlidesWorkspaceProps): ReactNode {
       />
       {state.brandOpen && editable ? (
         <BrandStudioPanel
-          library={state.brandLibrary}
           problem={state.brandProblem}
-          activeTheme={state.deck.theme}
-          activeSlide={state.activeSlide}
-          images={context.images}
+          deck={state.deck}
+          activeSlideId={state.activeSlide?.id}
+          previews={props.previews}
           onAddFile={props.onAddBrandFile}
           onAddFont={state.addBrandFont}
-          onApplyTheme={(theme) => {
-            state.commit((d) => ({ ...d, theme }));
+          onApplyTheme={(theme, themeId) => {
+            state.commit((d) => ({
+              ...{ ...d, theme },
+              ...(themeId === undefined ? {} : { themeId }),
+            }));
+          }}
+          onUseTheme={(themeId) => {
+            state.commit((d) => ({ ...d, themeId }));
           }}
           onChangeLibrary={state.changeBrandLibrary}
-          onAddSlideFromLayout={(layoutId) => {
-            addSlideWithLayout(state, layoutId);
+          onAddSlide={(layout) => {
+            addSlideWithLayout(state, layout);
           }}
           onClose={() => {
             state.setBrandOpen(false);
@@ -844,6 +962,7 @@ function toggleBrandStudio(state: ReturnType<typeof useSlideEditor>): void {
 }
 
 interface SlidesToolbarHostProps {
+  readonly previews: PreviewSetting;
   readonly comments: DeckComments;
   readonly app: App;
   readonly inputs: Inputs;
@@ -900,8 +1019,8 @@ function buildToolbarActions(props: SlidesToolbarHostProps, copyLink: (text: str
     onToggleQaBadges: () => {
       state.setShowQaBadges((prev) => !prev);
     },
-    onAddSlide: (layoutId: string) => {
-      addSlideWithLayout(state, layoutId);
+    onAddSlide: (layout: ResolvedSlideLayout) => {
+      addSlideWithLayout(state, layout);
     },
     onJumpToIssue: (slideId: string, elementId?: string) => {
       state.selectSlide(slideId);
@@ -926,7 +1045,7 @@ function SlidesToolbarHost(props: SlidesToolbarHostProps): ReactNode {
       commentMode={state.commentMode}
       {...othersOn(props)}
       brandOpen={state.brandOpen}
-      layouts={resolveWorkspaceLayouts(state.brandLibrary)}
+      previews={props.previews}
       frozenLabel={props.frozenLabel}
       exportStatus={props.exportStatus}
       onExport={props.onExport}
@@ -942,13 +1061,15 @@ const EXPORTED: Readonly<Record<ExportFormat, string>> = {
 };
 
 /** Downloads the deck in a format, and what the page says about the last one. */
-function useDeckExport(onExport: SlidesPageProps["onExport"]) {
+function useDeckExport(onExport: SlidesPageProps["onExport"], settle: () => Promise<void>) {
   const [status, setStatus] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const run = async (format: ExportFormat, slideId: string): Promise<void> => {
     setStatus("Exporting…");
     setProblem(undefined);
     try {
+      // The file is made of the saved deck, so what was just changed is saved first.
+      await settle();
       await onExport?.(format, slideId);
       setStatus(EXPORTED[format]);
       setTimeout(() => {
@@ -1081,14 +1202,51 @@ function useFontNames(
   return useMemo(() => fonts.map(({ family }) => family), [fonts]);
 }
 
+/** Reads each of the brand's files once, however often the layouts that show it are opened. */
+function useKeptFiles(read: ReadBrandFile | undefined): ReadBrandFile | undefined {
+  return useMemo(() => {
+    if (read === undefined) {
+      return undefined;
+    }
+    const kept = new Map<string, ReturnType<ReadBrandFile>>();
+    return async (id) => {
+      const file = kept.get(id) ?? read(id);
+      kept.set(id, file);
+      // One that couldn't be read is asked for again.
+      file.catch(() => kept.delete(id));
+      return file;
+    };
+  }, [read]);
+}
+
+/** What the layouts are drawn with, in Add slide and the brand panel. */
+function usePreviewSetting(
+  {
+    brandLibrary: library,
+    deck: { themeId },
+  }: Pick<ReturnType<typeof useSlideEditor>, "brandLibrary" | "deck">,
+  context: SlideRenderContext,
+  read: ReadBrandFile | undefined,
+): PreviewSetting {
+  const readBrandFile = useKeptFiles(read);
+  return useMemo(
+    () => ({ library, themeId, context, readBrandFile }),
+    [library, themeId, context, readBrandFile],
+  );
+}
+
 export function SlidesPage(props: SlidesPageProps): ReactNode {
   const { app, inputs, theme } = props;
   const editable = props.editable === true;
   const state = useSlideEditor(props);
   const { page, context, qaIssues } = useSlidesData(props, state.deck);
-  const exported = useDeckExport(props.onExport);
+  const exported = useDeckExport(props.onExport, state.settle);
   const image = useAddImage(props.onAddImage, state);
   const fontNames = useFontNames(state, props);
+  const previews = usePreviewSetting(state, context, props.readBrandFile);
+  const exportDeck = (format: ExportFormat): void => {
+    void exported.run(format, state.activeSlide?.id ?? "s1");
+  };
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const colors: CSSProperties = useDark() ? theme.chart.dark : theme.chart.light;
   return (
@@ -1103,27 +1261,24 @@ export function SlidesPage(props: SlidesPageProps): ReactNode {
               title={props.title}
               count={state.deck.slides.length}
               heading={props.heading}
-              problem={exported.problem ?? image.problem}
+              problem={exported.problem ?? image.problem ?? props.saving?.problem}
+              saves={<DeckSaves saving={props.saving} state={state} />}
             />
             <DeckInputs props={props} page={page} />
             <SlidesToolbarHost
+              previews={previews}
               comments={props.comments}
               app={app}
               inputs={inputs}
               editable={editable}
               frozenLabel={context.frozenLabel}
               exportStatus={exported.status}
-              onExport={
-                props.onExport === undefined
-                  ? undefined
-                  : (format) => {
-                      void exported.run(format, state.activeSlide?.id ?? "s1");
-                    }
-              }
+              onExport={props.onExport === undefined ? undefined : exportDeck}
               state={state}
               qaIssues={qaIssues}
             />
             <SlidesWorkspace
+              previews={previews}
               comments={props.comments}
               linkedCommentId={props.initialCommentId}
               state={state}

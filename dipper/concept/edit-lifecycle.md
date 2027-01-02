@@ -9,7 +9,7 @@
 - History is `git log` for the app, and rollback is a revert. Clients never see git.
 - `dipper validate` runs as a pre-commit hook and in CI, a developer runs the same checks from any surface with `workspace.validate`, and the server refuses to load an app that doesn't parse.
 
-[Spreadsheet edits](spreadsheets.md#what-needs-review) use the same app permissions. A workbook classifies changes by what they affect before deciding which edits need a draft.
+[Spreadsheet edits](spreadsheets.md#what-needs-review) use the same app permissions. A workbook classifies changes by what they affect before deciding which edits need a draft. A [slide deck](slides.md#saving) has no draft: each change saves at once.
 
 ## App drafts
 
@@ -20,7 +20,7 @@
   - The draft's heading lists the cube drafts in use, and the page draws afresh when one is changed, published, or discarded. A draft that no longer fits the published file, or that Cube can't compile, is left out and the heading says why.
   - Cube answers from a draft model that only those requests can query. The published app and the live model stay as they are.
   - `draft.publish` checks the published model only, so an app that needs a cube draft is refused. A [change set](#change-sets) publishes the two together.
-  - Notebooks, custom apps, and spreadsheets read the published model, since what their drafts keep is published with them.
+  - Notebooks, custom apps, and spreadsheets read the published model, since what their drafts keep is published with them. So do slide decks.
 - **Review** lists each change since the last publish with who made it and when, and shows the page with changed components highlighted. A move or resize marks only the component it names, not the ones that shifted to make room. A changed component is marked by a ring on its card and nothing is added inside it, so the card lays out as it will once published. An editor can undo a single change before publishing.
 - **Publish** sends the whole draft. A draft that fails validation can't be published; Review shows the errors, and the agent offers to fix them. A published app's draft with no changes left can't be published, only discarded or changed. A new app can be published empty.
 - **Publish can name the draft's version.** `draft.publish` takes the version of the draft the caller read, and refuse when the draft changed since. Version 0 means the app had no draft, however many drafts were discarded before. The in-app agent and the UI must send it, so a person publishes the draft as they saw it ([commands](commands.md)). When the draft changed since, Review shows it as it is now and the person publishes again. The CLI and external MCP may leave it out to publish the draft as it is now.
@@ -53,7 +53,7 @@ The app's settings (title, icon, owner, visibility, lock, archive) are the excep
 ### History and restore
 
 - **History** in the app's "⋯" menu lists each publish with who, when, and the generated message, from `git log` (`version.list`). It covers the uninterrupted life of the current app at this path. Moving the folder starts the version list again. Restore uses the same boundary, so an old commit can't restore a different app that once had the same name.
-- **Restore** puts an earlier version into the draft (`version.restore`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first, saying how many, and the restore names the version of the draft the person was asked about. If the draft changed since, it is refused and Restore asks again about the draft as it is now.
+- **Restore** puts an earlier version into the draft (`version.restore`), where it goes through Review and publish like any other change. If the draft already has changes, Restore asks first, saying how many, and the restore names the version of the draft the person was asked about. If the draft changed since, it is refused and Restore asks again about the draft as it is now. A [slide deck](slides.md#saving) has no draft, so Restore saves the earlier version at once, as its newest.
 
 ## Roles
 

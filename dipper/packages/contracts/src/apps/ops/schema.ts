@@ -262,16 +262,53 @@ const ApplySlideLayout = Type.Object(
   {
     op: Type.Literal("slide.apply_layout"),
     id: SlideId,
-    layout: SlideLayoutName,
+    layout: {
+      ...SlideId,
+      description:
+        "A layout's id from app.slides.layouts, or the name of one of Dipper's: title, section, executive_summary, big_number, chart_takeaway, two_column, metric_grid, table_commentary, callout or blank. A name takes the deck's theme's version, then the company's, then Dipper's.",
+    },
+    from: Type.Optional(
+      Type.Enum(["theme", "company", "dipper"], {
+        description:
+          "Whose layout it is, as app.slides.layouts says, for when two have the same id.",
+      }),
+    ),
   },
-  about("Applies a built-in layout preset to a slide, replacing its elements with starter slots."),
+  about(
+    "Applies a layout of the deck's theme, the company or Dipper to a slide, replacing its elements with the layout's. They are the slide's own from then on, so a later change to the layout leaves it alone. A chart whose dataset the deck doesn't have becomes an empty card.",
+  ),
+);
+export type ApplySlideLayout = Static<typeof ApplySlideLayout>;
+/** As drafts kept it while only Dipper's own layouts had names. */
+const ApplyBuiltInLayout = Type.Object(
+  { op: Type.Literal("slide.apply_layout"), id: SlideId, layout: SlideLayoutName },
+  strict,
+);
+/** What slide.apply_layout turns into, holding the elements it placed. */
+const SetSlideLayout = Type.Object(
+  {
+    op: Type.Literal("slide.layout.set"),
+    id: SlideId,
+    layout: Type.Optional(SlideLayoutName),
+    background: Slide.properties.background,
+    elements: Slide.properties.elements,
+  },
+  strict,
 );
 const SetSlideTheme = Type.Object(
   {
     op: Type.Literal("slide.theme.set"),
     theme: SlideTheme,
+    themeId: Type.Optional(
+      Type.Union([SlideId, Type.Null()], {
+        description:
+          "The company theme this look is, by its id in app.slides.brand.get, so the deck lists that theme's layouts. Left out, the deck keeps the one it records. Null records none.",
+      }),
+    ),
   },
-  about("Sets the deck's brand styling tokens (colors, fonts, logo, footer, slide numbers)."),
+  about(
+    "Sets the deck's look: colors, fonts, logo, footer and slide numbers. To apply a company theme, pass its theme and its id as themeId. Slides keep their elements and the styles set on them.",
+  ),
 );
 const AddSlideElement = Type.Object(
   {
@@ -354,7 +391,6 @@ const PlainOp = Type.Union([
   UpdateSlide,
   RemoveSlide,
   ReorderSlides,
-  ApplySlideLayout,
   SetSlideTheme,
   AddSlideElement,
   UpdateSlideElement,
@@ -362,8 +398,13 @@ const PlainOp = Type.Union([
   UnfreezeSlides,
 ]);
 
-/** What a draft keeps: the ops as sent, and the snapshot slide.freeze turned into. */
-export const AppOp = Type.Union([...PlainOp.anyOf, KeepFrozenSlides]);
+/** What a draft keeps: the ops as sent, and what slide.freeze and slide.apply_layout turned into. */
+export const AppOp = Type.Union([
+  ...PlainOp.anyOf,
+  KeepFrozenSlides,
+  SetSlideLayout,
+  ApplyBuiltInLayout,
+]);
 export type AppOp = Static<typeof AppOp>;
 /** An op both app.edit and a draft take as it is, which is every one a page sends but a freeze. */
 export type PlainOp = Static<typeof PlainOp>;
@@ -405,8 +446,13 @@ const FreezeSlides = Type.Object(
 export type FreezeSlides = Static<typeof FreezeSlides>;
 
 /**
- * What app.edit takes: every op a person sends, and two Dipper works out into ops a draft keeps
- * before it saves, a copy and a freeze. A draft never holds either.
+ * What app.edit takes: every op a person sends, and three Dipper works out into ops a draft keeps
+ * before it saves: a copy, a freeze and a layout. A draft never holds one as it was sent.
  */
-export const AppEditOp = Type.Union([...PlainOp.anyOf, CopyComponent, FreezeSlides]);
+export const AppEditOp = Type.Union([
+  ...PlainOp.anyOf,
+  ApplySlideLayout,
+  CopyComponent,
+  FreezeSlides,
+]);
 export type AppEditOp = Static<typeof AppEditOp>;

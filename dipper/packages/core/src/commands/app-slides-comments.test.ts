@@ -1,8 +1,17 @@
 // A deck's comments follow who can open the deck (concept/slides.md#comments-and-collaboration).
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, expect, it } from "bun:test";
 import { keepDeckValue } from "../apps/slides-store.ts";
 import { runCommand } from "../registry.ts";
-import { namingApp, draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { commitAll } from "../test/client-repo.ts";
+import {
+  namingApp,
+  draftsRepo,
+  leaveDeckDraft,
+  salesCube,
+  type DraftsRepo,
+} from "../test/drafts-repo.ts";
 
 const cube = salesCube();
 const LI = "li@acme.com";
@@ -31,7 +40,6 @@ const ok = async (name: string, input: object): Promise<void> => {
 };
 const create = async () => ok("app.create", { title: "Board review", kind: "slides" });
 const share = async () => {
-  await ok("draft.publish", { version: 1 });
   await ok("app.set", { visibility: "restricted", groups: ["finance"] });
 };
 /** The id of the deck's only thread. */
@@ -82,6 +90,11 @@ it("never writes over comments it can't read", async () => {
 });
 
 it("starts a new deck without the comments of a discarded one with its ID", async () => {
+  await rm(join(repo.repoDir, "apps", DECK), { recursive: true });
+  await commitAll(repo.repoDir, "Remove the deck");
+  const deck = `id: ${DECK}\ntitle: Board review\nowner: ${LI}\nlayout: []\nslides: { version: 1, slides: [{ id: s1, elements: [] }] }\n`;
+  await leaveDeckDraft(repo, { app: DECK, by: LI, ops: [], deck });
+  expect(await call(LI, "list")).toMatchObject(holding(thread([LI, "Too early?"])));
   await ok("draft.discard", {});
   expect(await call(LI, "list")).toMatchObject(REFUSED);
   await create();

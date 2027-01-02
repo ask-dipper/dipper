@@ -124,6 +124,18 @@ export const SlideTheme = Type.Object(
       }),
     ),
     footer: Type.Optional(Type.String({ maxLength: 140 })),
+    footerSize: Type.Optional(
+      Type.Number({
+        minimum: 10,
+        maximum: 32,
+        description:
+          "The footer's and slide numbers' text size on the 1600x900 canvas. Dipper's own small size otherwise.",
+      }),
+    ),
+    footerColor: Type.Optional({
+      ...HexColor,
+      description: "The footer's and slide numbers' color. The theme's muted color otherwise.",
+    }),
     showSlideNumbers: Type.Optional(Type.Boolean()),
     logo: Type.Optional(SlideLogo),
   },
@@ -173,7 +185,9 @@ export const TextElement = Type.Object(
         description: `A font for this text alone, such as ${SLIDE_FONTS.join(", ")}. Left out, it has the deck's title or body font.`,
       }),
     ),
-    bold: Type.Optional(Type.Boolean()),
+    bold: Type.Optional(
+      Type.Boolean({ description: "A title is bold unless this is false. Other text isn't." }),
+    ),
     italic: Type.Optional(Type.Boolean()),
     color: Type.Optional(HexColor),
     background: Type.Optional(HexColor),
@@ -182,6 +196,9 @@ export const TextElement = Type.Object(
   strict,
 );
 export type TextElement = Static<typeof TextElement>;
+
+/** Whether the text is drawn bold. A title is, unless it says otherwise. */
+export const isBoldText = ({ bold, role }: TextElement): boolean => bold ?? role === "title";
 
 /** What a component has in a dashboard's layout, and never on a slide: the element has both. */
 const PLACE = ["id", "at"] as const;
@@ -199,6 +216,19 @@ export const SlideComponent = Type.Union([
   Type.Omit(table.schema, [...PLACE]),
 ]);
 export type SlideComponent = Static<typeof SlideComponent>;
+
+/** What to call a component that has no title. */
+export const SLIDE_COMPONENT_WORDS: Readonly<Record<SlideComponent["type"], string>> = {
+  kpi: "Number",
+  table: "Table",
+  line: "Chart",
+  bar: "Chart",
+  stacked_bar: "Chart",
+  area: "Chart",
+  stacked_area: "Chart",
+  combo: "Chart",
+  scatter: "Chart",
+};
 
 export const ComponentElement = Type.Object(
   {
@@ -317,6 +347,11 @@ export const Slides = Type.Object(
   {
     version: Type.Literal(1),
     theme: Type.Optional(SlideTheme),
+    themeId: Type.Optional({
+      ...SlideId,
+      description:
+        "The company theme the deck uses, whose layouts it lists first. Its look is the copy in theme.",
+    }),
     frozen: Type.Optional(SlideFrozen),
     slides: Type.Array(Slide, { minItems: 1, maxItems: MAX_SLIDES }),
   },
