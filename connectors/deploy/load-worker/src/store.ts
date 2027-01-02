@@ -46,7 +46,10 @@ export interface Settings {
   readonly due: Date | null;
   readonly cron: string;
   readonly zone: string;
-  readonly first: string;
+  /** The first day of its history, or null for a load that reads its tables whole. */
+  readonly first: string | null;
+  /** The API limit it shares with other loads. */
+  readonly budget: string | null;
   readonly per_run: number;
   readonly seconds: number;
 }
@@ -64,7 +67,7 @@ export async function setup(): Promise<void> {
     create schema if not exists load_worker;
     create table if not exists load_worker.loads(
       source text primary key, enabled boolean not null default false, due timestamptz,
-      cron text not null, zone text not null, first text not null, per_run int not null,
+      cron text not null, zone text not null, first text, per_run int not null,
       seconds int not null);
     create table if not exists load_worker.audits(
       source text primary key references load_worker.loads, enabled boolean not null default true,
@@ -84,6 +87,8 @@ export async function setup(): Promise<void> {
       level text not null default 'INFO', message text not null);
     alter table load_worker.runs add column if not exists publishing boolean not null default false;
     alter table load_worker.runs add column if not exists audit boolean not null default false;
+    alter table load_worker.loads add column if not exists budget text;
+    alter table load_worker.loads alter column first drop not null;
     create index if not exists logs_run on load_worker.logs(run, seq desc);
     create table if not exists load_worker.stages(
       name text primary key, source text not null, run text not null);`);

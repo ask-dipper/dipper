@@ -10,21 +10,35 @@ import { Client } from "pg";
 
 const FAKE = "/tmp/fake";
 const CONTROL = "/tmp/control";
+/** The two kinds of load, which every fault below is tried on. */
 const SOURCES = ["roster", "shopify_orders"];
+/** Two connections of one source, and a load with no history that shares Shopify orders' limit. */
+const OTHERS = ["veracore_east", "veracore_west2", "shopify_products"];
 const CLIENT = "/tmp/client.yaml";
-for (const s of SOURCES) mkdirSync(`${CONTROL}/${s}`, { recursive: true });
+for (const s of [...SOURCES, ...OTHERS]) mkdirSync(`${CONTROL}/${s}`, { recursive: true });
 mkdirSync(FAKE);
 
 function client(schedule: string): void {
-  const each = SOURCES.map((s) => `${s}: {history_start: 2026-11-25, schedule: ${schedule}}`);
+  const dated = `{history_start: 2026-11-25, schedule: ${schedule}}`;
+  const each = [
+    ...SOURCES.map((s) => `${s}: ${dated}`),
+    `veracore: {east: ${dated}, west2: ${dated}}`,
+    `shopify_products: {schedule: ${schedule}}`,
+  ];
   writeFileSync(
     CLIENT,
     `version: 1\nclient: fixture\nwarehouse: snowflake\nreporting_time_zone: America/Los_Angeles\nsources: {${each.join(", ")}}\n`,
   );
 }
 
-// Dagster: the schedule is stopped, and a build runs for a moment.
-const builds = new Map<string, number>();
+// Dagster: the schedule is stopped, and builds run for a moment, one at a time.
+const builds = new Map<string, { runId: string; begins: number; ends: number }>();
+let buildMs = 500;
+const shownBuild = ([value, { runId, begins, ends }]: [string, { runId: string; begins: number; ends: number }]) => {
+  const now = Date.now();
+  const status = now < begins ? "QUEUED" : now < ends ? "STARTED" : "SUCCESS";
+  return { runId, status, tags: [{ key: "analytics/dbos-request", value }] };
+};
 let dagsterBusy = 0;
 createServer((request, reply) => {
   void text(request).then((body) => {
@@ -33,7 +47,9 @@ createServer((request, reply) => {
       tags.find((t) => t.key === "analytics/dbos-request")?.value ?? "";
     let data: object = {};
     if (query.includes("launchRun")) {
-      builds.set(tag(variables.params.executionMetadata.tags), Date.now());
+      const begins = Math.max(Date.now(), ...[...builds.values()].map((b) => b.ends));
+      const runId = `b${String(builds.size)}`;
+      builds.set(tag(variables.params.executionMetadata.tags), { runId, begins, ends: begins + buildMs });
       data = { launchRun: { run: { runId: "b" } } };
     } else if (query.includes("Idle")) {
       data = {
@@ -41,9 +57,13 @@ createServer((request, reply) => {
         scheduleOrError: { scheduleState: { status: "STOPPED" } },
       };
     } else {
-      const at = builds.get(tag(variables.filter.tags));
-      const status = Date.now() - (at ?? 0) > 500 ? "SUCCESS" : "STARTED";
-      const results = at === undefined ? [] : [{ runId: `b${String(at)}`, status }];
+      const { tags, runIds, statuses } = variables.filter;
+      const results = [...builds].map(shownBuild).filter(
+        (b) =>
+          (tags === undefined || b.tags[0]?.value === tag(tags)) &&
+          (runIds === undefined || runIds.includes(b.runId)) &&
+          (statuses === undefined || statuses.includes(b.status)),
+      );
       data = { runsOrError: { results } };
     }
     reply.end(JSON.stringify({ data }));
@@ -57,7 +77,7 @@ async function start(env: Record<string, string> = {}): Promise<void> {
     env: {
       ...process.env,
       FAKE,
-      LOADS: SOURCES.join(","),
+      LOADS: [...SOURCES, ...OTHERS].join(","),
       LOAD_CONTROL: CONTROL,
       LOAD_JOB: "python /tests/fake_job.py",
       ANALYTICS_CLIENT_CONFIG: CLIENT,
@@ -411,6 +431,112 @@ const tests: [string, (source: string) => Promise<void>][] = [
   ],
 ];
 
+const waits = async (source: string, id: string, why: string) =>
+  until(`${source} waiting`, async () => (await lines(source, id)).some((l) => l.startsWith("Waiting") && l.includes(why)));
+const succeeded = async (source: string, id: string) =>
+  assert.equal((await ended(source, id)).status, "succeeded");
+
+/** What takes several loads. Each runs once. */
+const together: [string, () => Promise<void>][] = [
+  [
+    "each connection is a load of its own, with its own history",
+    async () => {
+      put("go");
+      const run = await ended("veracore_west2", await begin("veracore_west2"));
+      assert.ok(run.status === "succeeded" && run.job === "veracore_west2_load");
+      assert.equal((await say("veracore_east", { op: "past", since: "2026-01-01" })).runs.length, 0);
+      assert.ok((await say("veracore_east", { op: "history" })).days.missingDays > 0);
+    },
+  ],
+  [
+    "a load with no history runs, and says so when asked for some",
+    async () => {
+      put("go");
+      await succeeded("shopify_products", await begin("shopify_products"));
+      assert.equal((await say("shopify_products", { op: "history" })).days, undefined);
+      const asked = await raw("shopify_products", { op: "backfill" });
+      assert.ok(asked.error.includes("no history"));
+    },
+  ],
+  [
+    "loads that share an API limit read in turn, and others read beside them",
+    async () => {
+      rmSync(`${FAKE}/reads`, { force: true });
+      const reads = () => (has("reads") ? readFileSync(`${FAKE}/reads`, "utf8").trim().split("\n") : []);
+      const orders = await begin("shopify_orders");
+      await until("orders", () => reads().length === 1);
+      const products = await begin("shopify_products");
+      await waits("shopify_products", products, "API limit");
+      const east = await begin("veracore_east");
+      await until("a second read", () => reads().length === 2);
+      const west = await begin("veracore_west2");
+      await waits("veracore_west2", west, "other loads");
+      assert.deepEqual(reads(), ["start shopify_orders", "start veracore_east"]);
+
+      // A cancel frees its place in the line at once.
+      const at = Date.now();
+      assert.deepEqual(await say("shopify_products", { op: "cancel", id: products }), { canceled: true });
+      assert.equal((await ended("shopify_products", products)).status, "canceled");
+      assert.ok(Date.now() - at < 1000);
+      const again = await begin("shopify_products");
+      await waits("shopify_products", again, "API limit");
+      put("go");
+      await succeeded("shopify_orders", orders);
+      await succeeded("shopify_products", again);
+      await succeeded("veracore_east", east);
+      await succeeded("veracore_west2", west);
+      const all = reads();
+      assert.ok(all.indexOf("end shopify_orders") < all.indexOf("start shopify_products"));
+      assert.equal(all.filter((l) => l === "start shopify_products").length, 1);
+    },
+  ],
+  [
+    "a refresh reads before the history already waiting",
+    async () => {
+      rmSync(`${FAKE}/reads`, { force: true });
+      const first = await begin("shopify_products");
+      await reading();
+      const asked = { op: "backfill", from: "2026-12-04", to: "2026-12-04" };
+      // Roster and Shopify orders don't share a limit, so the place in memory decides here.
+      const second = await begin("veracore_east");
+      await until("two reads", () => readFileSync(`${FAKE}/reads`, "utf8").split("\n").length === 3);
+      const { historyLoad } = await say("veracore_west2", asked);
+      await until("history waiting", async () => {
+        const { runs } = await say("veracore_west2", { op: "past", since: "2026-01-01" });
+        return runs[0] !== undefined && (await lines("veracore_west2", runs[0].id)).some((l) => l.startsWith("Waiting"));
+      });
+      const roster = await begin("roster");
+      await waits("roster", roster, "other loads");
+      await say("shopify_products", { op: "cancel", id: first });
+      await until("roster", () => readFileSync(`${FAKE}/reads`, "utf8").includes("start roster"));
+      assert.ok(!readFileSync(`${FAKE}/reads`, "utf8").includes("start veracore_west2"));
+      put("go");
+      await succeeded("roster", roster);
+      await succeeded("veracore_east", second);
+      await until("history", async () =>
+        (await say("veracore_west2", { op: "batch", id: historyLoad.id })).endedAt,
+      );
+    },
+  ],
+  [
+    "loads that end during a build share the next one",
+    async () => {
+      put("go");
+      await until("no build", () => [...builds.values()].every((b) => b.ends < Date.now()));
+      buildMs = 4000;
+      const was = builds.size;
+      const first = await begin("roster");
+      await until("a build", () => builds.has(first));
+      const rest = ["shopify_orders", "veracore_east", "veracore_west2"];
+      const ids = await Promise.all(rest.map(begin));
+      for (const [i, source] of rest.entries()) await succeeded(source, ids[i] ?? "");
+      await succeeded("roster", first);
+      assert.equal(builds.size, was + 2);
+      buildMs = 500;
+    },
+  ],
+];
+
 const db = new Client({
   host: "postgres",
   user: "dagster",
@@ -421,11 +547,15 @@ await db.connect();
 client("{refresh: daily}");
 await start();
 assert.ok((await raw("roster", { op: "start" })).error.includes("switched on"));
-for (const s of SOURCES) writeFileSync(`${CONTROL}/${s}/active`, "");
+for (const s of [...SOURCES, ...OTHERS]) writeFileSync(`${CONTROL}/${s}/active`, "");
 let failed = 0;
 const only = process.argv[2];
-for (const [name, test] of tests) {
-  for (const source of SOURCES) {
+const everything = [
+  ...tests.map(([name, test]) => ({ name, sources: SOURCES, test })),
+  ...together.map(([name, test]) => ({ name, sources: ["together"], test })),
+];
+for (const { name, sources, test } of everything) {
+  for (const source of sources) {
     if (only !== undefined && !name.includes(only)) continue;
     clear();
     const began = Date.now();

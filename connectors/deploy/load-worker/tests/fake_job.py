@@ -50,12 +50,16 @@ def read(job: dict) -> dict:
         from settings import Refused
 
         raise Refused("The key needs replacing.")
+    with (FAKE / "reads").open("a") as file:
+        file.write(f"start {job['source']}\n")
     while not (FAKE / "go").exists():
         if real.STOP.is_set() and mode != "deaf":
             raise RuntimeError("stopped")
         with (FAKE / "pages").open("a") as pages:
             pages.write(f"{pid} {time.time()}\n")
         time.sleep(0.05)
+    with (FAKE / "reads").open("a") as file:
+        file.write(f"end {job['source']}\n")
     return {"counts": {"contacts": 15}}
 
 

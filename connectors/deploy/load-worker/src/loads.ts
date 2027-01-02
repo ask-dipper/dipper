@@ -5,11 +5,11 @@ import { existsSync } from "node:fs";
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import type { PoolClient } from "pg";
 import { following, type Span } from "./days.ts";
-import { Failed, python } from "./python.ts";
+import { python } from "./python.ts";
 import { revoke, stop, workflow } from "./refresh.ts";
 import { changed, getAudit, getRun, getSettings, note, pool, type Run, rows, type State, together } from "./store.ts";
 
-export const SOURCES = (process.env.LOADS ?? "").split(",").filter((s) => /^[a-z_]+$/.test(s));
+export const SOURCES = (process.env.LOADS ?? "").split(",").filter((s) => /^[a-z][a-z0-9_]*$/.test(s));
 const CONTROL = process.env.LOAD_CONTROL ?? "/control";
 /** Each load's own folder: its socket, and the file that switches it on. */
 export const folderOf = (source: string): string => `${CONTROL}/${source}`;
@@ -115,7 +115,8 @@ export async function cancel(id: string): Promise<boolean> {
 
 interface Described {
   readonly zone: string;
-  readonly first: string;
+  readonly first: string | null;
+  readonly budget: string | null;
   readonly cron: string;
   readonly per_run: number;
   readonly seconds: number;
@@ -123,29 +124,43 @@ interface Described {
 }
 
 /**
- * Takes what client.yaml says now, or says why this worker can't run it and keeps what it had.
- * A start that is already due keeps its place, and the new time follows it.
+ * Takes what client.yaml says now of each load, or says why this worker can't run one and keeps
+ * what it had. A start that is already due keeps its place, and the new time follows it.
  */
-export async function reread(source: string): Promise<string | undefined> {
-  let now: Described;
-  try {
-    now = await python<Described>({ op: "describe", source }, AbortSignal.timeout(60_000));
-  } catch (error) {
-    if (error instanceof Failed && error.words !== undefined) return error.words;
-    throw error;
+export async function reread(sources: readonly string[]): Promise<Map<string, string>> {
+  const found = await python<Record<string, Described | { readonly refused: string }>>(
+    { op: "describe", sources },
+    AbortSignal.timeout(120_000),
+  );
+  const refused = new Map<string, string>();
+  for (const [source, now] of Object.entries(found)) {
+    if ("refused" in now) refused.set(source, now.refused);
+    else await keep(source, now);
   }
+  return refused;
+}
+
+async function keep(source: string, now: Described): Promise<void> {
   await pool.query(
-    `insert into load_worker.loads as l (source,cron,zone,first,per_run,seconds)
-     values($1,$2,$3,$4,$5,$6)
+    `insert into load_worker.loads as l (source,cron,zone,first,per_run,seconds,budget)
+     values($1,$2,$3,$4,$5,$6,$8)
      on conflict (source) do update set
        cron=excluded.cron, zone=excluded.zone, first=excluded.first,
-       per_run=excluded.per_run, seconds=excluded.seconds,
+       per_run=excluded.per_run, seconds=excluded.seconds, budget=excluded.budget,
        due=case when l.due > now() and (l.cron, l.zone) is distinct from (excluded.cron, excluded.zone)
          then $7 else l.due end`,
-    [source, now.cron, now.zone, now.first, now.per_run, now.seconds, following(now.cron, now.zone)],
+    [
+      source,
+      now.cron,
+      now.zone,
+      now.first,
+      now.per_run,
+      now.seconds,
+      following(now.cron, now.zone),
+      now.budget,
+    ],
   );
   await rereadAudit(source, now);
-  return undefined;
 }
 
 async function rereadAudit(source: string, { audit, zone }: Described): Promise<void> {
@@ -195,7 +210,7 @@ export async function tick(source: string): Promise<void> {
     return true;
   });
   // For a file edited outside Dipper, which asks for this itself.
-  if (due) await reread(source);
+  if (due) await reread([source]);
   await tickAudit(source);
 }
 

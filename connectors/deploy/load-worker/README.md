@@ -10,8 +10,8 @@ connectors as they are. Dagster stays the job catalog and runs the dbt build.
 - `worker/job.py` does one thing and exits: a JSON line in, log lines and one
   result out. Closing its input stops it. The host kills it if it hasn't ended
   five seconds later, and starts nothing else for that source until it has.
-- `worker/direct.py` loads any declared source that isn't per connection and
-  refreshes once a day, writing its raw tables the way Dagster does.
+- `worker/direct.py` loads any declared source that refreshes once a day, or
+  one of its connections, writing its raw tables the way Dagster does.
 - `worker/staged.py` is Roster's: a private copy, published whole beside a
   receipt.
 
@@ -33,7 +33,7 @@ warehouse and Dagster. `npm run check` checks types.
 
 To try a source without touching its tables, set `LOAD_COPY=<name>` and
 `LOAD_BUILDS=off` on a worker with a Postgres of its own. It reads the real
-source into `raw_<name>` and claims no coverage.
+source into `raw_<name>_<load>` and claims no coverage.
 
 ## Move a load here
 
@@ -41,17 +41,34 @@ source into `raw_<name>` and claims no coverage.
    load record. Turn its Dagster schedule and the shared after-load sensor off.
 2. Make one private folder, `load-worker` in Dipper's data directory (uid
    10001, the caller's group, mode 2750). Start the worker with `launch.py
-   --folder <folder>` and `--load <source>` once per load. It reads the running
-   ingestion service and no dotenv file. A new load starts switched off.
+   --folder <folder>` and `--load <load>` once per load. It reads the running
+   ingestion service and no dotenv file. A new load starts switched off. A load
+   goes by its Dagster job's name without `_load`, so one connection of
+   VeraCore is `veracore_<connection>`.
 3. For Roster only: call `staged.install()` once to make the receipts, and set
    the old `roster/development` state folder to mode 000. The worker refuses to
    run while Dagster could still write there.
-4. Add the source to `load-worker.json`, create `<folder>/<source>/active`,
+4. Add the load to `load-worker.json`, create `<folder>/<load>/active`,
    restart Dipper, then switch the schedule on there.
 
 Each run first checks that Dagster's schedule for the load is stopped and that
 it has no run of it. Nothing stops someone starting that job in Dagster itself
 afterward, so don't.
+
+Move loads that share an API limit together, those whose declarations name the
+same `api_budget`. Dagster and this worker each make their own take turns, and
+neither sees the other's.
+
+## Loads side by side
+
+Each load runs one thing at a time. Across loads, two reads run at once
+(`READS_AT_ONCE`), because a large one can need half of the container's memory.
+Loads that share an API limit read in turn. A refresh goes before waiting
+history, a part at a time, and a run says in its log what it waits for.
+Publishing and builds hold no one up.
+
+A load that ends while a dbt build is running takes the build already waiting
+behind it, or asks for one. That build starts later, so it reads both loads.
 
 ## Change and stop
 
@@ -78,7 +95,6 @@ a stack's lock.
 
 ## Not covered
 
-Sources with several connections or a job per table, refreshes faster than
-daily, and API budgets: Dagster runs loads that share one in turn, and it can't
-see the ones here. Starting a load here by hand doesn't run its audit too. Ask
+Sources with a job per table (BigQuery, Google Sheets and Snowflake), and
+refreshes faster than daily. Starting a load here by hand doesn't run its audit too. Ask
 for the audit by its schedule.

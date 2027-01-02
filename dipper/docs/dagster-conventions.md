@@ -120,14 +120,15 @@ An operator can transfer loads with one daily schedule to the
 Dagster job and schedule in the catalog, with the refresh schedule stopped.
 Fence the old writer before routing requests. Under `DIPPER_DATA_DIR`, the
 worker's control directory is `load-worker/`. Beside it, `load-worker.json`
-lists the sources whose loads it owns:
+lists the loads it owns, each by its job name without `_load`. A connection is
+`<source>_<connection>`:
 
 ```json
-{ "loads": ["roster", "shopify_orders"] }
+{ "loads": ["shopify_orders", "veracore_east"] }
 ```
 
 Restart the web process. Check each load's history and next run in Dipper.
-Only an assigned load uses `load-worker/<source>/worker.sock`. The worker owns
+Only an assigned load uses `load-worker/<load>/worker.sock`. The worker owns
 manual starts, history loads, the schedule switches and the time of day, for
 the refresh and for the weekly audit of a load that has one. As in Dagster, an
 audit waits while its refresh is off. A new time still goes in `client.yaml`.

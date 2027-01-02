@@ -15,11 +15,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from analytics_client_config import load as load_config
-from analytics_ingestion.defs.sources import (
-    configured_source,
-    source_options,
-    source_plan,
-)
+from analytics_ingestion.defs.sources import configured_source, source_plan
 from analytics_ingestion.kit import coverage, incremental, windowed
 from analytics_ingestion.kit.claims import DaysRead, claim_through
 from analytics_ingestion.kit.load_record import LoadRecord, open_record
@@ -38,21 +34,31 @@ from analytics_ingestion.kit.record_loads import (
     record_snapshots,
 )
 from analytics_ingestion.kit.recovery import TickDays
-from analytics_ingestion.registry import default_registry
-from settings import Refused
+from settings import Refused, listed
 
 
 class Opened(NamedTuple):
     source: windowed.WindowedSource
     plan: Plan
-    days: Days
+    # None for a source that reads every table whole.
+    days: Days | None
     first: datetime
+
+    @property
+    def dated(self) -> Days:
+        if self.days is None:
+            raise Refused("This load reads its tables whole, so it keeps no days.")
+        return self.days
+
+    @property
+    def windowed(self) -> dict[str, dg.AssetKey]:
+        return self.days.windowed if self.days else {}
 
     @property
     def refreshed(self) -> dict[str, dg.AssetKey]:
         """The tables kept by day that the daily refresh reads."""
-        keys = self.days.windowed
-        return {n: k for n, k in keys.items() if k not in self.days.weekly}
+        weekly = self.days.weekly if self.days else frozenset()
+        return {n: k for n, k in self.windowed.items() if k not in weekly}
 
     @property
     def snapshots(self) -> dict[str, dg.AssetKey]:
@@ -61,15 +67,14 @@ class Opened(NamedTuple):
 
 def open_source(name: str) -> Opened:
     config = load_config(os.environ)
-    declared = default_registry().declarations[name]
-    options = source_options(config, name, None)
-    source = configured_source(config, os.environ, declared, None)
+    declared, connection, options = listed(config, name)
+    source = configured_source(config, os.environ, declared, connection)
     plan = source_plan(declared, options, source)
-    if plan.first_day is None:
-        raise Refused("This load has no first day, which its worker needs.")
     if copy := os.environ.get("LOAD_COPY"):
         # A trial: the same reads into raw tables and a load record of its own.
-        source = replace(source, name=copy)
+        source = replace(source, name=f"{copy}_{name}")
+    if plan.first_day is None:
+        return Opened(source, plan, None, EPOCH)
     zone = config.reporting_time_zone
     daily = dg.DailyPartitionsDefinition(
         start_date=plan.first_day.isoformat(), timezone=zone, end_offset=1
@@ -98,13 +103,14 @@ class Chosen(NamedTuple):
 
 def _audited(opened: Opened, now: datetime) -> Chosen:
     """What ``kit.partitioned_schedules`` gives a weekly audit."""
-    daily, slots = opened.days.daily, opened.plan.slots
-    windowed = [name for name in opened.days.windowed if name in slots.weekly_days]
+    slots = opened.plan.slots
+    windowed = [name for name in opened.windowed if name in slots.weekly_days]
     snapshots = [name for name in snapshot_keys(opened.source) if name in slots.weekly]
     if not windowed:
         return Chosen(snapshots, [], [])
+    daily = opened.dated.daily
     ticks = TickDays(daily, daily.get_partition_keys(current_time=now), opened.plan)
-    only_weekly = [opened.days.windowed[n] for n in windowed if n in slots.weekly]
+    only_weekly = [opened.windowed[n] for n in windowed if n in slots.weekly]
     span = ticks.weekly_audit_range(ready(), only_weekly)
     return Chosen(snapshots, windowed, [span])
 
@@ -116,7 +122,7 @@ def _refreshed(opened: Opened, job: dict, now: datetime) -> Chosen:
 
 
 def _spans(opened: Opened, job: dict, now: datetime) -> list[tuple[str, str]]:
-    daily = opened.days.daily
+    daily = opened.dated.daily
     keys = daily.get_partition_keys(current_time=now)
     if (first := job.get("first")) is None:
         ticks = TickDays(daily, keys, opened.plan)
@@ -139,8 +145,8 @@ def claim(job: dict) -> dict:
         kept = all(opened.source.table(n).keep_history for n in snapshots)
         start = EPOCH if kept else opened.first
         parts.append(_part(snapshots, start, now))
-    daily = opened.days.daily
     for first, last in spans:
+        daily = opened.dated.daily
         start = daily.time_window_for_partition_key(first).start.astimezone(UTC)
         end = daily.time_window_for_partition_key(last).end.astimezone(UTC)
         part = _part(chosen.windowed, start, min(end, now))
@@ -162,7 +168,7 @@ def read(job: dict) -> dict:
     )
     asked: windowed.RefreshWindow | tuple[datetime, datetime] = window
     if part.get("live"):
-        earlier = incremental.retry_from(window, opened.days.daily.start)
+        earlier = incremental.retry_from(window, opened.dated.daily.start)
         asked = windowed.RefreshWindow(window, earlier)
     try:
         facts = windowed.load(opened.source, os.environ, asked, part["tables"])
@@ -188,12 +194,12 @@ def publish(job: dict) -> dict:
         if "incomplete" not in staged:
             held = opened.snapshots
             holding = [k for n, k in held.items() if not opened.source.table(n).prunes]
-            claimed = claim_through(opened.days, holding, record, days_read)
+            claimed = claim_through(opened.dated, holding, record, days_read)
         if tables:
-            record_days(done, opened.days.daily, days_read.span)
+            record_days(done, opened.dated.daily, days_read.span)
     elif tables:
         record_snapshots(done)
-        if not opened.days.windowed and "incomplete" not in staged:
+        if not opened.windowed and "incomplete" not in staged:
             others = [k for n, k in opened.snapshots.items() if n not in tables]
             claimed = incremental.held_back_snapshots(record, others, end)
     if claimed is not None and not os.environ.get("LOAD_COPY"):
