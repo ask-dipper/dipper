@@ -15,15 +15,14 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
 )
 
 from analytics_ingestion.kit.calendar_ticks import Timer, audit_schedule_name
+from analytics_ingestion.kit.crons import REFRESH_HOUR, cron
 from analytics_ingestion.kit.dagster import (
     BACKGROUND_PRIORITY,
     NIGHTLY_HOUR,
-    REFRESH_HOUR,
     REFRESH_PRIORITY,
     ScheduleSpec,
     audit_schedule_tags,
     cadence_tags,
-    cron,
     load_job,
     refresh_off,
     refresh_schedule,

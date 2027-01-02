@@ -16,6 +16,15 @@ def docker(*args: str) -> str:
     ).strip()
 
 
+def client_folder(mounts: dict[str, str]) -> Path:
+    """The folder, not the file: a file mount keeps showing the old text once git
+    replaces client.yaml."""
+    repo = Path(mounts["/etc/analytics/client.yaml"]).parent
+    if str(repo) != mounts.get("/opt/client/repo"):
+        raise RuntimeError("client.yaml must be in the client repo")
+    return repo
+
+
 def start(a: argparse.Namespace) -> None:
     ids = docker(
         "ps",
@@ -94,8 +103,8 @@ def start(a: argparse.Namespace) -> None:
     def ro(path: str, src: str | Path) -> None:
         args.extend(["--mount", f"type=bind,source={src},target={path},readonly"])
 
+    ro("/etc/analytics", client_folder(mounts))
     for path in (
-        "/etc/analytics/client.yaml",
         "/run/secrets/source-settings-key",
         "/run/secrets/snowflake_private_key",
     ):
@@ -106,7 +115,6 @@ def start(a: argparse.Namespace) -> None:
     settings.update(
         ROSTER_VERSION=a.version,
         ROSTER_TIMEZONE=a.zone,
-        ROSTER_AT=a.at,
         ROSTER_FIRST=a.first,
         ROSTER_DATABASE=a.database,
         ROSTER_ROLE=a.role,
@@ -127,7 +135,6 @@ if __name__ == "__main__":
         "image",
         "version",
         "zone",
-        "at",
         "first",
     ]:
         parser.add_argument("--" + name, required=True)

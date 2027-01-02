@@ -115,7 +115,7 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 
 ## Assigning a load to a separate worker
 
-An operator can transfer a single load with one fixed schedule to the
+An operator can transfer a single load with one daily schedule to the
 [private worker](../../connectors/deploy/roster-worker/README.md). Keep the
 Dagster job and schedule in the catalog, with the schedule stopped. Fence
 the old writer before routing requests. Under `DIPPER_DATA_DIR`, install a
@@ -133,8 +133,10 @@ private `load-worker.json` alongside the worker's control directory:
 
 Restart the web process. Check the load's history and next run in Dipper.
 Only the assigned load uses `<folder>/worker.sock`. The worker owns manual
-starts, history loads and the schedule switch. Changing cadence or source
-configuration needs a coordinated redeployment. Old run IDs still resolve
+starts, history loads, the schedule switch and the time of day. A new time still
+goes in `client.yaml`. Dipper asks the worker to read the file again, and
+restarts the code server only if that alone doesn't show the change. Changing
+cadence or source configuration needs a coordinated redeployment. Old run IDs still resolve
 through Dagster. A worker connection failure is an error: check history
 before retrying a start. Never remove the assignment to bypass a failed
 socket. Drain and stop the worker first. Preserve the assignment, worker

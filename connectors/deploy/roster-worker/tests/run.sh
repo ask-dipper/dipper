@@ -22,5 +22,5 @@ timeout 160 docker run --rm \
  --memory=1200m \
  --cpus=1 \
  --tmpfs /tmp:mode=1777 \
- --read-only -v "$PWD:/tests:ro" -e DAGSTER_POSTGRES_PASSWORD=fixture -e ROSTER_FIRST=2023-05-09 -e ROSTER_VERSION=test -e ROSTER_AT=06:34 -e ROSTER_TIMEZONE=America/Los_Angeles \
+ --read-only -v "$PWD:/tests:ro" -e DAGSTER_POSTGRES_PASSWORD=fixture -e ROSTER_FIRST=2023-05-09 -e ROSTER_VERSION=test -e ANALYTICS_CLIENT_CONFIG=/tmp/client.yaml -e ROSTER_TIMEZONE=America/Los_Angeles \
  --entrypoint sh "${1:?worker image}" -c 'python /tests/unit.py && python /tests/smoke.py'

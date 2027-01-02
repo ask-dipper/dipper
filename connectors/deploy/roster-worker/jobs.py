@@ -13,15 +13,15 @@ from zoneinfo import ZoneInfo
 import build
 import psycopg
 import sqlalchemy as sa
+import timetable
 import warehouse as wh
-import yaml
+from analytics_ingestion.kit.stopping import stoppable
 from dbos import DBOS, DBOSClient
 from guard import Guard
 
 VERSION = os.environ["ROSTER_VERSION"]
 ZONE = ZoneInfo(os.environ["ROSTER_TIMEZONE"])
 FIRST = date.fromisoformat(os.environ["ROSTER_FIRST"])
-HOUR, MINUTE = map(int, os.environ["ROSTER_AT"].split(":"))
 APP = "roster-loads"
 QUEUE = "roster-serial"
 LOCK = threading.RLock()
@@ -41,6 +41,9 @@ URL = sa.URL.create(
 )
 ENGINE = sa.create_engine(URL, pool_pre_ping=True)
 PREFIX = "roster-"
+# Canceled runs whose read may still be going. One process does all the reading,
+# so a cancel reaches it here without a query before each request.
+STOPPED: set[str] = set()
 
 
 def db() -> psycopg.Connection:
@@ -66,7 +69,8 @@ def setup() -> None:
         create table if not exists roster_worker.stages(
           name text primary key, token text, created timestamptz default now());""")
         c.execute(
-            "alter table roster_worker.runs add column if not exists version text"
+            "alter table roster_worker.runs add column if not exists version text;"
+            "alter table roster_worker.settings add column if not exists cron text"
         )
         if c.execute(
             "select 1 from roster_worker.runs where finished is null "
@@ -85,18 +89,8 @@ def note(token: str, message: str) -> None:
 
 
 def validate() -> None:
-    with open("/etc/analytics/client.yaml") as f:
-        config = yaml.safe_load(f)
-    source = config["sources"]["roster"]
-    schedule = build.check_idle()
-    if (
-        str(source["history_start"]) != str(FIRST)
-        or str(ZONE) != config["reporting_time_zone"]
-        or source["schedule"]["refresh"] != "daily"
-        or schedule["executionTimezone"] != str(ZONE)
-        or schedule["cronSchedule"] != f"{MINUTE} {HOUR} * * *"
-    ):
-        raise RuntimeError("Configuration changed; replan before loading")
+    timetable.wanted(os.environ, FIRST, ZONE)
+    build.check_idle()
     if os.access("/legacy/development", os.W_OK) or not os.path.isdir(
         "/legacy/development"
     ):
@@ -126,7 +120,10 @@ def safe[T](token: str, phase: str, fn: Callable[..., T], *args: object) -> T:
     # DBOS saves what a step raises, so raise a new error outside the guard.
     with Guard() as attempt:
         return fn(*args)
-    note(token, f"{phase} failed ({attempt.failure})")
+    if token in STOPPED:
+        note(token, f"{phase} stopped by the cancel")
+    else:
+        note(token, f"{phase} failed ({attempt.failure})")
     raise RuntimeError(f"{phase} failed")
 
 
@@ -160,7 +157,8 @@ def read(token: str, window: wh.Window) -> wh.Staged:
         c.execute(
             "insert into roster_worker.stages(name,token) values(%s,%s)", (name, token)
         )
-    counts = wh.extract(name, window)
+    with stoppable(lambda: token in STOPPED):
+        counts = wh.extract(name, window)
     note(token, "Staged " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
     return wh.Staged(name, counts)
 
@@ -290,15 +288,33 @@ def enqueue(
     return token
 
 
-def due(day: date) -> datetime:
-    return datetime(day.year, day.month, day.day, HOUR, MINUTE, tzinfo=ZONE)
+def reread() -> str | None:
+    """Take the time client.yaml names, or say why this worker can't run it.
+
+    A start that is already due keeps its place, and the new time follows it.
+    """
+    try:
+        line = timetable.wanted(os.environ, FIRST, ZONE)
+    except timetable.Unsupported as refused:
+        return str(refused)
+    with db() as c:
+        c.execute(
+            "update roster_worker.settings set cron=%s,"
+            "due=case when due>now() then %s else due end "
+            "where cron is distinct from %s",
+            (line, timetable.after(line, datetime.now(ZONE)), line),
+        )
+    return None
+
+
+def following() -> datetime:
+    with db() as c:
+        line = c.execute("select cron from roster_worker.settings").fetchone()[0]
+    return timetable.after(line, datetime.now(ZONE))
 
 
 def switch(on: bool) -> None:
-    now = datetime.now(ZONE)
-    at = due(now.date())
-    if at <= now:
-        at = due(now.date() + timedelta(days=1))
+    at = following()
     with db() as c:
         c.execute(
             "update roster_worker.settings set enabled=%s,due=%s where enabled<>%s",
@@ -310,7 +326,6 @@ def tick() -> None:
     # The cursor and admission commit together. Collapse missed ticks; the
     # load record tells the next refresh which days still need reading.
     with ENGINE.begin() as c:
-        now = datetime.now(ZONE)
         row = c.execute(
             sa.text(
                 "select due from roster_worker.settings where enabled and "
@@ -319,10 +334,13 @@ def tick() -> None:
         ).first()
         if row:
             enqueue(c, "schedule")
-            at = due(now.date())
-            if at <= now:
-                at = due(now.date() + timedelta(days=1))
-            c.execute(sa.text("update roster_worker.settings set due=:at"), {"at": at})
+            c.execute(
+                sa.text("update roster_worker.settings set due=:at"),
+                {"at": following()},
+            )
+    if row:
+        # A file edited outside Dipper, which asks for a reread itself.
+        reread()
 
 
 def settle() -> None:
@@ -361,6 +379,7 @@ def cancel(token: str) -> bool:
     with wh.session() as q:
         if wh.gate(q).revoke(token) != "revoked":
             return False
+    STOPPED.add(token)
     client.cancel_workflow(PREFIX + token)
     settle()
     return True
@@ -369,6 +388,11 @@ def cancel(token: str) -> bool:
 def boot() -> None:
     global client
     setup()
+    refused = reread()
+    with db() as c:
+        known = c.execute("select cron from roster_worker.settings").fetchone()[0]
+    if known is None:
+        raise RuntimeError(refused)
     DBOS(
         config={
             "name": APP,

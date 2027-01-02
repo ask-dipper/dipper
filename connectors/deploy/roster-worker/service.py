@@ -72,11 +72,14 @@ def get(token: str) -> dict | None:
 
 def latest() -> dict:
     with j.db() as c:
-        on, due = c.execute("select enabled,due from roster_worker.settings").fetchone()
+        on, due, cron = c.execute(
+            "select enabled,due,cron from roster_worker.settings"
+        ).fetchone()
     last = rows(limit=1)
     return {
         "on": on,
         "next": due.isoformat() if due else None,
+        "cron": cron,
         "last": run(last[0]) if last else None,
     }
 
@@ -189,6 +192,9 @@ def dispatch(req: dict) -> object:
     op = req["op"]
     if op == "status":
         return latest()
+    if op == "reread":
+        refused = j.reread()
+        return {**latest(), **({"refused": refused} if refused else {})}
     if op == "active":
         return [run(r) for r in rows("finished is null", limit=5000)]
     if op == "history":

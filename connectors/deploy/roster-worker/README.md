@@ -9,8 +9,10 @@ connections or a stack where the ingestion service can bypass file permissions.
 ## Package and test
 
 Use a clean build directory. Copy this directory under deploy/roster-worker and
-the release's refresh_publication.py and staged_refresh.py under their original
-packages/ingestion/src/analytics_ingestion/kit/ path. Populate extra/ using the
+the release's refresh_publication.py, staged_refresh.py, stopping.py, crons.py
+and http.py under their original packages/ingestion/src/analytics_ingestion/kit/
+path. These replace the base image's copies, so check the base release has the
+same http.py apart from stopping. Populate extra/ using the
 ingestion image's Python 3.12 with pip install --no-deps --target extra
 dbos==3.9.0 psycopg==3.3.11 psycopg-binary==3.3.11 (other dependencies come
 from the base image). Do not include credentials or client files in the context.
@@ -44,6 +46,23 @@ Postgres, real DBOS, and synthetic source, destination and build calls.
    A committed run cannot be canceled. If the build fails, repair and retry the
    build separately. A reserved launch with no matching run needs investigation;
    do not automatically resubmit. Repair gaps older than three days with history.
+
+## Changing the time
+
+client.yaml holds the daily time. The worker reads it at startup, when Dipper
+asks (the reread operation) and after each scheduled start, then keeps it in
+roster_worker.settings. It mounts the client repo's folder read-only, because a
+mount of the file alone keeps showing the old text once git replaces it.
+The worker refuses another cadence, a custom calendar, or a new first day or
+time zone. It keeps its last good time and new loads fail until the file is
+put right. Dagster's own schedule stays stopped and may show the old time until
+its code server next restarts.
+
+## Canceling
+
+A cancel first revokes the run's right to publish, then stops the read before
+its next request. A request already sent, a wait between retries and a
+Snowflake statement still finish first. Nothing they return is published.
 
 ## What the downstream build rebuilds
 

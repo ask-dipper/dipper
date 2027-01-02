@@ -45,13 +45,13 @@ def lookup(token: str) -> dict | None:
     return run
 
 
-def check_idle() -> dict:
+def check_idle() -> None:
     result = graphql(
         """query Idle($filter: RunsFilter!) {
         runsOrError(filter:$filter) { ... on Runs {count}}
         scheduleOrError(scheduleSelector:{repositoryName:"__repository__",
           repositoryLocationName:"ingestion",scheduleName:"roster_refresh_schedule"}) {
-          ... on Schedule {scheduleState {status} cronSchedule executionTimezone}
+          ... on Schedule {scheduleState {status}}
         }
         }""",
         {
@@ -67,7 +67,6 @@ def check_idle() -> dict:
         or result["runsOrError"]["count"]
     ):
         raise RuntimeError("Legacy writer active")
-    return schedule
 
 
 def launch(token: str) -> dict:

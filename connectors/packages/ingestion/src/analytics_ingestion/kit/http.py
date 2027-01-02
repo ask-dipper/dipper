@@ -18,7 +18,11 @@ from dlt.sources.helpers.requests import Client, Session
 from requests import PreparedRequest, Response
 from requests.adapters import HTTPAdapter
 
+from analytics_ingestion.kit.stopping import Stopped, stop_asked
+
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     # requests declares its parameter types only for type checkers.
     from requests._types import (
         CertType,
@@ -38,6 +42,7 @@ MINUTE_BACKOFF = 5
 
 class StandardReasonAdapter(HTTPAdapter):
     quota: Quota | None = None
+    stop_asked: Callable[[], bool] | None = None
 
     @override
     def send(
@@ -49,6 +54,8 @@ class StandardReasonAdapter(HTTPAdapter):
         cert: CertType = None,
         proxies: dict[str, str] | None = None,
     ) -> Response:
+        if self.stop_asked and self.stop_asked():
+            raise Stopped
         if self.quota:
             self.quota.check(request.url or "")
         response = super().send(
@@ -81,4 +88,5 @@ def retrying_session(
     opened = (client or Client(raise_for_status=False)).session
     adapter = StandardReasonAdapter(pool_maxsize=MAX_CONNECTIONS)
     adapter.quota = quota
+    adapter.stop_asked = stop_asked()
     return mounted(opened, adapter)

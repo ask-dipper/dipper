@@ -9,8 +9,9 @@ import type { DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
 import { LoadHistory, HistoryStarted, HistoryLoad } from "./loads/history.ts";
 import { LoadRun } from "./loads/run.ts";
-import type { Load } from "./loads/runner.ts";
+import type { Load, LoadRunner, LoadSchedule } from "./loads/runner.ts";
 import { ActiveRun, OneRun, RunHistory, RunLog } from "./loads/run-reader.ts";
+import { scheduleInWords } from "./schedule/words.ts";
 
 const Assignment = Type.Object({
   load: Type.String({ minLength: 1 }),
@@ -23,6 +24,10 @@ const Status = Type.Object({
   on: Type.Boolean(),
   next: Type.Union([Type.String(), Type.Null()]),
   last: Type.Union([LoadRun, Type.Null()]),
+  /** The time the worker read from client.yaml, which Dagster may not have read yet. */
+  cron: Type.String(),
+  /** Why the worker kept its time when asked to read client.yaml again. */
+  refused: Type.Optional(Type.String()),
 });
 const Cancel = Type.Union([
   Type.Object({ canceled: Type.Literal(true) }),
@@ -74,6 +79,17 @@ function transport(path: string) {
   };
 }
 
+/** The worker takes one plain daily time, so any calendar Dagster shows is out of date. */
+function timed(schedule: LoadSchedule, cron: string): LoadSchedule {
+  const { calendar } = schedule;
+  return {
+    ...schedule,
+    cron,
+    when: scheduleInWords(cron),
+    ...(calendar === undefined ? {} : { calendar: { cron, zone: calendar.zone, value: {} } }),
+  };
+}
+
 function overlay(load: Load, schedule: string, state: Static<typeof Status>): Load {
   const found = load.schedules.find((s) => s.name === schedule);
   if (found === undefined || found.on) {
@@ -84,7 +100,7 @@ function overlay(load: Load, schedule: string, state: Static<typeof Status>): Lo
   }
   const next = state.next !== null ? { nextRunAt: state.next } : {};
   const schedules = load.schedules.map((s) =>
-    s.name === schedule ? { ...s, on: state.on, ...next } : s,
+    s.name === schedule ? { ...timed(s, state.cron), on: state.on, ...next } : s,
   );
   return { ...load, schedules, ...next, ...(state.last ? { lastRun: state.last } : {}) };
 }
@@ -118,14 +134,50 @@ export function assignedLoads(base: DagsterPorts, dir?: string): DagsterPorts {
 type AskWorker = ReturnType<typeof transport>;
 type Route = Static<typeof Assignment>;
 
-function workerLoads(
-  loads: DagsterPorts["loads"],
+/**
+ * The worker reads a new time from client.yaml itself. Dagster's code server restarts only when
+ * that reading alone doesn't show the change: the caller must see it missing before and there after.
+ */
+function workerReload(
+  loads: LoadRunner,
   { load, schedule }: Route,
   ask: AskWorker,
-): DagsterPorts["loads"] {
+): LoadRunner["reload"] {
+  return async (until) => {
+    const catalog = await loads.list(undefined, until.only);
+    const assigned = catalog.find((l) => l.name === load);
+    if (assigned?.location !== until.location) {
+      return loads.reload(until);
+    }
+    const shown = (now: readonly Load[], state: Static<typeof Status>) =>
+      now.map((l) => (l.name === load ? overlay(l, schedule, state) : l));
+    const before = await ask({ op: "status" }, Status);
+    const after = await ask({ op: "reread" }, Status);
+    if (!until.settled(shown(catalog, before)) && until.settled(shown(catalog, after))) {
+      return {
+        ok: true,
+        ...(until.only === load ? { load: overlay(assigned, schedule, after) } : {}),
+      };
+    }
+    const result = await loads.reload({
+      ...until,
+      settled: (now) => until.settled(shown(now, after)),
+    });
+    if (!result.ok) {
+      return after.refused === undefined ? result : { ok: false, reason: after.refused };
+    }
+    return result.load?.name === load
+      ? { ok: true, load: overlay(result.load, schedule, after) }
+      : result;
+  };
+}
+
+function workerLoads(loads: LoadRunner, route: Route, ask: AskWorker): LoadRunner {
+  const { load, schedule } = route;
   const status = async (signal?: AbortSignal) => ask({ op: "status" }, Status, signal);
   return {
     ...loads,
+    reload: workerReload(loads, route, ask),
     async list(signal, only, failed) {
       const catalog = await loads.list(signal, only, failed);
       if (!catalog.some((l) => l.name === load)) {
