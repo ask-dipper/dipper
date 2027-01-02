@@ -66,3 +66,14 @@ it("announces a blocked move without sending an edit", () => {
   const announcement = screen.getByText("note can't go further that way.");
   expect(announcement.getAttribute("role")).toBe("status");
 });
+
+it.each([{ altKey: true }, { ctrlKey: true }, { metaKey: true }])(
+  "leaves an arrow key with %j to the browser",
+  (held) => {
+    const edit = editing();
+    const handle = screen.getByRole("separator", { name: /right edge/ });
+    // True while nothing took the key from the browser, whose Alt+Left goes back a page.
+    expect(fireEvent.keyDown(handle, { key: "ArrowRight", ...held })).toBe(true);
+    expect(edit).not.toHaveBeenCalled();
+  },
+);

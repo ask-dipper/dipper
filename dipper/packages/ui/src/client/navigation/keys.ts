@@ -73,7 +73,10 @@ export function useGlobalKeys({ onSearch, onHelp, onChat, onNewChat }: GlobalKey
       const run = shortcutOf(event, { onSearch, onHelp, onChat, onNewChat });
       if (run !== undefined) {
         event.preventDefault();
-        run();
+        // Holding the keys down repeats the press, which would open and close it over and over.
+        if (!event.repeat) {
+          run();
+        }
       }
     };
     window.addEventListener("keydown", onKey);

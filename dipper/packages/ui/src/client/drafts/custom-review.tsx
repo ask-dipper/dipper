@@ -116,15 +116,16 @@ function CapabilityDiffSection({ review }: { readonly review: CustomReview }): R
 
 function MigrationsSection({ review }: { readonly review: CustomReview }): ReactNode {
   const say = useWording(CUSTOM_APP);
-  const { migrations } = review;
-  if (migrations.changes.length === 0 && migrations.problems.length === 0) {
+  const { changes } = review.migrations;
+  // What a publish refuses in the tables is with the draft's other problems.
+  if (changes.length === 0) {
     return null;
   }
   return (
     <section aria-label={say("migrations")} className="flex flex-col gap-2">
       <h3 className={HEADING}>{say("migrations")}</h3>
       <ul className="flex flex-col gap-1 rounded-card border p-3 text-label">
-        {migrations.changes.map((change) => (
+        {changes.map((change) => (
           <li key={`${change.kind}:${change.table}:${change.column ?? ""}`} className="text-fg-2">
             <span className="font-mono text-caption text-foreground">
               {change.column === undefined ? change.table : `${change.table}.${change.column}`}

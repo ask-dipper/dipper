@@ -124,6 +124,10 @@ export function useKeys(
     }
   }, [grid, components]);
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    // The browser and the system have their own uses for these, such as Alt+Left to go back.
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
     const handle = handleAt(event.target, components);
     const outcome = handle === undefined ? undefined : outcomeOf(handle, components, event);
     if (edit === undefined || handle === undefined || outcome === undefined) {
