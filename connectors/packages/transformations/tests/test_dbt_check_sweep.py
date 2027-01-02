@@ -173,8 +173,9 @@ def test_a_drop_that_fails_leaves_the_others_dropped_and_fails_the_run(
     assert "local_check_crashed_marts" in _schemas(warehouse)
 
 
-def test_a_check_queued_during_the_sweep_keeps_its_build(
-    warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("state", ["active", "kept"])
+def test_a_check_queued_or_kept_during_the_sweep_keeps_its_build(
+    state: str, warehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _allow_drops(monkeypatch, tmp_path)
     checks = module.checks
@@ -185,14 +186,18 @@ def test_a_check_queued_during_the_sweep_keeps_its_build(
             asked: dg.DagsterInstance, env: dict[str, str]
         ) -> module.Checks:
             known = checks(asked, env)
-            config: dict[str, object] = {"ref": "x", "name": "old"}
-            _ran(instance, dbt_check.JOB_NAME, config, STATUS.STARTED)
+            if state == "active":
+                config: dict[str, object] = {"ref": "x", "name": "old"}
+                _ran(instance, dbt_check.JOB_NAME, config, STATUS.STARTED)
+            else:
+                config = {"name": "old", "days": 1}
+                _ran(instance, dbt_check_keep.JOB_NAME, config, STATUS.SUCCESS)
             return known
 
         monkeypatch.setattr(module, "checks", queued_after)
         result = module.job.execute_in_process(instance=instance)
 
-    assert _states(result)["old"] == "active"
+    assert _states(result)["old"] == state
     assert "local_check_old_marts" in _schemas(warehouse)
 
 

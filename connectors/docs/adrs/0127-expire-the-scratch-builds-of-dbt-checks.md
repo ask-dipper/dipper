@@ -35,7 +35,7 @@ the schemas of `<environment>_check_*` and pairs each build with its runs:
 - **Reports first.** It drops only once `dbt.drop_expired_checks` is true in
   `client.yaml`, so an upgrade deletes nothing by itself.
 - **One lane.** It shares the `check` lane, which runs one at a time, and looks
-  for a new check of the name again before each drop.
+  again for a new check or a request to keep it before each drop.
 - **A failed drop** fails the run once the others are tried. The next sweep
   tries it again.
 - **Keeping one is a run.** `dbt_check_keep` takes `name` and `days`, at most

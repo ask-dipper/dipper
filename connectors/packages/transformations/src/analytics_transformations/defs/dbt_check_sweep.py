@@ -104,12 +104,15 @@ def _told(build: Scratch, outcome: str, problem: str = "") -> dict[str, object]:
 def _drop(
     instance: dg.DagsterInstance, env: Mapping[str, str], build: Scratch
 ) -> dict[str, object]:
-    """Drop an expired build, unless a check of it was queued meanwhile."""
+    """Drop an expired build, unless someone checked or kept it meanwhile."""
     if build.latest is None or build.state != "expired":
         return _told(build, build.state)
     refused = dbt_check_drop.refusal(instance, build.latest.name)
     if refused is not None:
         return _told(build, "active")
+    kept = dbt_check_keep.kept(instance, env).get(build.namespace)
+    if kept is not None and kept > datetime.now(UTC):
+        return _told(build, "kept")
     try:
         _ = dbt_check_drop.drop_namespace(env, build.namespace)
     except RuntimeError as error:
