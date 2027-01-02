@@ -576,6 +576,7 @@ async function checkedDbt(draft: JsonObject): Promise<void> {
       },
       latest: async () => Promise.resolve(latest),
       rules: { start, latest: async () => Promise.resolve(undefined) },
+      keep: start,
     },
   };
   resultOf(await runCommand("draft.check", draft, author));

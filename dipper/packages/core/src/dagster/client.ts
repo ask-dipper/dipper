@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { noReply, within, type Upstream } from "../upstream.ts";
 import type { LoadRunner } from "../loads/runner.ts";
-import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
+import { CHECK_JOB, CHECK_TAGS, KEEP_JOB, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
 import { EMPTY_JOB, type Drops } from "../loads/drop-runner.ts";
 import type { HistoryAdoptions } from "../loads/history-adopt-runner.ts";
 import { ADOPT_JOB } from "../toolkit/connector-jobs.ts";
@@ -79,7 +79,7 @@ export function dagsterAsk(url: string): Ask {
 }
 
 /** The checks of dbt drafts that Dipper Connectors' `name` job runs. */
-function checkJob(ask: Ask, name: string): Omit<DbtChecks, "rules"> {
+function checkJob(ask: Ask, name: string): DbtChecks["rules"] {
   return {
     start: async ({ ref, name: build, tags }, signal) =>
       startJob(
@@ -206,7 +206,18 @@ export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
     ),
     runs: runsThrough(ask),
     dagster: readsThrough(ask),
-    dbtChecks: { ...checkJob(ask, CHECK_JOB), rules: checkJob(ask, RULES_JOB) },
+    dbtChecks: {
+      ...checkJob(ask, CHECK_JOB),
+      rules: checkJob(ask, RULES_JOB),
+      keep: async ({ name, days, tags }, signal) =>
+        startJob(
+          ask,
+          KEEP_JOB,
+          { settings: { name, days }, tags },
+          `Dagster has no ${KEEP_JOB} job. Dipper Connectors adds it in the release that deletes expired checks, so until that upgrade a check stays until its draft is published or discarded.`,
+          signal,
+        ),
+    },
     pipeChecks: pipeChecks(ask),
     lookups: lookups(ask),
     drops: drops(ask),

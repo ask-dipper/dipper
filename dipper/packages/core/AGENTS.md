@@ -96,7 +96,7 @@ rules apply here too.
 - A new kind of versioned draft never gets its own get, list, check, preview, publish, or discard
   commands: make its kind with `keptKind` in `src/commands/model-drafts.ts`, give it its `check`,
   `preview`, and `publish` steps, and add it to `KINDS` in `src/commands/draft.ts`, which serves
-  `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.preview`, `draft.publish`,
+  `draft.get`, `draft.list`, `draft.check`, `draft.check.get`, `draft.check.keep`, `draft.preview`, `draft.publish`,
   and `draft.discard`. An app's draft
   changes only through `app.edit`, which takes one op or a batch.
 - If a guide page in `docs/guide/` uses the command, list it in that page's `commands`.

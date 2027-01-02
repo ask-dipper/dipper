@@ -239,6 +239,11 @@ const PUBLISHED_ONLY: Readonly<Record<string, TSchema>> = {
       "After a successful history load, refresh incremental models from scratch. Off by default. Check cost and protect standard incremental archives with full_refresh: false. Other incremental and custom models require a review and meta: {history_rebuildable: true}. No automatic retry.",
     default: false,
   }),
+  "dbt.drop_expired_checks": Type.Boolean({
+    description:
+      "Delete the tables of dbt checks a day after each ends, or sooner for one canceled or cut off. Off by default: dbt_check_sweep then only reports what it would delete. Read one of its reports before turning this on. draft.check.keep keeps a check longer.",
+    default: false,
+  }),
 };
 
 /** The parts of client.yaml with commands of their own: source.*, load.*, and source.pipe.*. */

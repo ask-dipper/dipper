@@ -15,6 +15,15 @@
     {%- endfor -%}
 {% endmacro %}
 
+{% macro analytics_list_schemas() %}
+    {#- Prints "analytics-schema <name>" for each schema of the database, for
+        the sweep of checks' scratch builds (ADR 0127). It drops nothing. -#}
+    {%- for row in list_schemas(target.database) -%}
+        {#- Snowflake's SHOW calls the column name; DuckDB, schema_name. -#}
+        {{- print('analytics-schema ' ~ (row.get('name') or row.get('schema_name'))) -}}
+    {%- endfor -%}
+{% endmacro %}
+
 {% macro analytics_drop_model(model) %}
     {#- The relation named model in each model, seed, and snapshot schema of
         the namespace. The job checks first that no node of the project is

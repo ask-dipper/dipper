@@ -130,5 +130,5 @@ so it does not take the source's tag; it refuses while any run holds it.
   before.
 - Coverage is no longer append-only in every case. Readers still rely only on
   the view, so nothing they read changes shape.
-- Scratch that nobody drops stays until someone starts a drop for it. Dropping
-  scratch after 7 days is not built.
+- Scratch that nobody drops stays until someone starts a drop for it. For dbt
+  checks, [0127](0127-expire-the-scratch-builds-of-dbt-checks.md) adds expiry.

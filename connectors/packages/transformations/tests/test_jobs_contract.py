@@ -26,6 +26,7 @@ from analytics_transformations.definitions import defs
 from analytics_transformations.defs import (
     dbt_check,
     dbt_check_drop,
+    dbt_check_sweep,
     dbt_model_drop,
     dbt_rules,
 )
@@ -34,6 +35,7 @@ from tests.contract import hold, section
 # Each drop job and what its run reports.
 DROP_METADATA = {
     dbt_check_drop.JOB_NAME: dbt_check_drop.METADATA,
+    dbt_check_sweep.JOB_NAME: dbt_check_sweep.METADATA,
     dbt_model_drop.JOB_NAME: dbt_model_drop.METADATA,
 }
 
@@ -85,6 +87,8 @@ def test_only_the_project_build_is_offered_as_a_build() -> None:
         "dbt_check": "check",
         "dbt_rules": "check",
         "dbt_check_drop": "maintenance",
+        "dbt_check_keep": "maintenance",
+        "dbt_check_sweep": "maintenance",
         "dbt_model_drop": "maintenance",
     }
 

@@ -15,7 +15,7 @@ import {
   turnAudit,
 } from "./loads.ts";
 import { python } from "./python.ts";
-import { getAudit, getRun, getSettings, type Run, rows, together } from "./store.ts";
+import { getAudit, getSettings, type Run, rows, staged, type StagedRun, together } from "./store.ts";
 
 /** Words for the person who asked. Any other error reaches them as a plain refusal. */
 export class Refusal extends Error {}
@@ -30,7 +30,7 @@ function scheduleOf({ source, origin, audit }: Run): object {
   return origin === "schedule" ? { schedule: refreshName(source) } : {};
 }
 
-function shown(run: Run): object {
+function shown(run: StagedRun): object {
   return {
     id: run.id,
     job: `${run.source}_load`,
@@ -38,6 +38,9 @@ function shown(run: Run): object {
     queuedAt: iso(run.enqueued),
     ...(run.started === null ? {} : { startedAt: iso(run.started) }),
     ...(run.finished === null ? {} : { endedAt: iso(run.finished) }),
+    ...(run.stages.length === 0
+      ? {}
+      : { stages: run.stages.map(({ why, ...each }) => (why === null ? each : { ...each, why })) }),
     ...(run.committed ? { cancelable: false } : {}),
     ...(run.actor === null ? {} : { startedBy: run.actor }),
     ...scheduleOf(run),
@@ -50,13 +53,10 @@ function shown(run: Run): object {
 async function status(source: string): Promise<object> {
   const { enabled, due, cron } = await getSettings(source);
   const audit = await getAudit(source);
-  const [last] = await rows<Run>(
-    "select * from load_worker.runs where source=$1 order by enqueued desc limit 1",
-    [source],
-  );
+  const [last] = await staged("where source=$1 order by enqueued desc limit 1", [source]);
   const schedule = async (name: string, at: Date | null, found: { enabled: boolean; cron: string }) => {
-    const [ran] = await rows<Run>(
-      `select * from load_worker.runs where source=$1 and audit=$2 and (audit or origin='schedule')
+    const [ran] = await staged(
+      `where source=$1 and audit=$2 and (audit or origin='schedule')
        order by enqueued desc limit 1`,
       [source, name === auditName(source)],
     );
@@ -185,9 +185,8 @@ async function past(source: string, request: Request): Promise<object> {
   const MOST = 500;
   const since = new Date(String(request.since));
   const until = typeof request.until === "string" ? new Date(request.until) : new Date();
-  const found = await rows<Run>(
-    `select * from load_worker.runs
-     where source=$1 and coalesce(finished,now())>=$2 and enqueued<$3
+  const found = await staged(
+    `where source=$1 and coalesce(finished,now())>=$2 and enqueued<$3
      order by enqueued desc limit $4`,
     [source, since, until, MOST + 1],
   );
@@ -209,8 +208,8 @@ async function logs(id: string, asked: unknown): Promise<object> {
 
 async function oneRun(source: string, request: Request): Promise<object | null> {
   const id = String(request.id);
-  const run = await getRun(id);
-  if (run?.source !== source) return null;
+  const [run] = await staged("where id=$1 and source=$2", [id, source]);
+  if (run === undefined) return null;
   if (request.op === "get") return shown(run);
   if (request.op === "logs") return logs(id, request.limit);
   if (await cancel(id)) return { canceled: true };
@@ -269,8 +268,8 @@ export async function dispatch(source: string, request: Request): Promise<unknow
       return { ...(await status(source)), ...(refused === undefined ? {} : { refused }) };
     }
     case "active": {
-      const open = await rows<Run>(
-        `select * from load_worker.runs where source=$1 and finished is null
+      const open = await staged(
+        `where source=$1 and finished is null
          order by enqueued desc limit 5000`,
         [source],
       );

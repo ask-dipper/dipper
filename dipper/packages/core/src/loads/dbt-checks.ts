@@ -101,7 +101,21 @@ interface CheckJob {
 /** Dipper Connectors' full check of a draft, and its rules check alone, which dbt.draft runs. */
 export interface DbtChecks extends CheckJob {
   readonly rules: CheckJob;
+  /** Keeps the scratch build of that name for some days from now. 0 stops keeping it. */
+  readonly keep: (keep: CheckKeep, signal?: AbortSignal) => Promise<LoadRun>;
 }
+
+/** What keeps one check's scratch build past the day it usually stays. */
+interface CheckKeep {
+  /** The scratch build's name, as its check was given it. */
+  readonly name: string;
+  readonly days: number;
+  /** Tags the run carries in Dagster, for who asked. */
+  readonly tags: Readonly<Record<string, string>>;
+}
+
+/** The longest Dipper Connectors keeps a build before it is asked again. */
+export const MOST_KEPT_DAYS = 14;
 
 /** The tags a check carries: the draft's model and version. */
 export const CHECK_TAGS = {
@@ -116,3 +130,5 @@ export const checkBranch = (model: string): string => `dipper/dbt-check/${model}
 export const CHECK_JOB = "dbt_check" satisfies NonLoadJob;
 /** Dipper Connectors' job that runs only dbt parse and the model checks on a draft, opening no warehouse. */
 export const RULES_JOB = "dbt_rules" satisfies NonLoadJob;
+/** Dipper Connectors' job that records how long to keep a check's scratch build. */
+export const KEEP_JOB = "dbt_check_keep" satisfies NonLoadJob;

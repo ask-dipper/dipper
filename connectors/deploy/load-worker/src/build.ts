@@ -1,6 +1,6 @@
 // Runs the stack's existing dbt_build once after a load, and checks Dagster isn't loading too.
 import { setTimeout as sleep } from "node:timers/promises";
-import { changed, note, rows } from "./store.ts";
+import { changed, mark, note, rows } from "./store.ts";
 import { Turns } from "./turns.ts";
 
 const URL = process.env.DAGSTER_URL ?? "http://webserver:3000/graphql";
@@ -96,6 +96,7 @@ export async function checkIdle(source: string): Promise<void> {
   }
 }
 
+const QUEUED = "Its data has loaded. Its dbt build is waiting in Dagster's queue.";
 const asking = new Turns(1);
 
 /**
@@ -146,6 +147,8 @@ export async function build(run: string, load: string): Promise<string> {
       await changed("update load_worker.runs set build_id=$2 where id=$1", [run, id]);
       note(run, `Running dbt_build ${id}`);
     }
+    if (now.status === "QUEUED") mark(run, "waiting", QUEUED);
+    else mark(run, "building");
     if (now.status === "SUCCESS") return id;
     if (now.status === "FAILURE" || now.status === "CANCELED") {
       throw new Error(`dbt_build ${id} ended as ${now.status}`);

@@ -12,7 +12,7 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { TagCard } from "../../components/metric-card.tsx";
-import { inFlight } from "../../data/run-status.ts";
+import { inFlight, STAGE_WORD, stageOf } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "../../components/as-of-time.tsx";
 import { Reason, type RunActions } from "./run-details.tsx";
@@ -43,9 +43,17 @@ interface LastRunProps {
   readonly getRun: RunActions["getRun"];
 }
 
+/** The icon and word for what the run does now where that is known, else for how it stands. */
+function lookOf(run: Run): (typeof STATUS)[Run["status"]] {
+  const stage = stageOf(run)?.stage;
+  return stage === undefined
+    ? STATUS[run.status]
+    : { ...STATUS[stage === "waiting" ? "queued" : "running"], word: STAGE_WORD[stage] };
+}
+
 /** How the run went, as an icon and a word unless it succeeded, and when it ended or started. */
 function Status({ run, clock }: { readonly run: Run; readonly clock: Clock }): ReactNode {
-  const { icon: Icon, tone, word, spins } = STATUS[run.status];
+  const { icon: Icon, tone, word, spins } = lookOf(run);
   const at = run.endedAt ?? run.startedAt;
   return (
     <>

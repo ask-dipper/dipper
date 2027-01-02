@@ -51,6 +51,12 @@ class CheckDropConfig(dg.Config):
 
 def drop_namespace(env: Mapping[str, str], namespace: str) -> list[str]:
     """Drop every schema of ``namespace``; the ones there were to drop."""
+    return dropped(run_alone(env, MACRO, namespace))
+
+
+def run_alone(env: Mapping[str, str], macro: str, namespace: str) -> str:
+    """Run one of the macros in ``drops.sql`` in a project that holds only them,
+    so it works whatever the client's project says; return what it printed."""
     with tempfile.TemporaryDirectory(prefix="dbt-drop-") as folder:
         project = Path(folder) / "project"
         (project / "macros").mkdir(parents=True)
@@ -58,7 +64,7 @@ def drop_namespace(env: Mapping[str, str], namespace: str) -> list[str]:
         macros = Path(env["ANALYTICS_TOOLKIT_DBT"]) / "macros"
         _ = shutil.copy(macros / "drops.sql", project / "macros")
         where = Where(project, namespace, Path(folder) / "target")
-        return dropped(run_operation(env, MACRO, {}, where))
+        return run_operation(env, macro, {}, where)
 
 
 def refusal(instance: dg.DagsterInstance, name: str) -> str | None:

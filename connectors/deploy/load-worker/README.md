@@ -81,8 +81,8 @@ at the same time as in Dagster. It is on from the start, waits while the
 refresh is off, and takes up to a day. Shopify orders needs it: it lists every
 order and removes the ones Shopify no longer has.
 
-A cancel wins until publishing begins. During Roster's publication the receipt
-in the warehouse decides. Any other source's cancel is refused from then on.
+A cancel wins until the last part begins to publish; parts already published stay.
+During Roster's publication the receipt in the warehouse decides. Any other source's cancel is refused from then on.
 Rows a canceled read already wrote there stay uncounted, and the next read of
 those days writes them again.
 
